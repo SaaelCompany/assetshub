@@ -9,6 +9,7 @@ import java.util.List;
 public class PlaceTypeDraft {
     private String typeKey;
     private List<String> typeKeys;
+    private Boolean flatten;
 
     public String getTypeKey() {
         return typeKey;
@@ -24,5 +25,14 @@ public class PlaceTypeDraft {
 
     public void setTypeKeys(List<String> typeKeys) {
         this.typeKeys = typeKeys;
+    }
+
+    /** Keep the type on the place itself, even when the schema nests it under a parent. */
+    public Boolean getFlatten() {
+        return flatten;
+    }
+
+    public void setFlatten(Boolean flatten) {
+        this.flatten = flatten;
     }
 }

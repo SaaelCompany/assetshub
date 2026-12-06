@@ -11289,8 +11289,16 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-year-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 11px;
+    background: #deebff;
     color: #0052cc;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
 }
 
@@ -11333,30 +11341,25 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-mini-day.is-busy {
-    color: #172b4d;
+    color: #fff;
     font-weight: 700;
+    background: var(--kind, #0052cc);
+    box-shadow: 0 0 0 1px rgba(9, 30, 66, 0.08);
 }
 
 #asset-tree-app .asset-tree-mini-day.is-busy:after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    width: 4px;
-    height: 4px;
-    margin-left: -2px;
-    border-radius: 50%;
-    background: var(--kind, #0052cc);
+    display: none;
 }
 
 #asset-tree-app .asset-tree-mini-day.is-today {
-    background: #0052cc;
+    background: #172b4d;
     color: #fff;
     font-weight: 700;
 }
 
-#asset-tree-app .asset-tree-mini-day.is-today.is-busy:after {
-    background: #fff;
+#asset-tree-app .asset-tree-mini-day.is-today.is-busy {
+    background: var(--kind, #0052cc);
+    box-shadow: 0 0 0 2px #172b4d;
 }
 
 #asset-tree-app .asset-tree-year-bars {
@@ -11364,23 +11367,24 @@ a.asset-tree-preview-icon:focus {
     align-items: flex-end;
     gap: 4px;
     width: 100%;
-    height: 40px;
+    height: 44px;
     margin-top: 4px;
 }
 
 #asset-tree-app .asset-tree-year-bar {
     flex: 1 1 0;
-    min-height: 3px;
-    border-radius: 3px 3px 1px 1px;
+    min-height: 4px;
+    border-radius: 4px 4px 1px 1px;
     background: #ebecf0;
 }
 
 #asset-tree-app .asset-tree-year-bar.is-hot {
-    background: #4c9aff;
+    background: #2684ff;
 }
 
 #asset-tree-app .asset-tree-year-bar.is-now {
     background: #0052cc;
+    box-shadow: 0 0 0 1px rgba(0, 82, 204, 0.35);
 }
 
 @media (max-width: 860px) {
@@ -11424,6 +11428,52 @@ a.asset-tree-preview-icon:focus {
     border: 0;
     border-radius: 12px;
     box-shadow: none;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day.is-busy {
+    background: #f0f6ff;
+    box-shadow: inset 3px 0 0 #0052cc;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day.is-busy.is-weekend {
+    background: #eef4ff;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day.is-busy .asset-tree-day-num,
+#asset-tree-app .asset-tree-board .asset-tree-day.is-busy button.asset-tree-day-num {
+    background: #deebff !important;
+    color: #0052cc !important;
+    font-weight: 700;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day.is-busy.is-today .asset-tree-day-num,
+#asset-tree-app .asset-tree-board .asset-tree-day.is-busy.is-today button.asset-tree-day-num {
+    background: #0052cc !important;
+    color: #fff !important;
+}
+
+#asset-tree-app .asset-tree-day-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    margin-bottom: 2px;
+}
+
+#asset-tree-app .asset-tree-day-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #0052cc;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
 }
 
 #asset-tree-app .asset-tree-board .asset-tree-day.is-weekend {
