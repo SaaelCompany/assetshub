@@ -13,6 +13,7 @@ import com.assetstree.jira.ao.AssetLinkEntity;
 import com.assetstree.jira.ao.AssetPeerEntity;
 import com.assetstree.jira.ao.AssetShareEntity;
 import com.assetstree.jira.ao.ClinicCircleEntity;
+import com.assetstree.jira.ao.ClinicGroupEntity;
 import com.assetstree.jira.ao.ClinicMemberEntity;
 import com.assetstree.jira.ao.ClinicPlaceEntity;
 import com.assetstree.jira.ao.AssetTypeEntity;
@@ -95,6 +96,7 @@ public final class SchemaReady {
             AssetShareEntity.class,
             ClinicCircleEntity.class,
             ClinicMemberEntity.class,
+            ClinicGroupEntity.class,
             ClinicPlaceEntity.class,
             AssetActivityEntity.class,
             ProjectStatusEntity.class,

@@ -23,6 +23,13 @@ public class ClinicCirclesTest {
     }
 
     @Test
+    public void groupsKeepJiraNamesAndDropDuplicates() {
+        assertEquals(Arrays.asList("jira-software-users", "AD-Clinic-Ufa"),
+                ClinicCircles.groups(Arrays.asList(" jira-software-users ", "", "AD-Clinic-Ufa", "jira-software-users")));
+        assertTrue(ClinicCircles.groups(Collections.<String>emptyList()).isEmpty());
+    }
+
+    @Test
     public void placesKeepPositiveIds() {
         assertEquals(Arrays.asList(Integer.valueOf(4), Integer.valueOf(9)),
                 ClinicCircles.places(Arrays.asList(Integer.valueOf(4), Integer.valueOf(0), null, Integer.valueOf(4), Integer.valueOf(9))));
