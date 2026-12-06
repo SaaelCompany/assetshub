@@ -843,6 +843,23 @@ public class ProductRulesTest {
     }
 
     @Test
+    public void placeTypeCanSitFlatBesideItsParent() {
+        List<PlaceLayout.Fact> facts = Arrays.asList(
+                new PlaceLayout.Fact("surgery", ""),
+                new PlaceLayout.Fact("tools", "surgery"),
+                new PlaceLayout.Fact("lamps", "surgery"));
+        List<String> lines = PlaceLayout.addPin(Collections.<String>emptyList(), facts, "tools", true);
+        lines = PlaceLayout.addPin(lines, facts, "lamps", true);
+        assertEquals(Arrays.asList("tools@", "lamps@"), lines);
+        List<PlaceLayout.Slot> slots = PlaceLayout.layout(lines, Arrays.asList("tools", "lamps"), facts);
+        assertEquals(2, slots.size());
+        assertEquals("tools", slots.get(0).getTypeKey());
+        assertEquals("", slots.get(0).getParentKey());
+        assertEquals("lamps", slots.get(1).getTypeKey());
+        assertEquals("", slots.get(1).getParentKey());
+    }
+
+    @Test
     public void portalLayoutStaysWithItsProject() {
         ModuleSetupDto medical = new ModuleSetupDto();
         medical.setPortalLayout("cards");
