@@ -3,10 +3,11 @@ package com.assetstree.jira.model;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Names, people and places of a clinic access group. */
+/** Names, people, Jira/AD groups and places of a clinic access group. */
 public final class ClinicCircles {
     public static final int CIRCLE_LIMIT = 40;
     public static final int MEMBER_LIMIT = 500;
+    public static final int GROUP_LIMIT = 20;
     public static final int PLACE_LIMIT = 30;
 
     private ClinicCircles() {
@@ -35,6 +36,24 @@ public final class ClinicCircles {
             }
             kept.add(key);
             if (kept.size() >= MEMBER_LIMIT) {
+                break;
+            }
+        }
+        return kept;
+    }
+
+    public static List<String> groups(List<String> raw) {
+        List<String> kept = new ArrayList<String>();
+        if (raw == null) {
+            return kept;
+        }
+        for (String value : raw) {
+            String name = value == null ? "" : value.trim();
+            if (name.isEmpty() || name.length() > 255 || kept.contains(name)) {
+                continue;
+            }
+            kept.add(name);
+            if (kept.size() >= GROUP_LIMIT) {
                 break;
             }
         }

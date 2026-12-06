@@ -216,6 +216,10 @@ public interface AssetService {
 
     void removeCircleMember(ApplicationUser user, String projectKey, int circleId, String userKey);
 
+    ClinicCircleDto addCircleGroup(ApplicationUser user, String projectKey, int circleId, String groupName);
+
+    void removeCircleGroup(ApplicationUser user, String projectKey, int circleId, String groupName);
+
     ClinicCircleDto.Place attachCircle(ApplicationUser user, int assetId, int circleId);
 
     void detachCircle(ApplicationUser user, int assetId, int circleId);

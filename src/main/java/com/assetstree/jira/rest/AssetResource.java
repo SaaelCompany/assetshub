@@ -1379,6 +1379,33 @@ public class AssetResource {
         });
     }
 
+    @POST
+    @Path("projects/{projectKey}/circles/{circleId}/groups")
+    public Response addCircleGroup(@PathParam("projectKey") final String projectKey,
+                                   @PathParam("circleId") final int circleId,
+                                   @QueryParam("group") final String groupName) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                return Response.ok(assetService.addCircleGroup(user(), projectKey, circleId, groupName)).build();
+            }
+        });
+    }
+
+    @DELETE
+    @Path("projects/{projectKey}/circles/{circleId}/groups")
+    public Response removeCircleGroup(@PathParam("projectKey") final String projectKey,
+                                      @PathParam("circleId") final int circleId,
+                                      @QueryParam("group") final String groupName) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                assetService.removeCircleGroup(user(), projectKey, circleId, groupName);
+                return Response.noContent().build();
+            }
+        });
+    }
+
     @DELETE
     @Path("projects/{projectKey}/circles/{circleId}")
     public Response deleteCircle(@PathParam("projectKey") final String projectKey, @PathParam("circleId") final int circleId) {

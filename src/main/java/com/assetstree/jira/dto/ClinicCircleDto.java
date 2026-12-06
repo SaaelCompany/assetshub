@@ -11,6 +11,7 @@ public class ClinicCircleDto {
     private int id;
     private String name = "";
     private List<UserProfileDto> members = new ArrayList<UserProfileDto>();
+    private List<String> groups = new ArrayList<String>();
     private List<Place> places = new ArrayList<Place>();
     private List<String> reports = new ArrayList<String>();
 
@@ -36,6 +37,14 @@ public class ClinicCircleDto {
 
     public void setMembers(List<UserProfileDto> members) {
         this.members = members == null ? new ArrayList<UserProfileDto>() : members;
+    }
+
+    public List<String> getGroups() {
+        return groups;
+    }
+
+    public void setGroups(List<String> groups) {
+        this.groups = groups == null ? new ArrayList<String>() : groups;
     }
 
     public List<Place> getPlaces() {

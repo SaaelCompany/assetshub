@@ -77,6 +77,7 @@ import com.assetstree.jira.ao.AssetFileEntity;
 import com.assetstree.jira.ao.DocTemplateEntity;
 import com.assetstree.jira.ao.AssetShareEntity;
 import com.assetstree.jira.ao.ClinicCircleEntity;
+import com.assetstree.jira.ao.ClinicGroupEntity;
 import com.assetstree.jira.ao.ClinicMemberEntity;
 import com.assetstree.jira.ao.ClinicPlaceEntity;
 import com.assetstree.jira.ao.AssetIssueLinkEntity;
@@ -1493,7 +1494,7 @@ public class AssetServiceImpl implements AssetService {
         Map<Integer, AssetEntity> index = indexAssets(rows);
         List<AssetAttributeEntity> attributes = attributesFor(id);
         AssetTypeDto type = types.get(asset.getTypeKey());
-        boolean shared = TreeLogic.coveredByShare(id, parentMap(rows), portalShareIds(user.getKey()));
+        boolean shared = TreeLogic.coveredByShare(id, parentMap(rows), portalShareIds(user));
         String role = portalRole(asset, attributes, type, user.getKey(), shared);
         ProjectViewEntity view = viewRow(projectKey);
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
@@ -2493,7 +2494,7 @@ public class AssetServiceImpl implements AssetService {
         }
         Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
         AssetTypeDto type = types.get(asset.getTypeKey());
-        boolean shared = TreeLogic.coveredByShare(assetId, parentMap(rows), portalShareIds(user.getKey()));
+        boolean shared = TreeLogic.coveredByShare(assetId, parentMap(rows), portalShareIds(user));
         if (portalRole(asset, attributesFor(assetId), type, user.getKey(), shared) == null) {
             throw new AssetException(403, "asset-tree.error.forbidden");
         }
@@ -2542,7 +2543,7 @@ public class AssetServiceImpl implements AssetService {
         if (secretOnChain(user, project, asset)) {
             return false;
         }
-        Set<Integer> sharedIds = portalShareIds(holder);
+        Set<Integer> sharedIds = portalShareIds(user);
         boolean shared = shareCovers(asset, sharedIds);
         AssetTypeDto type = typeDtoOnce(asset.getTypeKey());
         return portalRole(asset, attributesFor(assetId), type, holder, shared) != null;
@@ -6838,8 +6839,8 @@ public class AssetServiceImpl implements AssetService {
                         }
                     });
                     int total = 0;
-                    final Set<Integer> sharedIds = portalShareIds(holder);
-                    final ClinicMemberEntity[] membership = clinicMembership(holder);
+                    final Set<Integer> sharedIds = portalShareIds(user);
+                    final Set<Integer> circleIds = clinicCircleIds(user);
                     for (Project project : ordered) {
                         if (!moduleOn(project.getKey(), ProjectModules.PORTAL)) {
                             continue;
@@ -6847,7 +6848,7 @@ public class AssetServiceImpl implements AssetService {
                         ProjectViewEntity view = viewRow(project.getKey());
                         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
                         boolean mineOn = Boolean.TRUE.equals(setup.getPortalMine());
-                        List<String> circleReports = circleReportIds(project.getKey(), membership);
+                        List<String> circleReports = circleReportIds(project.getKey(), circleIds);
                         List<PortalMineDto.Chart> charts = portalCharts(project, circleReports);
                         if (!mineOn && charts.isEmpty()) {
                             continue;
@@ -9306,17 +9307,51 @@ public class AssetServiceImpl implements AssetService {
         return membership == null ? new ClinicMemberEntity[0] : membership;
     }
 
-    private List<String> circleReportIds(String projectKey, String userKey) {
-        return circleReportIds(projectKey, clinicMembership(userKey));
-    }
-
-    private List<String> circleReportIds(String projectKey, ClinicMemberEntity[] membership) {
-        List<String> ids = new ArrayList<String>();
-        if (membership == null || membership.length == 0) {
+    /** Circles opened by a direct person or by a Jira/AD group the person belongs to. */
+    private Set<Integer> clinicCircleIds(ApplicationUser user) {
+        Set<Integer> ids = new LinkedHashSet<Integer>();
+        if (user == null) {
             return ids;
         }
-        for (ClinicMemberEntity member : membership) {
-            ClinicCircleEntity circle = ao().get(ClinicCircleEntity.class, member.getCircleId());
+        String key = user.getKey() == null ? "" : user.getKey().trim();
+        for (ClinicMemberEntity member : clinicMembership(key)) {
+            ids.add(Integer.valueOf(member.getCircleId()));
+        }
+        Collection<String> names;
+        try {
+            names = groupManager().getGroupNamesForUser(user);
+        } catch (RuntimeException error) {
+            names = null;
+        }
+        if (names == null || names.isEmpty()) {
+            return ids;
+        }
+        List<String> list = new ArrayList<String>();
+        for (String name : names) {
+            if (name == null) {
+                continue;
+            }
+            String trimmed = name.trim();
+            if (!trimmed.isEmpty() && !list.contains(trimmed)) {
+                list.add(trimmed);
+            }
+        }
+        for (ClinicGroupEntity row : findIn(ClinicGroupEntity.class, "GROUP_NAME", list, null)) {
+            ids.add(Integer.valueOf(row.getCircleId()));
+        }
+        return ids;
+    }
+
+    private List<String> circleReportIds(String projectKey, Set<Integer> circleIds) {
+        List<String> ids = new ArrayList<String>();
+        if (circleIds == null || circleIds.isEmpty()) {
+            return ids;
+        }
+        for (Integer circleId : circleIds) {
+            if (circleId == null) {
+                continue;
+            }
+            ClinicCircleEntity circle = ao().get(ClinicCircleEntity.class, circleId.intValue());
             if (circle == null || !ProjectKeys.same(circle.getProjectKey(), projectKey)) {
                 continue;
             }
@@ -11770,6 +11805,59 @@ public class AssetServiceImpl implements AssetService {
     }
 
     @Override
+    public ClinicCircleDto addCircleGroup(ApplicationUser user, String projectKey, final int circleId, String groupName) {
+        final Project project = requireProjectCap(user, projectKey, GrantCaps.ACCESS);
+        final List<String> names = ClinicCircles.groups(Collections.singletonList(groupName));
+        if (names.isEmpty()) {
+            throw new AssetException(400, "asset-tree.error.group");
+        }
+        final String name = names.get(0);
+        if (!groupExists(name)) {
+            throw new AssetException(400, "asset-tree.error.group");
+        }
+        return ao().executeInTransaction(new TransactionCallback<ClinicCircleDto>() {
+            @Override
+            public ClinicCircleDto doInTransaction() {
+                ClinicCircleEntity row = ao().get(ClinicCircleEntity.class, circleId);
+                if (row == null || !ProjectKeys.same(row.getProjectKey(), project.getKey())) {
+                    throw new AssetException(404, "asset-tree.error.notFound");
+                }
+                ClinicGroupEntity[] linked = ao().find(ClinicGroupEntity.class, "CIRCLE_ID = ?", Integer.valueOf(circleId));
+                int count = 0;
+                if (linked != null) {
+                    for (ClinicGroupEntity item : linked) {
+                        if (name.equals(item.getGroupName())) {
+                            return circleDto(row);
+                        }
+                        count++;
+                    }
+                }
+                if (count >= ClinicCircles.GROUP_LIMIT) {
+                    throw new AssetException(400, "asset-tree.error.clinic.limit");
+                }
+                ao().create(ClinicGroupEntity.class,
+                        new DBParam("CIRCLE_ID", Integer.valueOf(circleId)),
+                        new DBParam("GROUP_NAME", name));
+                return circleDto(row);
+            }
+        });
+    }
+
+    @Override
+    public void removeCircleGroup(ApplicationUser user, String projectKey, int circleId, String groupName) {
+        final Project project = requireProjectCap(user, projectKey, GrantCaps.ACCESS);
+        ClinicCircleEntity row = ao().get(ClinicCircleEntity.class, circleId);
+        if (row == null || !ProjectKeys.same(row.getProjectKey(), project.getKey())) {
+            throw new AssetException(404, "asset-tree.error.notFound");
+        }
+        String name = groupName == null ? "" : groupName.trim();
+        if (name.isEmpty()) {
+            throw new AssetException(400, "asset-tree.error.group");
+        }
+        ao().deleteWithSQL(ClinicGroupEntity.class, "CIRCLE_ID = ? AND GROUP_NAME = ?", Integer.valueOf(circleId), name);
+    }
+
+    @Override
     public void deleteCircle(ApplicationUser user, String projectKey, final int circleId) {
         final Project project = requireProjectCap(user, projectKey, GrantCaps.ACCESS);
         ao().executeInTransaction(new TransactionCallback<Void>() {
@@ -11780,6 +11868,7 @@ public class AssetServiceImpl implements AssetService {
                     throw new AssetException(404, "asset-tree.error.notFound");
                 }
                 ao().deleteWithSQL(ClinicMemberEntity.class, "CIRCLE_ID = ?", Integer.valueOf(circleId));
+                ao().deleteWithSQL(ClinicGroupEntity.class, "CIRCLE_ID = ?", Integer.valueOf(circleId));
                 ao().deleteWithSQL(ClinicPlaceEntity.class, "CIRCLE_ID = ?", Integer.valueOf(circleId));
                 ao().delete(row);
                 return null;
@@ -11861,6 +11950,18 @@ public class AssetServiceImpl implements AssetService {
             }
         }
         dto.setMembers(members);
+        List<String> groups = new ArrayList<String>();
+        ClinicGroupEntity[] linked = ao().find(ClinicGroupEntity.class, "CIRCLE_ID = ?", Integer.valueOf(row.getID()));
+        if (linked != null) {
+            for (ClinicGroupEntity item : linked) {
+                String name = item.getGroupName() == null ? "" : item.getGroupName().trim();
+                if (!name.isEmpty() && !groups.contains(name)) {
+                    groups.add(name);
+                }
+            }
+        }
+        Collections.sort(groups, String.CASE_INSENSITIVE_ORDER);
+        dto.setGroups(groups);
         List<ClinicCircleDto.Place> places = new ArrayList<ClinicCircleDto.Place>();
         ClinicPlaceEntity[] links = ao().find(ClinicPlaceEntity.class, "CIRCLE_ID = ?", Integer.valueOf(row.getID()));
         if (links != null) {
@@ -11920,18 +12021,12 @@ public class AssetServiceImpl implements AssetService {
         return place;
     }
 
-    private Set<Integer> portalShareIds(String userKey) {
+    private Set<Integer> portalShareIds(ApplicationUser user) {
+        String userKey = user == null || user.getKey() == null ? "" : user.getKey().trim();
         Set<Integer> ids = shareIds(userKey);
-        if (userKey == null || userKey.isEmpty()) {
+        Set<Integer> circleIds = clinicCircleIds(user);
+        if (circleIds.isEmpty()) {
             return ids;
-        }
-        ClinicMemberEntity[] membership = clinicMembership(userKey);
-        if (membership.length == 0) {
-            return ids;
-        }
-        List<Integer> circleIds = new ArrayList<Integer>();
-        for (ClinicMemberEntity member : membership) {
-            circleIds.add(Integer.valueOf(member.getCircleId()));
         }
         for (ClinicPlaceEntity link : findIn(ClinicPlaceEntity.class, "CIRCLE_ID", circleIds, null)) {
             ids.add(Integer.valueOf(link.getAssetId()));

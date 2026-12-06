@@ -32999,7 +32999,12 @@
             var reports = (circle.reports || []).map(clinicReportName);
             row.appendChild(el('div', 'asset-tree-access-person-summary', places.concat(reports).filter(Boolean).join(', ')));
             var actions = el('div', 'asset-tree-access-person-actions');
-            actions.appendChild(button(t('clinicPeopleCount', (circle.members || []).length), 'asset-tree-btn', function () { openClinicPeople(circle); }));
+            var peopleN = (circle.members || []).length;
+            var groupN = (circle.groups || []).length;
+            var peopleLabel = groupN
+                ? t('clinicPeopleGroupsCount', peopleN, groupN)
+                : t('clinicPeopleCount', peopleN);
+            actions.appendChild(button(peopleLabel, 'asset-tree-btn', function () { openClinicPeople(circle); }));
             actions.appendChild(button(t('accessEditGroup'), 'asset-tree-btn', function () { openClinicModal(circle); }));
             row.appendChild(actions);
             block.appendChild(row);
@@ -33158,10 +33163,73 @@
         var members = (circle.members || []).map(function (person) {
             return { userKey: person.userKey, displayName: person.displayName || person.userKey, department: person.department || '' };
         });
+        var groups = (circle.groups || []).slice();
+        function keepCircle(saved) {
+            if (saved && saved.members) {
+                members = (saved.members || []).map(function (person) {
+                    return { userKey: person.userKey, displayName: person.displayName || person.userKey, department: person.department || '' };
+                });
+            }
+            if (saved && saved.groups) groups = (saved.groups || []).slice();
+            rememberCircle(saved || {
+                id: circle.id,
+                name: circle.name,
+                places: circle.places,
+                reports: circle.reports,
+                members: members,
+                groups: groups
+            });
+        }
         openModal(function (dialog) {
             dialog.classList.add('is-wide');
             dialog.appendChild(el('h2', null, circle.name || t('clinicPeople')));
             dialog.appendChild(el('p', 'asset-tree-hint', t('clinicGrantHint')));
+            dialog.appendChild(el('div', 'asset-tree-clinic-label', t('clinicGroups')));
+            dialog.appendChild(el('p', 'asset-tree-hint', t('clinicGroupsHint')));
+            var groupInput = el('input', 'asset-tree-input');
+            groupInput.type = 'search';
+            groupInput.placeholder = t('groupSearch');
+            var groupResults = el('div', 'asset-tree-user-results');
+            var groupTimer = null;
+            var groupSeq = 0;
+            groupInput.addEventListener('input', function () {
+                clearTimeout(groupTimer);
+                groupTimer = setTimeout(function () {
+                    var query = groupInput.value.trim();
+                    var mine = ++groupSeq;
+                    groupResults.innerHTML = '';
+                    if (query.length < 2) return;
+                    ajax('GET', '/groups?q=' + encodeURIComponent(query), null, function (status, payload) {
+                        if (mine !== groupSeq) return;
+                        groupResults.innerHTML = '';
+                        if (status !== 200) return;
+                        (payload || []).forEach(function (item) {
+                            var groupName = typeof item === 'string' ? item : (item.groupName || item.name || '');
+                            if (!groupName || groups.indexOf(groupName) >= 0) return;
+                            groupResults.appendChild(button(groupName, 'asset-tree-user-hit', function () {
+                                if (groups.length >= 20) {
+                                    notify(t('clinicLimit'));
+                                    return;
+                                }
+                                ajax('POST', '/projects/' + encodeURIComponent(state.projectKey) + '/circles/' + circle.id + '/groups?group=' + encodeURIComponent(groupName), null, function (saveStatus, saved) {
+                                    if (saveStatus >= 200 && saveStatus < 300 && saved) {
+                                        keepCircle(saved);
+                                        groupInput.value = '';
+                                        groupResults.innerHTML = '';
+                                        fill();
+                                        renderFrame();
+                                    } else notify((saved && saved.message) || t('errorTitle'));
+                                });
+                            }));
+                        });
+                    });
+                }, 220);
+            });
+            dialog.appendChild(groupInput);
+            dialog.appendChild(groupResults);
+            var groupList = el('div', 'asset-tree-clinic-people');
+            dialog.appendChild(groupList);
+            dialog.appendChild(el('div', 'asset-tree-clinic-label', t('clinicPeople')));
             var addInput = el('input', 'asset-tree-input');
             addInput.type = 'search';
             addInput.placeholder = t('clinicSearch');
@@ -33189,10 +33257,7 @@
                                 }
                                 ajax('POST', '/projects/' + encodeURIComponent(state.projectKey) + '/circles/' + circle.id + '/members?user=' + encodeURIComponent(user.userKey), null, function (saveStatus, saved) {
                                     if (saveStatus >= 200 && saveStatus < 300 && saved) {
-                                        members = (saved.members || []).map(function (person) {
-                                            return { userKey: person.userKey, displayName: person.displayName || person.userKey, department: person.department || '' };
-                                        });
-                                        rememberCircle(saved);
+                                        keepCircle(saved);
                                         addInput.value = '';
                                         addResults.innerHTML = '';
                                         fill();
@@ -33220,7 +33285,36 @@
             var list = el('div', 'asset-tree-clinic-people');
             dialog.appendChild(list);
             function fill() {
-                count.textContent = t('clinicPeopleCount', members.length);
+                groupList.innerHTML = '';
+                if (!groups.length) {
+                    groupList.appendChild(el('p', 'asset-tree-hint', t('clinicGroupsEmpty')));
+                } else {
+                    groups.forEach(function (groupName) {
+                        var row = el('div', 'asset-tree-person');
+                        row.appendChild(el('strong', null, groupName));
+                        row.appendChild(button(t('shareRemove'), 'asset-tree-linkish', function () {
+                            ajax('DELETE', '/projects/' + encodeURIComponent(state.projectKey) + '/circles/' + circle.id + '/groups?group=' + encodeURIComponent(groupName), null, function (status, payload) {
+                                if (status >= 200 && status < 300) {
+                                    groups = groups.filter(function (item) { return item !== groupName; });
+                                    keepCircle({
+                                        id: circle.id,
+                                        name: circle.name,
+                                        places: circle.places,
+                                        reports: circle.reports,
+                                        members: members,
+                                        groups: groups
+                                    });
+                                    fill();
+                                    renderFrame();
+                                } else notify((payload && payload.message) || t('errorTitle'));
+                            });
+                        }));
+                        groupList.appendChild(row);
+                    });
+                }
+                count.textContent = groups.length
+                    ? t('clinicPeopleGroupsCount', members.length, groups.length)
+                    : t('clinicPeopleCount', members.length);
                 list.innerHTML = '';
                 var shown = 0;
                 members.forEach(function (person) {
@@ -33236,12 +33330,13 @@
                         ajax('DELETE', '/projects/' + encodeURIComponent(state.projectKey) + '/circles/' + circle.id + '/members?user=' + encodeURIComponent(person.userKey), null, function (status, payload) {
                             if (status >= 200 && status < 300) {
                                 members = members.filter(function (item) { return item.userKey !== person.userKey; });
-                                rememberCircle({
+                                keepCircle({
                                     id: circle.id,
                                     name: circle.name,
                                     places: circle.places,
                                     reports: circle.reports,
-                                    members: members
+                                    members: members,
+                                    groups: groups
                                 });
                                 fill();
                                 renderFrame();
