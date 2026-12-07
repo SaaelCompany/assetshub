@@ -6457,6 +6457,67 @@ a.asset-tree-preview-icon:focus {
     max-width: 680px;
 }
 
+#asset-tree-app .asset-tree-portal-list > .asset-tree-schema-search,
+#asset-tree-app .asset-tree-portal-fields > .asset-tree-schema-search {
+    max-width: 680px;
+    margin: 0 0 10px;
+}
+
+#asset-tree-app .asset-tree-portal-rule-group {
+    margin: 0 0 10px;
+    border: 1px solid #dfe1e6;
+    border-radius: 8px;
+    background: #fafbfc;
+    overflow: hidden;
+}
+
+#asset-tree-app button.asset-tree-portal-rule-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border: 0;
+    background: transparent;
+    color: #172b4d;
+    text-align: left;
+    cursor: pointer;
+}
+
+#asset-tree-app button.asset-tree-portal-rule-group-head:hover {
+    background: #ebecf0;
+}
+
+#asset-tree-app .asset-tree-portal-rule-group-title {
+    flex: 1 1 auto;
+    font-weight: 600;
+}
+
+#asset-tree-app .asset-tree-portal-rule-group-count {
+    flex: 0 0 auto;
+    min-width: 1.5em;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #dfe1e6;
+    color: #42526e;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+#asset-tree-app .asset-tree-portal-rule-group-body {
+    padding: 0 10px 10px;
+}
+
+#asset-tree-app .asset-tree-portal-rule-group-body .asset-tree-portal-rule {
+    margin-bottom: 8px;
+}
+
+#asset-tree-app .asset-tree-portal-rule-group-body .asset-tree-portal-rule:last-child {
+    margin-bottom: 0;
+}
+
 #asset-tree-app form.asset-tree-portal-add {
     gap: 8px;
     margin-top: 16px;

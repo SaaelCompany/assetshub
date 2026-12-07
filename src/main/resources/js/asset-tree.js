@@ -418,6 +418,8 @@
         reach: 'all',
         acts: {},
         portalRules: null,
+        portalRuleQuery: '',
+        portalRuleFolds: null,
         flowRules: null,
         flowBook: null,
         flowDraft: null,
@@ -31798,6 +31800,168 @@
         return rows;
     }
 
+    /** Nearest place of a portal rule target (place, type-on-place, or object). */
+    function portalRulePlace(rule) {
+        if (!rule) return null;
+        var index = byId();
+        var asset = index[rule.assetId];
+        if (!asset) return null;
+        if (isFolder(asset)) return asset;
+        var cursor = asset;
+        var guard = 0;
+        while (cursor && guard < 40) {
+            if (isFolder(cursor)) return cursor;
+            cursor = cursor.parentId ? index[cursor.parentId] : null;
+            guard++;
+        }
+        return null;
+    }
+
+    /** Top place of the branch, so rules for nested rooms sit under one филиал. */
+    function portalRuleRootPlace(place) {
+        if (!place) return null;
+        var index = byId();
+        var cursor = place;
+        var guard = 0;
+        while (cursor && cursor.parentId && index[cursor.parentId] && isFolder(index[cursor.parentId]) && guard < 40) {
+            cursor = index[cursor.parentId];
+            guard++;
+        }
+        return cursor;
+    }
+
+    function portalRuleGroupOf(rule) {
+        var root = portalRuleRootPlace(portalRulePlace(rule));
+        if (root) {
+            return { id: 'place:' + root.id, title: root.name || assetPath(root), sort: assetPath(root).toLowerCase() };
+        }
+        var path = String((rule && (rule.assetPath || rule.assetName)) || '').trim();
+        var title = path ? path.split(' / ')[0] : t('portalRulesOther');
+        return { id: 'path:' + title.toLowerCase(), title: title || t('portalRulesOther'), sort: (title || '').toLowerCase() };
+    }
+
+    function portalRuleHay(rule) {
+        var parts = [rule.assetPath || '', rule.assetName || '', rule.typeKey || ''];
+        (rule.conditions || []).forEach(function (condition) {
+            parts.push(condition.field || '', condition.option || '');
+        });
+        return parts.join('\n').toLowerCase();
+    }
+
+    function portalRuleFolds() {
+        if (state.portalRuleFolds) return state.portalRuleFolds;
+        var map = {};
+        try {
+            map = JSON.parse(localStorage.getItem('asset-tree.portalRuleFolds') || '{}') || {};
+        } catch (error) {
+            map = {};
+        }
+        state.portalRuleFolds = map;
+        return map;
+    }
+
+    function rememberPortalRuleFold(key, collapsed) {
+        var map = portalRuleFolds();
+        map[key] = !!collapsed;
+        state.portalRuleFolds = map;
+        try {
+            localStorage.setItem('asset-tree.portalRuleFolds', JSON.stringify(map));
+        } catch (error) {
+            /* local storage can be unavailable */
+        }
+    }
+
+    function renderPortalRuleCard(rule) {
+        var card = el('div', 'asset-tree-portal-rule');
+        card.setAttribute('data-name', portalRuleHay(rule));
+        var when = el('div', 'asset-tree-portal-when');
+        (rule.conditions || []).forEach(function (condition, index) {
+            var line = el('p', null, (index ? t('portalAddCondition') + ' ' : t('portalIf') + ' ')
+                + (condition.field || '') + ' ' + t('portalEquals') + ' ' + (condition.option || ''));
+            when.appendChild(line);
+        });
+        card.appendChild(when);
+        card.appendChild(el('p', 'asset-tree-portal-target', t('portalThen') + ' ' + (rule.assetPath || rule.assetName || '')));
+        var actions = el('div', 'asset-tree-portal-rule-actions');
+        actions.appendChild(button(t('portalEditRule'), 'asset-tree-btn', function () {
+            state.portalDraft = {
+                id: rule.id,
+                assetId: portalTargetValue(rule.assetId, rule.typeKey),
+                conditions: (rule.conditions || []).map(function (condition) {
+                    return { field: condition.field || '', option: condition.option || '' };
+                })
+            };
+            if (!state.portalDraft.conditions.length) state.portalDraft.conditions = [{ field: '', option: '' }];
+            renderFrame();
+        }));
+        actions.appendChild(button(t('deleteType'), 'asset-tree-btn', function () {
+            ajax('DELETE', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-rules/' + rule.id, null, function (status, payload) {
+                if (status >= 200 && status < 300) {
+                    if (state.portalDraft && state.portalDraft.id === rule.id) state.portalDraft = emptyPortalDraft();
+                    state.portalRules = null;
+                    renderFrame();
+                } else {
+                    notify((payload && payload.message) || t('errorTitle'));
+                }
+            });
+        }));
+        card.appendChild(actions);
+        return card;
+    }
+
+    function renderPortalRuleGroups(list, rules) {
+        var query = String(state.portalRuleQuery || '').trim().toLowerCase();
+        var buckets = {};
+        var order = [];
+        (rules || []).forEach(function (rule) {
+            if (!rule) return;
+            if (query && portalRuleHay(rule).indexOf(query) < 0) return;
+            var group = portalRuleGroupOf(rule);
+            if (!buckets[group.id]) {
+                buckets[group.id] = { group: group, rules: [] };
+                order.push(group.id);
+            }
+            buckets[group.id].rules.push(rule);
+        });
+        order.sort(function (left, right) {
+            return buckets[left].group.sort.localeCompare(buckets[right].group.sort, 'ru');
+        });
+        if (!order.length) {
+            list.appendChild(el('p', 'asset-tree-hint', query ? t('schemaNoMatch') : t('portalRuleEmpty')));
+            return;
+        }
+        var folds = portalRuleFolds();
+        var editingId = state.portalDraft && state.portalDraft.id;
+        order.forEach(function (id) {
+            var bucket = buckets[id];
+            bucket.rules.sort(function (left, right) {
+                return String(left.assetPath || left.assetName || '').localeCompare(String(right.assetPath || right.assetName || ''), 'ru');
+            });
+            var openForEdit = !!editingId && bucket.rules.some(function (rule) { return rule.id === editingId; });
+            var collapsed = openForEdit ? false : !!folds[id];
+            var body = el('div', 'asset-tree-portal-rule-group-body');
+            bucket.rules.forEach(function (rule) { body.appendChild(renderPortalRuleCard(rule)); });
+            var block = el('div', 'asset-tree-portal-rule-group' + (collapsed ? ' is-collapsed' : ''));
+            var head = el('button', 'asset-tree-portal-rule-group-head');
+            head.type = 'button';
+            head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+            head.appendChild(el('span', 'asset-tree-caret', collapsed ? '\u25B8' : '\u25BE'));
+            head.appendChild(el('span', 'asset-tree-portal-rule-group-title', bucket.group.title));
+            head.appendChild(el('span', 'asset-tree-portal-rule-group-count', String(bucket.rules.length)));
+            if (collapsed) body.hidden = true;
+            head.addEventListener('click', function () {
+                body.hidden = !body.hidden;
+                block.classList.toggle('is-collapsed', body.hidden);
+                head.querySelector('.asset-tree-caret').textContent = body.hidden ? '\u25B8' : '\u25BE';
+                head.setAttribute('aria-expanded', body.hidden ? 'false' : 'true');
+                rememberPortalRuleFold(id, body.hidden);
+            });
+            block.appendChild(head);
+            block.appendChild(body);
+            list.appendChild(block);
+        });
+    }
+
     function renderFlowSettings(host) {
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('flowSection')));
@@ -32168,46 +32332,19 @@
             return;
         }
         fields.appendChild(el('p', 'asset-tree-portal-rules-label', t('portalRulesTitle')));
-        var list = el('div', 'asset-tree-portal-list');
-        if (!state.portalRules.length) {
-            list.appendChild(el('p', 'asset-tree-hint', t('portalRuleEmpty')));
-        }
-        state.portalRules.forEach(function (rule) {
-            var card = el('div', 'asset-tree-portal-rule');
-            var when = el('div', 'asset-tree-portal-when');
-            (rule.conditions || []).forEach(function (condition, index) {
-                var line = el('p', null, (index ? t('portalAddCondition') + ' ' : t('portalIf') + ' ')
-                    + (condition.field || '') + ' ' + t('portalEquals') + ' ' + (condition.option || ''));
-                when.appendChild(line);
-            });
-            card.appendChild(when);
-            card.appendChild(el('p', 'asset-tree-portal-target', t('portalThen') + ' ' + (rule.assetPath || rule.assetName || '')));
-            var actions = el('div', 'asset-tree-portal-rule-actions');
-            actions.appendChild(button(t('portalEditRule'), 'asset-tree-btn', function () {
-                state.portalDraft = {
-                    id: rule.id,
-                    assetId: portalTargetValue(rule.assetId, rule.typeKey),
-                    conditions: (rule.conditions || []).map(function (condition) {
-                        return { field: condition.field || '', option: condition.option || '' };
-                    })
-                };
-                if (!state.portalDraft.conditions.length) state.portalDraft.conditions = [{ field: '', option: '' }];
-                renderFrame();
-            }));
-            actions.appendChild(button(t('deleteType'), 'asset-tree-btn', function () {
-                ajax('DELETE', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-rules/' + rule.id, null, function (status, payload) {
-                    if (status >= 200 && status < 300) {
-                        if (state.portalDraft && state.portalDraft.id === rule.id) state.portalDraft = emptyPortalDraft();
-                        state.portalRules = null;
-                        renderFrame();
-                    } else {
-                        notify((payload && payload.message) || t('errorTitle'));
-                    }
-                });
-            }));
-            card.appendChild(actions);
-            list.appendChild(card);
+        fields.appendChild(el('p', 'asset-tree-hint', t('portalRulesGroupHint')));
+        var search = el('input', 'asset-tree-schema-search');
+        search.type = 'search';
+        search.placeholder = t('portalRulesSearch');
+        search.value = state.portalRuleQuery || '';
+        search.setAttribute('aria-label', t('portalRulesSearch'));
+        search.addEventListener('input', function () {
+            state.portalRuleQuery = search.value;
+            renderFrame();
         });
+        fields.appendChild(search);
+        var list = el('div', 'asset-tree-portal-list');
+        renderPortalRuleGroups(list, state.portalRules);
         fields.appendChild(list);
 
         if (!state.portalDraft) state.portalDraft = emptyPortalDraft();
