@@ -10,7 +10,6 @@ public class PlaceTypeDraft {
     private String typeKey;
     private List<String> typeKeys;
     private Boolean flatten;
-    private String label;
 
     public String getTypeKey() {
         return typeKey;
@@ -35,14 +34,5 @@ public class PlaceTypeDraft {
 
     public void setFlatten(Boolean flatten) {
         this.flatten = flatten;
-    }
-
-    /** Place-local name for this type. Reports and import still use the type key. */
-    public String getLabel() {
-        return label;
-    }
-
-    public void setLabel(String label) {
-        this.label = label;
     }
 }

@@ -19,7 +19,6 @@ public class AssetDraft {
     private String issuedKey;
     private String approverKey;
     private String externalId;
-    private String placePin;
     private List<AttributeDraft> attributes;
 
     public String getName() {
@@ -109,14 +108,6 @@ public class AssetDraft {
 
     public void setExternalId(String externalId) {
         this.externalId = externalId;
-    }
-
-    public String getPlacePin() {
-        return placePin;
-    }
-
-    public void setPlacePin(String placePin) {
-        this.placePin = placePin;
     }
 
     public List<AttributeDraft> getAttributes() {

@@ -1955,14 +1955,9 @@
         if (changed) rememberExpanded();
     }
 
-    function equipmentIn(placeId, typeKey, placePin) {
-        var pin = placePin == null ? undefined : String(placePin || '');
+    function equipmentIn(placeId, typeKey) {
         return childrenOf(placeId).filter(function (asset) {
-            if (isFolder(asset) || (typeKey && asset.typeKey !== typeKey)) return false;
-            if (pin === undefined) return true;
-            var assetPin = asset.placePin || '';
-            if (pin) return assetPin === pin;
-            return !assetPin;
+            return !isFolder(asset) && (!typeKey || asset.typeKey === typeKey);
         });
     }
 
@@ -2015,15 +2010,7 @@
         if (!place) return { used: used, offered: offered };
         equipmentIn(placeId).forEach(function (asset) { used[asset.typeKey] = true; });
         (place.offeredTypes || []).forEach(function (line) {
-            var text = String(line || '').replace(/^\s+|\s+$/g, '');
-            if (!text) return;
-            if (text.indexOf('+alias|') === 0) {
-                var parts = text.slice(7).split('|');
-                var aliasType = (parts[0] || '').replace(/^\s+|\s+$/g, '');
-                if (aliasType) offered[aliasType] = true;
-                return;
-            }
-            var key = offeredLineKey(text);
+            var key = offeredLineKey(line);
             if (key) offered[key] = true;
         });
         return { used: used, offered: offered };
@@ -2037,7 +2024,7 @@
         var any = false;
         for (var i = 0; i < lines.length; i++) {
             var line = String(lines[i] || '').replace(/^\s+|\s+$/g, '');
-            if (!line || line.indexOf('+alias|') === 0) continue;
+            if (!line) continue;
             any = true;
             if (line.indexOf('@') < 0) return false;
         }
@@ -2061,7 +2048,7 @@
         var position = 0;
         lines.forEach(function (line) {
             var text = String(line || '').replace(/^\s+|\s+$/g, '');
-            if (!text || text.indexOf('+alias|') === 0) return;
+            if (!text) return;
             var key = offeredLineKey(text);
             if (!key || !known[key] || Object.prototype.hasOwnProperty.call(linePos, key)) return;
             linePos[key] = position;
@@ -2202,49 +2189,12 @@
         });
     }
 
-    function placeAliases(placeId) {
-        var place = byId()[placeId];
-        var rows = [];
-        if (!place) return rows;
-        (place.offeredTypes || []).forEach(function (line) {
-            var text = String(line || '').replace(/^\s+|\s+$/g, '');
-            if (text.indexOf('+alias|') !== 0) return;
-            var parts = text.slice(7).split('|');
-            if (parts.length < 3) return;
-            var typeKey = (parts[0] || '').replace(/^\s+|\s+$/g, '');
-            var pinId = (parts[1] || '').replace(/^\s+|\s+$/g, '');
-            var label = parts.slice(2).join('|').replace(/^\s+|\s+$/g, '');
-            if (!typeKey || !pinId || !label) return;
-            rows.push({ typeKey: typeKey, pinId: pinId, label: label });
-        });
-        return rows;
-    }
-
-    function typeGroupFrom(type, pinId, label) {
-        if (!type) return null;
-        var group = {};
-        Object.keys(type).forEach(function (key) { group[key] = type[key]; });
-        group.pinId = pinId || '';
-        if (label) group.label = label;
-        return group;
-    }
-
     function typeGroupsFor(placeId) {
         var groups = [];
-        var aliases = placeAliases(placeId);
-        var aliased = {};
-        aliases.forEach(function (row) {
-            aliased[row.typeKey] = true;
-            var type = typeByKey(row.typeKey);
-            var group = typeGroupFrom(type, row.pinId, row.label);
-            if (group && !group.location) groups.push(group);
-        });
         placeSlots(placeId).forEach(function (slot) {
             if (slot.parentKey) return;
-            if (aliased[slot.typeKey] && !equipmentIn(placeId, slot.typeKey, '').length) return;
             var type = typeByKey(slot.typeKey);
-            var group = typeGroupFrom(type, '', type ? type.label : '');
-            if (group && !group.location) groups.push(group);
+            if (type && !type.location) groups.push(type);
         });
         return groups;
     }
@@ -2254,27 +2204,26 @@
         placeSlots(placeId).forEach(function (slot) {
             if (slot.parentKey !== parentKey) return;
             var type = typeByKey(slot.typeKey);
-            var group = typeGroupFrom(type, '', type ? type.label : '');
-            if (group && !group.location) groups.push(group);
+            if (type && !type.location) groups.push(type);
         });
         return groups;
     }
 
-    function typeExpandKey(placeId, typeKey, pinId) {
-        return 'type:' + placeId + ':' + typeKey + (pinId ? ':' + pinId : '');
+    function typeExpandKey(placeId, typeKey) {
+        return 'type:' + placeId + ':' + typeKey;
     }
 
-    function typeBranchOpen(placeId, typeKey, pinId) {
-        var key = typeExpandKey(placeId, typeKey, pinId);
+    function typeBranchOpen(placeId, typeKey) {
+        var key = typeExpandKey(placeId, typeKey);
         if (Object.prototype.hasOwnProperty.call(state.expanded, key)) return !!state.expanded[key];
         return true;
     }
 
     function typeFolderCount(placeId, type) {
-        var count = equipmentIn(placeId, type.typeKey, type.pinId || '').length;
-        if (!(type.pinId) && !localParent(placeId, type.typeKey)) {
+        var count = equipmentIn(placeId, type.typeKey).length;
+        if (!localParent(placeId, type.typeKey)) {
             subtypesAt(placeId, type.typeKey).forEach(function (child) {
-                count += equipmentIn(placeId, child.typeKey, child.pinId || '').length;
+                count += equipmentIn(placeId, child.typeKey).length;
             });
         }
         return count;
@@ -3276,10 +3225,7 @@
         if (state.canRemove) foot.appendChild(trashRow());
         if (state.canCreate) {
             foot.appendChild(button('+ ' + t('addHere'), 'asset-tree-queue-add', function () {
-                if (state.typeGroup) {
-                    openTypeAdd(state.typeGroup.placeId, state.typeGroup.typeKey, state.typeGroup.placePin || '');
-                    return;
-                }
+                if (state.typeGroup) openTypeAdd(state.typeGroup.placeId, state.typeGroup.typeKey);
                 else {
                     var anchor = treeAnchorId() ? byId()[treeAnchorId()] : null;
                     if (anchor && !isFolder(anchor)) anchor = anchor.parentId ? byId()[anchor.parentId] : null;
@@ -3383,9 +3329,7 @@
     }
 
     function placeKey(spot) {
-        var group = spot.tg
-            ? (spot.tg.placeId + ':' + spot.tg.typeKey + ':' + (spot.tg.scope || 'direct') + ':' + (spot.tg.placePin || ''))
-            : '';
+        var group = spot.tg ? (spot.tg.placeId + ':' + spot.tg.typeKey + ':' + (spot.tg.scope || 'direct')) : '';
         return [spot.v || '', spot.p || '', spot.tab || '', spot.id || 0, group, spot.trash ? 1 : 0, spot.report || ''].join('|');
     }
 
@@ -3418,7 +3362,6 @@
             spot.tg = {
                 placeId: state.typeGroup.placeId,
                 typeKey: state.typeGroup.typeKey,
-                placePin: state.typeGroup.placePin || '',
                 scope: state.typeGroup.scope || 'direct'
             };
             return spot;
@@ -3429,7 +3372,6 @@
 
     function placeUrl(spot) {
         var params = [];
-        var hash = '';
         if (spot.p) params.push('project=' + encodeURIComponent(spot.p));
         params.push('view=' + encodeURIComponent(spot.v || 'all'));
         if (spot.tab) params.push('tab=' + encodeURIComponent(spot.tab));
@@ -3438,11 +3380,7 @@
             hash = '#s:' + spot.id;
         } else if (spot.v === 'all') {
             if (spot.trash) hash = '#trash';
-            else if (spot.tg) {
-                hash = '#t:' + spot.tg.placeId + ':' + encodeURIComponent(spot.tg.typeKey)
-                    + ':' + (spot.tg.scope || 'direct')
-                    + (spot.tg.placePin ? ':' + encodeURIComponent(spot.tg.placePin) : '');
-            }
+            else if (spot.tg) hash = '#t:' + spot.tg.placeId + ':' + encodeURIComponent(spot.tg.typeKey) + ':' + (spot.tg.scope || 'direct');
             else if (spot.id) hash = '#' + spot.id;
         }
         return window.location.pathname + '?' + params.join('&') + hash;
@@ -3465,13 +3403,12 @@
             if (scheduleHash) spot.id = parseInt(scheduleHash[1], 10);
         }
         if (view === 'all' && !spot.trash) {
-            var group = /^t:(\d+):([^:]+)(?::(direct|under))?(?::(.+))?$/.exec(hash);
+            var group = /^t:(\d+):([^:]+)(?::(direct|under))?$/.exec(hash);
             if (group) {
                 spot.tg = {
                     placeId: parseInt(group[1], 10),
                     typeKey: decodeURIComponent(group[2]),
-                    scope: group[3] || 'direct',
-                    placePin: group[4] ? decodeURIComponent(group[4]) : ''
+                    scope: group[3] || 'direct'
                 };
             } else if (/^\d+$/.test(hash)) spot.id = parseInt(hash, 10);
         }
@@ -3544,7 +3481,7 @@
                 return;
             }
             if (spot.tg && byId()[spot.tg.placeId]) {
-                selectTypeGroup(spot.tg.placeId, spot.tg.typeKey, spot.tg.scope || 'direct', spot.tg.placePin || '');
+                selectTypeGroup(spot.tg.placeId, spot.tg.typeKey, spot.tg.scope || 'direct');
                 return;
             }
             if (spot.id && byId()[spot.id]) {
@@ -3675,7 +3612,7 @@
     function listContext() {
         var group = state.typeGroup;
         var base = group
-            ? ('group:' + group.placeId + ':' + group.typeKey + ':' + (group.scope || '') + ':' + (group.placePin || ''))
+            ? ('group:' + group.placeId + ':' + group.typeKey + ':' + (group.scope || ''))
             : ('node:' + (state.selectedId || 'root'));
         var query = textQuery();
         if (query) base += ':q:' + query.toLowerCase();
@@ -4066,24 +4003,20 @@
     }
 
     function typeGroupRow(placeId, type) {
-        var pinId = type.pinId || '';
-        var nestedHere = !pinId && !!localParent(placeId, type.typeKey);
-        var kids = nestedHere || pinId ? [] : subtypesAt(placeId, type.typeKey);
-        var objects = treeObjectsOn() ? equipmentIn(placeId, type.typeKey, pinId) : [];
+        var nestedHere = !!localParent(placeId, type.typeKey);
+        var kids = nestedHere ? [] : subtypesAt(placeId, type.typeKey);
+        var objects = treeObjectsOn() ? equipmentIn(placeId, type.typeKey) : [];
         if (objects.length && projectFiltering()) {
             objects = objects.filter(function (asset) { return assetMatches(asset); });
         }
         var expandable = kids.length > 0 || objects.length > 0;
-        var open = expandable && typeBranchOpen(placeId, type.typeKey, pinId);
+        var open = expandable && typeBranchOpen(placeId, type.typeKey);
         var branch = el('div', 'asset-tree-branch');
-        var row = el('div', 'asset-tree-row is-type' + (nestedHere || pinId ? ' is-subtype' : ''));
+        var row = el('div', 'asset-tree-row is-type' + (nestedHere ? ' is-subtype' : ''));
         row.setAttribute('role', 'treeitem');
         row.setAttribute('data-place-id', String(placeId));
         row.setAttribute('data-type-key', type.typeKey);
-        if (pinId) row.setAttribute('data-place-pin', pinId);
-        var selected = state.typeGroup && state.typeGroup.placeId === placeId
-            && state.typeGroup.typeKey === type.typeKey
-            && String(state.typeGroup.placePin || '') === pinId;
+        var selected = state.typeGroup && state.typeGroup.placeId === placeId && state.typeGroup.typeKey === type.typeKey;
         if (selected && !(state.selectedId && treeObjectsOn())) row.classList.add('is-selected');
         var chevron = el('button', 'asset-tree-chevron', expandable ? (open ? '▾' : '▸') : '');
         chevron.type = 'button';
@@ -4091,7 +4024,7 @@
         chevron.setAttribute('aria-label', open ? t('collapse') : t('expand'));
         chevron.addEventListener('click', function (event) {
             event.stopPropagation();
-            state.expanded[typeExpandKey(placeId, type.typeKey, pinId)] = !typeBranchOpen(placeId, type.typeKey, pinId);
+            state.expanded[typeExpandKey(placeId, type.typeKey)] = !typeBranchOpen(placeId, type.typeKey);
             rememberExpanded();
             renderNodes();
         });
@@ -4101,34 +4034,24 @@
         row.appendChild(name);
         var count = typeFolderCount(placeId, type);
         if (count) row.appendChild(el('span', 'asset-tree-qcount', '(' + count + ')'));
-        if (state.canArrange && !pinId) {
+        if (state.canArrange) {
             row.classList.add('is-movable');
             bindTypeDrag(row, placeId, type.typeKey, type.label);
         }
-        if (state.canObjects || (state.canConfigure && !nestedHere && !pinId && !parentKeyOf(type))) {
+        if (state.canObjects || (state.canConfigure && !nestedHere && !parentKeyOf(type))) {
             var nest = el('button', 'asset-tree-nest', '+');
             nest.type = 'button';
             nest.title = t('addNode');
             nest.setAttribute('aria-label', nest.title);
             nest.addEventListener('click', function (event) {
                 event.stopPropagation();
-                openTypeAdd(placeId, type.typeKey, pinId);
+                openTypeAdd(placeId, type.typeKey);
             });
             row.appendChild(nest);
-        } else if (state.canObjects && pinId) {
-            var addAlias = el('button', 'asset-tree-nest', '+');
-            addAlias.type = 'button';
-            addAlias.title = t('addObject');
-            addAlias.setAttribute('aria-label', addAlias.title);
-            addAlias.addEventListener('click', function (event) {
-                event.stopPropagation();
-                openCreate(placeId, 'object', type.typeKey, pinId);
-            });
-            row.appendChild(addAlias);
         }
         row.addEventListener('click', function () {
             if (state.view === 'schedules') {
-                state.typeGroup = { placeId: placeId, typeKey: type.typeKey, placePin: pinId, scope: 'direct' };
+                state.typeGroup = { placeId: placeId, typeKey: type.typeKey, scope: 'direct' };
                 state.selectedId = placeId;
                 state.scheduleRows = null;
                 state.scheduleLoading = false;
@@ -4139,10 +4062,10 @@
                 loadSchedules();
                 return;
             }
-            selectTypeGroup(placeId, type.typeKey, 'direct', pinId);
+            selectTypeGroup(placeId, type.typeKey);
         });
         row.addEventListener('contextmenu', function (event) {
-            var objects = equipmentIn(placeId, type.typeKey, pinId);
+            var objects = equipmentIn(placeId, type.typeKey);
             if (!state.canObjects || !objects.length) return;
             event.preventDefault();
             event.stopPropagation();
@@ -4231,14 +4154,11 @@
         });
     }
 
-    function withdrawType(placeId, typeKey, placePin) {
-        var pathKey = placePin || typeKey;
-        ajax('DELETE', '/assets/' + placeId + '/types/' + encodeURIComponent(pathKey), null, function (status, payload) {
+    function withdrawType(placeId, typeKey) {
+        ajax('DELETE', '/assets/' + placeId + '/types/' + encodeURIComponent(typeKey), null, function (status, payload) {
             if (status >= 200 && status < 300) {
                 reloadTree(function () {
-                    if (state.typeGroup && state.typeGroup.placeId === placeId
-                            && state.typeGroup.typeKey === typeKey
-                            && String(state.typeGroup.placePin || '') === String(placePin || '')) {
+                    if (state.typeGroup && state.typeGroup.placeId === placeId && state.typeGroup.typeKey === typeKey) {
                         state.typeGroup = null;
                         state.selectedId = placeId;
                         state.pane = 'list';
@@ -4337,10 +4257,9 @@
         });
     }
 
-    function openTypeAdd(placeId, typeKey, placePin) {
+    function openTypeAdd(placeId, typeKey) {
         var type = typeOf(typeKey);
-        var pin = placePin || '';
-        var inner = !!(!pin && state.canConfigure && type && !parentKeyOf(type) && !localParent(placeId, type.typeKey));
+        var inner = !!(state.canConfigure && type && !parentKeyOf(type) && !localParent(placeId, type.typeKey));
         var object = !!state.canObjects;
         if (!inner && !object) return;
         if (inner && object) {
@@ -4350,7 +4269,7 @@
                 var choose = el('div', 'asset-tree-dialog-actions');
                 choose.appendChild(button(t('addObject'), 'asset-tree-btn primary', function () {
                     closeModal();
-                    openCreate(placeId, 'object', typeKey, pin);
+                    openCreate(placeId, 'object', typeKey);
                 }));
                 choose.appendChild(button(t('addTypeHere'), 'asset-tree-btn', function () {
                     closeModal();
@@ -4361,7 +4280,7 @@
             });
             return;
         }
-        if (object) openCreate(placeId, 'object', typeKey, pin);
+        if (object) openCreate(placeId, 'object', typeKey);
         else openOfferType(placeId, type.typeKey);
     }
 
@@ -4422,27 +4341,55 @@
                 busy = true;
                 save.disabled = true;
                 var sameName = String(base.label || '').replace(/^\s+|\s+$/g, '') === label;
-                var body = { typeKeys: [base.typeKey], flatten: true };
-                if (!sameName) body.label = label;
-                ajax('POST', '/assets/' + placeId + '/types', body, function (status, payload) {
-                    if (status < 200 || status >= 300) {
+                var pins = pinsAt(placeId);
+                if (sameName && !pinned(pins, base.typeKey)) {
+                    ajax('POST', '/assets/' + placeId + '/types', { typeKeys: [base.typeKey], flatten: true }, function (status, payload) {
+                        if (status < 200 || status >= 300) {
+                            busy = false;
+                            save.disabled = false;
+                            error.hidden = false;
+                            error.textContent = (payload && payload.message) || t('errorTitle');
+                            return;
+                        }
+                        closeModal();
+                        reloadTree(function () {
+                            state.expanded[placeId] = true;
+                            rememberExpanded();
+                            selectTypeGroup(placeId, base.typeKey);
+                        });
+                    });
+                    return;
+                }
+                ajax('POST', '/types', {
+                    label: label,
+                    color: base.color || PALETTE[0],
+                    icon: iconKeyOf(base),
+                    projectKey: state.projectKey,
+                    location: false,
+                    showInTree: false,
+                    parentTypeKey: base.typeKey
+                }, function (status, payload) {
+                    if (status < 200 || status >= 300 || !payload || !payload.typeKey) {
                         busy = false;
                         save.disabled = false;
                         error.hidden = false;
                         error.textContent = (payload && payload.message) || t('errorTitle');
                         return;
                     }
-                    closeModal();
-                    reloadTree(function () {
-                        state.expanded[placeId] = true;
-                        rememberExpanded();
-                        var pinId = '';
-                        if (!sameName) {
-                            placeAliases(placeId).forEach(function (row) {
-                                if (row.typeKey === base.typeKey && row.label === label) pinId = row.pinId;
-                            });
+                    ajax('POST', '/assets/' + placeId + '/types', { typeKeys: [payload.typeKey], flatten: true }, function (offerStatus, offerPayload) {
+                        if (offerStatus < 200 || offerStatus >= 300) {
+                            busy = false;
+                            save.disabled = false;
+                            error.hidden = false;
+                            error.textContent = (offerPayload && offerPayload.message) || t('errorTitle');
+                            return;
                         }
-                        selectTypeGroup(placeId, base.typeKey, 'direct', pinId);
+                        closeModal();
+                        reloadTree(function () {
+                            state.expanded[placeId] = true;
+                            rememberExpanded();
+                            selectTypeGroup(placeId, payload.typeKey);
+                        });
                     });
                 });
             });
@@ -4528,16 +4475,11 @@
         });
     }
 
-    function selectTypeGroup(placeId, typeKey, scope, placePin) {
+    function selectTypeGroup(placeId, typeKey, scope) {
         if (!state.historyHold && state.dirty && !window.confirm(t('confirmDiscard'))) return;
         noteVisit();
         state.treePicked = {};
-        state.typeGroup = {
-            placeId: placeId,
-            typeKey: typeKey,
-            placePin: placePin || '',
-            scope: scope || 'direct'
-        };
+        state.typeGroup = { placeId: placeId, typeKey: typeKey, scope: scope || 'direct' };
         state.trashOpen = false;
         state.selectedId = null;
         state.editing = false;
@@ -5179,21 +5121,15 @@
         var section = el('section', 'asset-tree-detail is-queue');
         section.id = 'asset-tree-detail';
         section.setAttribute('data-list-key', listContext());
-        var pinId = group.placePin || '';
-        var source = group.scope === 'under'
-            ? equipmentUnder(group.placeId).filter(function (asset) { return asset.typeKey === group.typeKey; })
-            : equipmentIn(group.placeId, group.typeKey, pinId);
+        var source = group.scope === 'under' ? equipmentUnder(group.placeId) : equipmentIn(group.placeId, group.typeKey);
+        if (group.scope === 'under') {
+            source = source.filter(function (asset) { return asset.typeKey === group.typeKey; });
+        }
         var kids = listed(source);
         var head = el('div', 'asset-tree-queue-head');
         var titles = el('div', 'asset-tree-queue-titles');
         var titleRow = el('div', 'asset-tree-queue-title');
-        var titleLabel = type.label || group.typeKey;
-        if (pinId) {
-            placeAliases(group.placeId).forEach(function (row) {
-                if (row.pinId === pinId) titleLabel = row.label;
-            });
-        }
-        titleRow.appendChild(el('h2', null, titleLabel));
+        titleRow.appendChild(el('h2', null, type.label || group.typeKey));
         titleRow.appendChild(el('span', 'asset-tree-badge', String(kids.length)));
         titles.appendChild(titleRow);
         if (place) titles.appendChild(el('p', 'asset-tree-crumb', crumbs(place)));
@@ -5201,7 +5137,7 @@
         var tools = el('div', 'asset-tree-inline-actions');
         if (state.canObjects) {
             tools.appendChild(button(t('addObject'), 'asset-tree-btn primary', function () {
-                openCreate(group.placeId, 'object', group.typeKey, pinId);
+                openCreate(group.placeId, 'object', group.typeKey);
             }));
         }
         if (state.canConfigure) {
@@ -5210,25 +5146,17 @@
             }));
         }
         if (state.canArrange) tools.appendChild(columnsButton());
-        var direct = equipmentIn(group.placeId, group.typeKey, pinId).length;
+        var direct = equipmentIn(group.placeId, group.typeKey).length;
         var offered = false;
         if (place) {
-            if (pinId) {
-                placeAliases(group.placeId).forEach(function (row) {
-                    if (row.pinId === pinId) offered = true;
-                });
-            } else {
-                (place.offeredTypes || []).forEach(function (line) {
-                    var text = String(line || '').replace(/^\s+|\s+$/g, '');
-                    if (text.indexOf('+alias|') === 0) return;
-                    if (offeredLineKey(text) === group.typeKey) offered = true;
-                });
-            }
+            (place.offeredTypes || []).forEach(function (line) {
+                if (offeredLineKey(line) === group.typeKey) offered = true;
+            });
         }
         if (!direct && offered && state.canPlaces) {
             tools.appendChild(button(t('removeTypeHere'), 'asset-tree-btn', function () {
-                if (!window.confirm(t('removeTypeHereConfirm', titleLabel))) return;
-                withdrawType(group.placeId, group.typeKey, pinId);
+                if (!window.confirm(t('removeTypeHereConfirm', type.label || group.typeKey))) return;
+                withdrawType(group.placeId, group.typeKey);
             }));
         }
         head.appendChild(tools);
@@ -5732,21 +5660,17 @@
         section.id = 'asset-tree-detail';
         var gear = equipmentUnder(asset.id);
         var departments = childrenOf(asset.id).filter(isFolder);
-        var types = typeGroupsFor(asset.id);
         var seen = {};
-        types.forEach(function (type) {
-            seen[type.typeKey + ':' + (type.pinId || '')] = true;
-        });
+        var types = [];
         function addType(type) {
             if (!type || type.location || !type.typeKey) return;
             var root = type;
             if (parentKeyOf(type)) root = typeByKey(parentKeyOf(type)) || type;
-            if (!root.typeKey || parentKeyOf(root)) return;
-            var mark = root.typeKey + ':';
-            if (seen[mark]) return;
-            seen[mark] = true;
-            types.push(typeGroupFrom(root, '', root.label || root.typeKey));
+            if (!root.typeKey || seen[root.typeKey] || parentKeyOf(root)) return;
+            seen[root.typeKey] = true;
+            types.push(root);
         }
+        typeGroupsFor(asset.id).forEach(addType);
         gear.forEach(function (item) { addType(typeOf(item.typeKey)); });
         var form = el('div', 'asset-tree-request is-view');
         var main = el('div', 'asset-tree-request-main');
@@ -5813,29 +5737,27 @@
             typeBlock.appendChild(el('p', 'asset-tree-hint', t('placeEmptyInside')));
         } else {
             types.forEach(function (type) {
-                var pinId = type.pinId || '';
-                var own = equipmentIn(asset.id, type.typeKey, pinId).length;
+                var own = 0;
+                gear.forEach(function (item) { if (item.typeKey === type.typeKey) own++; });
                 var children = [];
                 var childSeen = {};
-                if (!pinId) {
-                    subtypesAt(asset.id, type.typeKey).forEach(function (child) {
+                subtypesAt(asset.id, type.typeKey).forEach(function (child) {
+                    childSeen[child.typeKey] = true;
+                    children.push(child);
+                });
+                gear.forEach(function (item) {
+                    var child = typeOf(item.typeKey);
+                    if (parentKeyOf(child) === type.typeKey && !childSeen[child.typeKey]) {
                         childSeen[child.typeKey] = true;
                         children.push(child);
-                    });
-                    gear.forEach(function (item) {
-                        var child = typeOf(item.typeKey);
-                        if (parentKeyOf(child) === type.typeKey && !childSeen[child.typeKey]) {
-                            childSeen[child.typeKey] = true;
-                            children.push(child);
-                        }
-                    });
-                }
+                    }
+                });
                 var total = own;
                 children.forEach(function (child) {
                     gear.forEach(function (item) { if (item.typeKey === child.typeKey) total++; });
                 });
                 typeBlock.appendChild(linkLine(type.label, t('childCount', total), function () {
-                    selectTypeGroup(asset.id, type.typeKey, own ? 'under' : 'direct', pinId);
+                    selectTypeGroup(asset.id, type.typeKey, own ? 'under' : 'direct');
                 }, type.color, type));
                 children.forEach(function (child) {
                     var nestedCount = 0;
@@ -10082,7 +10004,6 @@
                             kind: 'type',
                             placeId: state.typeGroup.placeId,
                             typeKey: state.typeGroup.typeKey,
-                            placePin: state.typeGroup.placePin || '',
                             scope: state.typeGroup.scope || 'direct'
                         });
                     }
@@ -10230,7 +10151,6 @@
                         kind: 'type',
                         placeId: state.typeGroup.placeId,
                         typeKey: state.typeGroup.typeKey,
-                        placePin: state.typeGroup.placePin || '',
                         scope: state.typeGroup.scope || 'direct'
                     });
                 }
@@ -12361,8 +12281,7 @@
         return control;
     }
 
-    function openCreate(parentId, kind, typeKey, placePin) {
-        var createPlacePin = placePin || '';
+    function openCreate(parentId, kind, typeKey) {
         if (needsAssetKey()) {
             notify(state.canArrange ? t('assetKeyHint') : t('assetKeyDenied'));
             return;
@@ -12446,13 +12365,7 @@
                 if (preferred) placeSelect.value = String(preferred);
                 form.appendChild(field(t('objectPlace'), placeSelect, true));
             } else if (kind === 'object' && parentId && byId()[parentId]) {
-                var createLabel = typeOf(typeKey).label || typeKey;
-                if (createPlacePin) {
-                    placeAliases(parentId).forEach(function (row) {
-                        if (row.pinId === createPlacePin) createLabel = row.label;
-                    });
-                }
-                form.appendChild(el('p', 'asset-tree-crumb', crumbs(byId()[parentId]) + '  /  ' + createLabel));
+                form.appendChild(el('p', 'asset-tree-crumb', crumbs(byId()[parentId]) + '  /  ' + (typeOf(typeKey).label || typeKey)));
             }
             form.appendChild(field(t('name'), input('create-name', '', false), true));
             var typeControl = el('select');
@@ -12801,7 +12714,7 @@
                     var placeBox = document.getElementById('create-place');
                     chosenParent = placeBox && placeBox.value ? parseInt(placeBox.value, 10) : null;
                 }
-                var body = {
+                ajax('POST', '/assets', {
                     name: document.getElementById('create-name').value,
                     projectKey: state.projectKey,
                     typeKey: typeKey,
@@ -12811,9 +12724,7 @@
                     issuedKey: place ? '' : (issued ? issued.value : ''),
                     parentId: chosenParent,
                     attributes: attributes
-                };
-                if (!place && createPlacePin) body.placePin = createPlacePin;
-                ajax('POST', '/assets', body, function (status, payload) {
+                }, function (status, payload) {
                     if (status < 200 || status >= 300) {
                         if (createdType) {
                             reloadTree(function () {
@@ -14128,18 +14039,17 @@
 
     function hashGroup() {
         var raw = String(window.location.hash || '').replace(/^#/, '');
-        var scoped = /^t:(\d+):([^:]+):(direct|under)(?::(.+))?$/.exec(raw);
+        var scoped = /^t:(\d+):([^:]+):(direct|under)$/.exec(raw);
         if (scoped) {
             return {
                 placeId: parseInt(scoped[1], 10),
                 typeKey: decodeURIComponent(scoped[2]),
-                scope: scoped[3],
-                placePin: scoped[4] ? decodeURIComponent(scoped[4]) : ''
+                scope: scoped[3]
             };
         }
-        var match = /^t:(\d+):([^:]+)$/.exec(raw);
+        var match = /^t:(\d+):(.+)$/.exec(raw);
         if (!match) return null;
-        return { placeId: parseInt(match[1], 10), typeKey: decodeURIComponent(match[2]), scope: 'direct', placePin: '' };
+        return { placeId: parseInt(match[1], 10), typeKey: decodeURIComponent(match[2]), scope: 'direct' };
     }
 
     function kindLabel(kind) {
@@ -18494,13 +18404,7 @@
         var path = asset ? crumbs(asset) : (currentProject() ? currentProject().name : state.projectKey);
         if (state.typeGroup && state.typeGroup.typeKey) {
             var type = typeByKey(state.typeGroup.typeKey);
-            var label = type && type.label ? type.label : state.typeGroup.typeKey;
-            if (state.typeGroup.placePin) {
-                placeAliases(state.typeGroup.placeId).forEach(function (row) {
-                    if (row.pinId === state.typeGroup.placePin) label = row.label;
-                });
-            }
-            path += ' / ' + label;
+            path += ' / ' + (type && type.label ? type.label : state.typeGroup.typeKey);
         }
         return path;
     }
@@ -34621,7 +34525,7 @@
                 if (state.view === 'all') {
                     var grouped = hashGroup();
                     if (grouped && byId()[grouped.placeId]) {
-                        selectTypeGroup(grouped.placeId, grouped.typeKey, grouped.scope, grouped.placePin || '');
+                        selectTypeGroup(grouped.placeId, grouped.typeKey, grouped.scope);
                     }
                     var wantedKey = queryValue('key');
                     var openedByKey = false;

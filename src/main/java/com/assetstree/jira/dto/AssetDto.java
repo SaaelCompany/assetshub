@@ -48,7 +48,6 @@ public class AssetDto {
     private List<ServicePlanDto> plans;
     private String serviceDue;
     private List<String> offeredTypes = new ArrayList<String>();
-    private String placePin;
     private int pingUp;
     private boolean pingExempt;
     private String deleted;
@@ -373,14 +372,6 @@ public class AssetDto {
 
     public void setOfferedTypes(List<String> offeredTypes) {
         this.offeredTypes = offeredTypes == null ? new ArrayList<String>() : offeredTypes;
-    }
-
-    public String getPlacePin() {
-        return placePin;
-    }
-
-    public void setPlacePin(String placePin) {
-        this.placePin = placePin;
     }
 
     public int getPingUp() {

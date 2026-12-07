@@ -860,26 +860,6 @@ public class ProductRulesTest {
     }
 
     @Test
-    public void placeAliasKeepsOneTypeKeyForReports() {
-        List<PlaceLayout.Fact> facts = Collections.singletonList(new PlaceLayout.Fact("laptop", ""));
-        List<String> lines = PlaceLayout.addPin(Collections.<String>emptyList(), facts, "laptop", true);
-        lines = PlaceAlias.add(lines, "laptop", "Asus");
-        lines = PlaceAlias.add(lines, "laptop", "HP");
-        List<PlaceAlias.Row> aliases = PlaceAlias.list(lines);
-        assertEquals(2, aliases.size());
-        assertEquals("laptop", aliases.get(0).getTypeKey());
-        assertEquals("Asus", aliases.get(0).getLabel());
-        assertEquals("laptop", aliases.get(1).getTypeKey());
-        assertEquals("HP", aliases.get(1).getLabel());
-        assertFalse(aliases.get(0).getPinId().equals(aliases.get(1).getPinId()));
-        assertEquals(Collections.singletonList("laptop@"), PlaceAlias.pinsOnly(lines));
-        lines = PlaceAlias.remove(lines, aliases.get(0).getPinId());
-        assertEquals(1, PlaceAlias.list(lines).size());
-        assertEquals("HP", PlaceAlias.list(lines).get(0).getLabel());
-        assertEquals(Collections.singletonList("laptop@"), PlaceAlias.pinsOnly(lines));
-    }
-
-    @Test
     public void portalLayoutStaysWithItsProject() {
         ModuleSetupDto medical = new ModuleSetupDto();
         medical.setPortalLayout("cards");

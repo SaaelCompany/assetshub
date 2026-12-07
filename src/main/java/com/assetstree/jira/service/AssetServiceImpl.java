@@ -213,7 +213,6 @@ import com.assetstree.jira.model.PickerLayout;
 import com.assetstree.jira.model.NameOrder;
 import com.assetstree.jira.model.PlaceArrangeDraft;
 import com.assetstree.jira.model.PlaceSortDraft;
-import com.assetstree.jira.model.PlaceAlias;
 import com.assetstree.jira.model.PlaceLayout;
 import com.assetstree.jira.model.FlowRuleDraft;
 import com.assetstree.jira.model.FlowRules;
@@ -1105,9 +1104,6 @@ public class AssetServiceImpl implements AssetService {
                 entity.setIssuedKey(issued);
                 if (draft.getExternalId() != null && !draft.getExternalId().trim().isEmpty()) {
                     entity.setExternalKey(draft.getExternalId().trim());
-                }
-                if (!type.isLocation()) {
-                    entity.setPlacePin(normalizePlacePin(draft.getPlacePin()));
                 }
                 entity.save();
                 replaceAttributes(entity, draft.getAttributes());
@@ -3632,10 +3628,9 @@ public class AssetServiceImpl implements AssetService {
                             labels.put(type.getTypeKey(), type.getLabel() == null ? type.getTypeKey() : type.getLabel());
                         }
                     }
-                    List<String> lines = offeredLines(place.getOfferedTypes());
-                    List<String> nextPins = PlaceLayout.orderByName(PlaceAlias.pinsOnly(lines), pinned,
+                    List<String> next = PlaceLayout.orderByName(offeredLines(place.getOfferedTypes()), pinned,
                             placeFacts(place.getProjectKey()), labels, way < 0);
-                    String stored = joinOffered(mergePinsAndAliases(nextPins, PlaceAlias.list(lines)));
+                    String stored = joinOffered(next);
                     if (!stored.equals(place.getOfferedTypes() == null ? "" : place.getOfferedTypes())) {
                         place.setOfferedTypes(stored);
                         place.setUpdated(new Date());
@@ -11358,7 +11353,6 @@ public class AssetServiceImpl implements AssetService {
         List<ServicePlanEntity> plans = plansOfSafe(entity.getID(), planIndex);
         dto.setServiceDue(dueNames(plans, businessToday()));
         dto.setOfferedTypes(type != null && type.isLocation() ? offeredLines(entity.getOfferedTypes()) : new ArrayList<String>());
-        dto.setPlacePin(entity.getPlacePin() == null ? "" : entity.getPlacePin().trim());
         if (withIssues) {
             dto.setIssues(issuesFor(entity.getID()));
             dto.setPeers(peersFor(entity.getID()));
@@ -12980,42 +12974,22 @@ public class AssetServiceImpl implements AssetService {
                 List<String> lines = offeredLines(place.getOfferedTypes());
                 List<PlaceLayout.Fact> facts = placeFacts(place.getProjectKey());
                 boolean flatten = draft != null && Boolean.TRUE.equals(draft.getFlatten());
-                String aliasLabel = draft == null ? "" : PlaceAlias.cleanLabel(draft.getLabel());
                 for (String typeKey : requested) {
-                    if (!present && isPlacePinId(lines, typeKey)) {
-                        if (placeHasPinEquipment(place, typeKey)) {
-                            throw new AssetException(409, "asset-tree.error.type.busy");
-                        }
-                        lines = PlaceAlias.remove(lines, typeKey);
-                        continue;
-                    }
                     AssetTypeEntity type = requireType(typeKey);
                     if (type.isLocation() || !ProjectKeys.same(type.getProjectKey(), place.getProjectKey())) {
                         throw new AssetException(400, "asset-tree.error.type");
                     }
                     if (present) {
-                        List<String> pins = PlaceAlias.pinsOnly(lines);
-                        List<String> nextPins = PlaceLayout.addPin(pins, facts, type.getTypeKey(),
-                                flatten || !aliasLabel.isEmpty());
-                        if (nextPins == null) {
+                        List<String> next = PlaceLayout.addPin(lines, facts, type.getTypeKey(), flatten);
+                        if (next == null) {
                             throw new AssetException(400, "asset-tree.error.type");
                         }
-                        lines = mergePinsAndAliases(nextPins, PlaceAlias.list(lines));
-                        if (!aliasLabel.isEmpty()) {
-                            lines = PlaceAlias.add(lines, type.getTypeKey(), aliasLabel);
-                        }
+                        lines = next;
                     } else {
                         if (placeHasEquipment(place, type.getTypeKey())) {
                             throw new AssetException(409, "asset-tree.error.type.busy");
                         }
-                        List<String> pins = PlaceLayout.removePin(PlaceAlias.pinsOnly(lines), type.getTypeKey());
-                        List<PlaceAlias.Row> kept = new ArrayList<PlaceAlias.Row>();
-                        for (PlaceAlias.Row row : PlaceAlias.list(lines)) {
-                            if (!type.getTypeKey().equals(row.getTypeKey())) {
-                                kept.add(row);
-                            }
-                        }
-                        lines = mergePinsAndAliases(pins, kept);
+                        lines = PlaceLayout.removePin(lines, type.getTypeKey());
                     }
                 }
                 place.setOfferedTypes(joinOffered(lines));
@@ -13061,13 +13035,12 @@ public class AssetServiceImpl implements AssetService {
                         pinned.add(asset.getTypeKey());
                     }
                 }
-                List<String> lines = offeredLines(place.getOfferedTypes());
-                List<String> nextPins = PlaceLayout.move(PlaceAlias.pinsOnly(lines), pinned,
+                List<String> next = PlaceLayout.move(offeredLines(place.getOfferedTypes()), pinned,
                         placeFacts(place.getProjectKey()), type.getTypeKey(), action);
-                if (nextPins == null) {
+                if (next == null) {
                     throw new AssetException(400, "asset-tree.error.type.arrange");
                 }
-                place.setOfferedTypes(joinOffered(mergePinsAndAliases(nextPins, PlaceAlias.list(lines))));
+                place.setOfferedTypes(joinOffered(next));
                 place.setUpdated(new Date());
                 place.setUpdatedBy(user.getKey());
                 place.save();
@@ -13119,10 +13092,7 @@ public class AssetServiceImpl implements AssetService {
         }
         for (String part : raw.split("\n")) {
             String line = part.trim();
-            if (line.isEmpty()) {
-                continue;
-            }
-            String key = PlaceAlias.isAliasLine(line) ? line : PlaceLayout.lineKey(line);
+            String key = PlaceLayout.lineKey(line);
             if (key.isEmpty() || seen.contains(key)) {
                 continue;
             }
@@ -13135,9 +13105,6 @@ public class AssetServiceImpl implements AssetService {
     private List<String> offeredKeys(String raw) {
         List<String> keys = new ArrayList<String>();
         for (String line : offeredLines(raw)) {
-            if (PlaceAlias.isAliasLine(line)) {
-                continue;
-            }
             keys.add(PlaceLayout.lineKey(line));
         }
         return keys;
@@ -13154,64 +13121,11 @@ public class AssetServiceImpl implements AssetService {
         return builder.toString();
     }
 
-    private List<String> mergePinsAndAliases(List<String> pins, List<PlaceAlias.Row> aliases) {
-        List<String> lines = new ArrayList<String>();
-        if (pins != null) {
-            lines.addAll(pins);
-        }
-        if (aliases != null) {
-            for (PlaceAlias.Row row : aliases) {
-                String line = PlaceAlias.line(row.getTypeKey(), row.getPinId(), row.getLabel());
-                if (!line.isEmpty()) {
-                    lines.add(line);
-                }
-            }
-        }
-        return lines;
-    }
-
-    private String normalizePlacePin(String placePin) {
-        String pin = placePin == null ? "" : placePin.trim();
-        if (pin.isEmpty() || pin.length() > 80 || pin.indexOf('|') >= 0 || pin.indexOf('\n') >= 0) {
-            return "";
-        }
-        return pin;
-    }
-
-    private boolean isPlacePinId(List<String> lines, String pinId) {
-        String pin = pinId == null ? "" : pinId.trim();
-        if (pin.isEmpty()) {
-            return false;
-        }
-        for (PlaceAlias.Row row : PlaceAlias.list(lines)) {
-            if (pin.equals(row.getPinId())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private boolean placeHasEquipment(AssetEntity place, String typeKey) {
         for (AssetEntity asset : assetsIn(place.getProjectKey())) {
             Integer parent = TreeLogic.normalizeParent(asset.getParentId());
             if (parent != null && parent.intValue() == place.getID()
                     && typeKey.equals(asset.getTypeKey()) && !isLocation(asset)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean placeHasPinEquipment(AssetEntity place, String placePin) {
-        String pin = placePin == null ? "" : placePin.trim();
-        if (pin.isEmpty()) {
-            return false;
-        }
-        for (AssetEntity asset : assetsIn(place.getProjectKey())) {
-            Integer parent = TreeLogic.normalizeParent(asset.getParentId());
-            String assetPin = asset.getPlacePin() == null ? "" : asset.getPlacePin().trim();
-            if (parent != null && parent.intValue() == place.getID()
-                    && pin.equals(assetPin) && !isLocation(asset)) {
                 return true;
             }
         }
