@@ -418,6 +418,7 @@
         reach: 'all',
         acts: {},
         portalRules: null,
+        portalDirectory: null,
         portalRuleQuery: '',
         portalRuleFolds: null,
         flowRules: null,
@@ -13953,6 +13954,7 @@
         state.grants = null;
         state.roles = null;
         state.portalRules = null;
+        state.portalDirectory = null;
         state.clinics = null;
         state.clinicsFor = '';
         state.clinicsLoading = false;
@@ -14064,6 +14066,7 @@
         state.grants = null;
         state.roles = null;
         state.portalRules = null;
+        state.portalDirectory = null;
         state.clinics = null;
         state.clinicsFor = '';
         state.clinicsLoading = false;
@@ -33149,7 +33152,81 @@
         if (state.clinics.length < 40) {
             block.appendChild(button(t('clinicNew'), 'asset-tree-btn primary', function () { openClinicModal(null); }));
         }
+        block.appendChild(renderPortalDirectory());
         return block;
+    }
+
+    function renderPortalDirectory() {
+        var box = el('div', 'asset-tree-portal-directory');
+        box.appendChild(el('h4', 'asset-tree-settings-title', t('portalDirTitle')));
+        box.appendChild(el('p', 'asset-tree-hint', t('portalDirHint')));
+        if (!state.portalDirectory) {
+            box.appendChild(el('p', 'asset-tree-hint', t('loading')));
+            var key = state.projectKey;
+            ajax('GET', '/projects/' + encodeURIComponent(key) + '/portal-directory', null, function (status, payload) {
+                if (state.view !== 'settings' || state.projectKey !== key) return;
+                state.portalDirectory = status === 200 && payload ? payload : { host: '', port: 389, ssl: false, base: '', account: '', passwordSet: false };
+                renderFrame();
+            });
+            return box;
+        }
+        var row = state.portalDirectory;
+        function line(label, node) {
+            var wrap = el('label', 'asset-tree-jira-field');
+            wrap.appendChild(el('span', null, label));
+            wrap.appendChild(node);
+            return wrap;
+        }
+        var host = el('input', 'asset-tree-input');
+        host.value = row.host || '';
+        host.placeholder = 'dc.example.ru';
+        var port = el('input', 'asset-tree-input');
+        port.value = row.port || 389;
+        port.type = 'number';
+        var base = el('input', 'asset-tree-input');
+        base.value = row.base || '';
+        base.placeholder = 'DC=example,DC=ru';
+        var account = el('input', 'asset-tree-input');
+        account.value = row.account || '';
+        var password = el('input', 'asset-tree-input');
+        password.type = 'password';
+        password.placeholder = row.passwordSet ? t('portalDirKept') : '';
+        var ssl = el('input');
+        ssl.type = 'checkbox';
+        ssl.checked = !!row.ssl;
+        var sslLine = el('label', 'asset-tree-check');
+        sslLine.appendChild(ssl);
+        sslLine.appendChild(el('span', null, 'LDAPS'));
+        box.appendChild(line(t('portalDirHost'), host));
+        box.appendChild(line(t('portalDirPort'), port));
+        box.appendChild(line(t('portalDirBase'), base));
+        box.appendChild(line(t('portalDirAccount'), account));
+        box.appendChild(line(t('portalDirPassword'), password));
+        box.appendChild(sslLine);
+        var note = el('p', 'asset-tree-hint');
+        var actions = el('div', 'asset-tree-inline-actions');
+        actions.appendChild(button(t('portalDirSave'), 'asset-tree-btn', function () {
+            note.textContent = '';
+            ajax('POST', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-directory', {
+                host: host.value.trim(),
+                port: parseInt(port.value, 10) || 389,
+                ssl: ssl.checked,
+                base: base.value.trim(),
+                account: account.value.trim(),
+                password: password.value
+            }, function (status, payload) {
+                if (status >= 200 && status < 300 && payload) {
+                    state.portalDirectory = payload;
+                    password.value = '';
+                    note.textContent = payload.passwordSet ? t('portalDirReady') : t('portalDirOff');
+                } else {
+                    note.textContent = (payload && payload.message) || t('errorTitle');
+                }
+            });
+        }));
+        box.appendChild(actions);
+        box.appendChild(note);
+        return box;
     }
 
     function openClinicModal(circle) {
@@ -33336,14 +33413,16 @@
                     var mine = ++groupSeq;
                     groupResults.innerHTML = '';
                     if (query.length < 2) return;
-                    ajax('GET', '/groups?q=' + encodeURIComponent(query), null, function (status, payload) {
+                    var pending = 2;
+                    var seen = {};
+                    function take(status, payload) {
                         if (mine !== groupSeq) return;
-                        groupResults.innerHTML = '';
-                        if (status !== 200) return;
-                        (payload || []).forEach(function (item) {
-                            var groupName = typeof item === 'string' ? item : (item.groupName || item.name || '');
-                            if (!groupName || groups.indexOf(groupName) >= 0) return;
-                            groupResults.appendChild(button(groupName, 'asset-tree-user-hit', function () {
+                        if (status === 200) {
+                            (payload || []).forEach(function (item) {
+                                var groupName = typeof item === 'string' ? item : (item.groupName || item.name || '');
+                                if (!groupName || seen[groupName] || groups.indexOf(groupName) >= 0) return;
+                                seen[groupName] = true;
+                                groupResults.appendChild(button(groupName, 'asset-tree-user-hit', function () {
                                 if (groups.length >= 20) {
                                     notify(t('clinicLimit'));
                                     return;
@@ -33358,8 +33437,15 @@
                                     } else notify((saved && saved.message) || t('errorTitle'));
                                 });
                             }));
-                        });
-                    });
+                            });
+                        }
+                        pending -= 1;
+                        if (!pending && !groupResults.childNodes.length) {
+                            groupResults.appendChild(el('p', 'asset-tree-hint', t('portalDirMiss')));
+                        }
+                    }
+                    ajax('GET', '/groups?q=' + encodeURIComponent(query), null, take);
+                    ajax('GET', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-directory/groups?q=' + encodeURIComponent(query), null, take);
                 }, 220);
             });
             dialog.appendChild(groupInput);

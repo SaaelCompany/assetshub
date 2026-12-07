@@ -1529,6 +1529,39 @@ public class AssetResource {
     }
 
     @GET
+    @Path("projects/{projectKey}/portal-directory")
+    public Response portalDirectory(@PathParam("projectKey") final String projectKey) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                return Response.ok(assetService.portalDirectory(user(), projectKey)).build();
+            }
+        });
+    }
+
+    @POST
+    @Path("projects/{projectKey}/portal-directory")
+    public Response savePortalDirectory(@PathParam("projectKey") final String projectKey, final com.assetstree.jira.model.TniSourceDraft draft) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                return Response.ok(assetService.savePortalDirectory(user(), projectKey, draft)).build();
+            }
+        });
+    }
+
+    @GET
+    @Path("projects/{projectKey}/portal-directory/groups")
+    public Response portalDirectoryGroups(@PathParam("projectKey") final String projectKey, @QueryParam("q") final String query) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                return Response.ok(assetService.searchPortalGroups(user(), projectKey, query)).build();
+            }
+        });
+    }
+
+    @GET
     @Path("asset-fields")
     public Response assetFields() {
         return invoke(new Callable<Response>() {

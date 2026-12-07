@@ -378,6 +378,20 @@ public class AssetServiceImpl implements AssetService {
     private volatile CrowdService crowdServiceRef;
     private volatile CrowdDirectoryService crowdDirectoryServiceRef;
     private volatile GroupManager groupManagerRef;
+    private static final String PORTAL_DIRECTORY = "grp";
+    private static final long PORTAL_GROUP_CACHE_MS = 10L * 60L * 1000L;
+    private final ConcurrentHashMap<String, PortalGroupCache> portalGroupCache =
+            new ConcurrentHashMap<String, PortalGroupCache>();
+
+    private static final class PortalGroupCache {
+        private final long at;
+        private final List<String> names;
+
+        private PortalGroupCache(long at, List<String> names) {
+            this.at = at;
+            this.names = names;
+        }
+    }
 
     private ActiveObjects ao() {
         ActiveObjects current = aoRef;
@@ -9323,23 +9337,32 @@ public class AssetServiceImpl implements AssetService {
         } catch (RuntimeException error) {
             names = null;
         }
-        if (names == null || names.isEmpty()) {
-            return ids;
-        }
         List<String> list = new ArrayList<String>();
-        for (String name : names) {
-            if (name == null) {
-                continue;
+        if (names != null) {
+            for (String name : names) {
+                rememberName(list, name);
             }
-            String trimmed = name.trim();
-            if (!trimmed.isEmpty() && !list.contains(trimmed)) {
-                list.add(trimmed);
-            }
+        }
+        for (String name : directoryGroupNames(user)) {
+            rememberName(list, name);
+        }
+        if (list.isEmpty()) {
+            return ids;
         }
         for (ClinicGroupEntity row : findIn(ClinicGroupEntity.class, "GROUP_NAME", list, null)) {
             ids.add(Integer.valueOf(row.getCircleId()));
         }
         return ids;
+    }
+
+    private static void rememberName(List<String> list, String name) {
+        if (name == null) {
+            return;
+        }
+        String trimmed = name.trim();
+        if (!trimmed.isEmpty() && !list.contains(trimmed)) {
+            list.add(trimmed);
+        }
     }
 
     private List<String> circleReportIds(String projectKey, Set<Integer> circleIds) {
@@ -11812,7 +11835,7 @@ public class AssetServiceImpl implements AssetService {
             throw new AssetException(400, "asset-tree.error.group");
         }
         final String name = names.get(0);
-        if (!groupExists(name)) {
+        if (!groupExists(name) && !portalDirectoryHas(project.getKey(), name)) {
             throw new AssetException(400, "asset-tree.error.group");
         }
         return ao().executeInTransaction(new TransactionCallback<ClinicCircleDto>() {
@@ -20721,6 +20744,182 @@ public class AssetServiceImpl implements AssetService {
         worker.setDaemon(true);
         worker.start();
         return started;
+    }
+
+    @Override
+    public TniSourceDto portalDirectory(ApplicationUser user, String projectKey) {
+        final Project project = requireProjectCap(user, projectKey, GrantCaps.ACCESS);
+        return ao().executeInTransaction(new TransactionCallback<TniSourceDto>() {
+            @Override
+            public TniSourceDto doInTransaction() {
+                return portalDirectoryDto(tniSourceRow(project.getKey(), PORTAL_DIRECTORY));
+            }
+        });
+    }
+
+    @Override
+    public TniSourceDto savePortalDirectory(ApplicationUser user, String projectKey, TniSourceDraft draft) {
+        final Project project = requireProjectCap(user, projectKey, GrantCaps.ACCESS);
+        if (draft == null) {
+            throw new AssetException(400, TniDirectory.ACCOUNT);
+        }
+        final String rawHost = draft.getHost() == null ? "" : draft.getHost().trim();
+        if (rawHost.isEmpty()) {
+            ao().executeInTransaction(new TransactionCallback<Void>() {
+                @Override
+                public Void doInTransaction() {
+                    TniSourceEntity row = tniSourceRow(project.getKey(), PORTAL_DIRECTORY);
+                    if (row != null) {
+                        ao().delete(row);
+                    }
+                    return null;
+                }
+            });
+            portalGroupCache.clear();
+            TniSourceDto empty = new TniSourceDto();
+            empty.setHost("");
+            empty.setPort(389);
+            empty.setSsl(Boolean.FALSE);
+            empty.setBase("");
+            empty.setAccount("");
+            empty.setPasswordSet(Boolean.FALSE);
+            return empty;
+        }
+        final String host = TniDirectory.host(rawHost);
+        final boolean ssl = Boolean.TRUE.equals(draft.getSsl());
+        final int port = TniDirectory.port(draft.getPort(), ssl);
+        final String base = TniDirectory.base(draft.getBase());
+        final String account = TniDirectory.account(draft.getAccount());
+        final String password = TniDirectory.password(draft.getPassword());
+        if (!password.isEmpty()) {
+            TniLdap.domainBase(host, port, ssl, account, password);
+        }
+        return ao().executeInTransaction(new TransactionCallback<TniSourceDto>() {
+            @Override
+            public TniSourceDto doInTransaction() {
+                TniSourceEntity row = tniSourceRow(project.getKey(), PORTAL_DIRECTORY);
+                String secret = password.isEmpty() ? "" : DirectorySecret.seal(password);
+                if (row == null) {
+                    if (password.isEmpty()) {
+                        throw new AssetException(400, TniDirectory.ACCOUNT);
+                    }
+                    row = ao().create(TniSourceEntity.class,
+                            new DBParam("PROJECT_KEY", project.getKey()),
+                            new DBParam("KIND", PORTAL_DIRECTORY),
+                            new DBParam("HOST", host),
+                            new DBParam("PORT", Integer.valueOf(port)),
+                            new DBParam("SSL", Boolean.valueOf(ssl)),
+                            new DBParam("BASE", base),
+                            new DBParam("ACCOUNT", account),
+                            new DBParam("SECRET", secret),
+                            new DBParam("NOTE", ""),
+                            new DBParam("FINISHED", Long.valueOf(0L)));
+                } else {
+                    row.setHost(host);
+                    row.setPort(port);
+                    row.setSsl(ssl);
+                    row.setBase(base);
+                    row.setAccount(account);
+                    if (!secret.isEmpty()) {
+                        row.setSecret(secret);
+                    }
+                    row.save();
+                }
+                portalGroupCache.clear();
+                return portalDirectoryDto(row);
+            }
+        });
+    }
+
+    @Override
+    public List<GrantDto> searchPortalGroups(ApplicationUser user, String projectKey, String query) {
+        Project project = requireProjectCap(user, projectKey, GrantCaps.ACCESS);
+        List<GrantDto> found = new ArrayList<GrantDto>();
+        TniSourceEntity row = tniSourceRow(project.getKey(), PORTAL_DIRECTORY);
+        if (row == null) {
+            return found;
+        }
+        String password = DirectorySecret.open(row.getSecret());
+        if (password.isEmpty()) {
+            return found;
+        }
+        try {
+            for (String name : TniLdap.findGroups(row.getHost(), row.getPort(), row.getSsl(),
+                    row.getBase(), row.getAccount(), password, query)) {
+                GrantDto dto = new GrantDto();
+                dto.setGroupName(name);
+                found.add(dto);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Portal directory group search failed");
+        }
+        return found;
+    }
+
+    private TniSourceDto portalDirectoryDto(TniSourceEntity row) {
+        TniSourceDto dto = tniSourceDto(row, 389);
+        dto.setPasswordSet(Boolean.valueOf(row != null && row.getSecret() != null && !row.getSecret().trim().isEmpty()));
+        return dto;
+    }
+
+    private boolean portalDirectoryHas(String projectKey, String name) {
+        TniSourceEntity row = tniSourceRow(projectKey, PORTAL_DIRECTORY);
+        if (row == null) {
+            return false;
+        }
+        String password = DirectorySecret.open(row.getSecret());
+        if (password.isEmpty()) {
+            return false;
+        }
+        try {
+            return TniLdap.hasGroup(row.getHost(), row.getPort(), row.getSsl(),
+                    row.getBase(), row.getAccount(), password, name);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    private List<String> directoryGroupNames(ApplicationUser user) {
+        List<String> all = new ArrayList<String>();
+        if (user == null) {
+            return all;
+        }
+        TniSourceEntity[] rows;
+        try {
+            rows = ao().find(TniSourceEntity.class, "KIND = ?", PORTAL_DIRECTORY);
+        } catch (RuntimeException ex) {
+            return all;
+        }
+        if (rows == null) {
+            return all;
+        }
+        String login = user.getName() == null ? "" : user.getName().trim();
+        String email = user.getEmailAddress() == null ? "" : user.getEmailAddress().trim();
+        long now = System.currentTimeMillis();
+        for (TniSourceEntity row : rows) {
+            if (row == null || row.getProjectKey() == null) {
+                continue;
+            }
+            String cacheKey = row.getProjectKey() + "\n" + login;
+            PortalGroupCache cached = portalGroupCache.get(cacheKey);
+            if (cached != null && now - cached.at < PORTAL_GROUP_CACHE_MS) {
+                all.addAll(cached.names);
+                continue;
+            }
+            List<String> names = new ArrayList<String>();
+            String password = DirectorySecret.open(row.getSecret());
+            if (!password.isEmpty() && !login.isEmpty()) {
+                try {
+                    names = TniLdap.groupsOf(row.getHost(), row.getPort(), row.getSsl(),
+                            row.getBase(), row.getAccount(), password, login, email);
+                } catch (RuntimeException ex) {
+                    log.warn("Portal directory membership failed");
+                }
+            }
+            portalGroupCache.put(cacheKey, new PortalGroupCache(now, names));
+            all.addAll(names);
+        }
+        return all;
     }
 
     @Override
