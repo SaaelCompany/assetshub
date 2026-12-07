@@ -11393,20 +11393,30 @@ a.asset-tree-preview-icon:focus {
     visibility: hidden;
 }
 
-#asset-tree-app .asset-tree-mini-day.is-busy {
-    background: var(--kind, #0052cc);
-    color: #fff;
-    font-weight: 700;
-}
-
+#asset-tree-app .asset-tree-mini-day.is-busy,
 #asset-tree-app .asset-tree-mini-day.is-today {
-    background: #0052cc;
-    color: #fff;
+    z-index: 0;
+    background: transparent;
+    color: #fff !important;
     font-weight: 700;
 }
 
-#asset-tree-app .asset-tree-mini-day.is-today.is-busy {
-    box-shadow: inset 0 0 0 2px #fff;
+#asset-tree-app .asset-tree-mini-day.is-busy::before,
+#asset-tree-app .asset-tree-mini-day.is-today::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: -1;
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    border-radius: 50%;
+    background: #0052cc;
+}
+
+#asset-tree-app .asset-tree-mini-day.is-busy::before {
+    background: var(--kind, #0052cc);
 }
 
 #asset-tree-app .asset-tree-year-bars {
