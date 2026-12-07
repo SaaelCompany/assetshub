@@ -12973,14 +12973,13 @@ public class AssetServiceImpl implements AssetService {
                 }
                 List<String> lines = offeredLines(place.getOfferedTypes());
                 List<PlaceLayout.Fact> facts = placeFacts(place.getProjectKey());
-                boolean flatten = draft != null && Boolean.TRUE.equals(draft.getFlatten());
                 for (String typeKey : requested) {
                     AssetTypeEntity type = requireType(typeKey);
                     if (type.isLocation() || !ProjectKeys.same(type.getProjectKey(), place.getProjectKey())) {
                         throw new AssetException(400, "asset-tree.error.type");
                     }
                     if (present) {
-                        List<String> next = PlaceLayout.addPin(lines, facts, type.getTypeKey(), flatten);
+                        List<String> next = PlaceLayout.addPin(lines, facts, type.getTypeKey());
                         if (next == null) {
                             throw new AssetException(400, "asset-tree.error.type");
                         }

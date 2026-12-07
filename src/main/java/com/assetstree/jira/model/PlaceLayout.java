@@ -341,10 +341,6 @@ public final class PlaceLayout {
     }
 
     public static List<String> addPin(List<String> lines, List<Fact> schema, String typeKey) {
-        return addPin(lines, schema, typeKey, false);
-    }
-
-    public static List<String> addPin(List<String> lines, List<Fact> schema, String typeKey, boolean flatten) {
         Map<String, Fact> facts = facts(schema);
         String key = typeKey == null ? "" : typeKey.trim();
         if (!facts.containsKey(key)) {
@@ -359,9 +355,7 @@ public final class PlaceLayout {
                 return next;
             }
         }
-        if (flatten) {
-            next.add(key + "@");
-        } else if (ordered(next)) {
+        if (ordered(next)) {
             String parent = facts.get(key).schemaParent;
             if (!facts.containsKey(parent) || parent.equals(key)) {
                 parent = "";
