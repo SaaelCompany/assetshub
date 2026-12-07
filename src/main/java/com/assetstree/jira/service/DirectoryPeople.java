@@ -22,11 +22,13 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +49,7 @@ public final class DirectoryPeople {
             "department", "division"
     };
     private static final ConcurrentHashMap<String, Cached> CACHE = new ConcurrentHashMap<String, Cached>();
+    private static final ConcurrentHashMap<String, CachedGroups> GROUP_CACHE = new ConcurrentHashMap<String, CachedGroups>();
 
     private DirectoryPeople() {
     }
@@ -61,6 +64,63 @@ public final class DirectoryPeople {
             this.title = title == null ? "" : title;
             this.department = department == null ? "" : department;
         }
+    }
+
+    /** Groups in the directory Jira already uses, including ones its sync filter never imports. */
+    public static List<String> findGroups(Directory directory, String query) {
+        String needle = query == null ? "" : query.trim();
+        if (needle.length() < 2 || !ldap(directory)) {
+            return Collections.emptyList();
+        }
+        String safe = escape(needle);
+        String filter = "(&(objectClass=group)(|(cn=*" + safe + "*)(sAMAccountName=*" + safe + "*)))";
+        return groupNames(directory, filter, 15);
+    }
+
+    public static boolean hasGroup(Directory directory, String name) {
+        String exact = name == null ? "" : name.trim();
+        if (exact.isEmpty() || !ldap(directory)) {
+            return false;
+        }
+        String safe = escape(exact);
+        String filter = "(&(objectClass=group)(|(cn=" + safe + ")(sAMAccountName=" + safe + ")))";
+        return !groupNames(directory, filter, 1).isEmpty();
+    }
+
+    /** Direct and nested group names for an account in Jira's own directory. */
+    public static List<String> groupsOf(Directory directory, String username, String email) {
+        if (!ldap(directory)) {
+            return Collections.emptyList();
+        }
+        String name = username == null ? "" : username.trim();
+        String mail = email == null ? "" : email.trim();
+        if (name.isEmpty() && mail.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String cacheKey = "groups\n" + directory.getId() + "\n" + name + "\n" + mail;
+        long now = System.currentTimeMillis();
+        CachedGroups cached = GROUP_CACHE.get(cacheKey);
+        if (cached != null && cached.until > now) {
+            return cached.names;
+        }
+        List<String> found = membership(directory, name, mail);
+        if (GROUP_CACHE.size() > 200) {
+            GROUP_CACHE.clear();
+        }
+        GROUP_CACHE.put(cacheKey, new CachedGroups(found, now + REMEMBER));
+        return found;
+    }
+
+    static String groupBase(Map<String, String> stored) {
+        if (stored == null) {
+            return "";
+        }
+        String group = stored.get("ldap.group.dn");
+        if (group != null && !group.trim().isEmpty()) {
+            return group.trim();
+        }
+        String base = stored.get("ldap.basedn");
+        return base == null ? "" : base.trim();
     }
 
     public static Found find(Directory directory, String username, String email) {
@@ -560,12 +620,236 @@ public final class DirectoryPeople {
         return value == null || value.trim().isEmpty();
     }
 
+    private static boolean ldap(Directory directory) {
+        if (directory == null || directory.getId() == null || !directory.isActive()) {
+            return false;
+        }
+        Map<String, String> stored = directory.getAttributes();
+        return stored != null && !blank(stored.get("ldap.url"));
+    }
+
+    private static List<String> membership(Directory directory, String username, String email) {
+        String query = filter(directory.getAttributes().get("ldap.user.username"), username, email);
+        if (query.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String base = searchBase(directory.getAttributes().get("ldap.user.dn"), directory.getAttributes().get("ldap.basedn"));
+        String distinguished = distinguishedName(directory, base, query);
+        if (distinguished.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String nested = "(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=" + escape(distinguished) + "))";
+        List<String> groups = groupNames(directory, nested, 200);
+        if (!groups.isEmpty()) {
+            return groups;
+        }
+        return memberOf(directory, base, query);
+    }
+
+    private static String distinguishedName(Directory directory, String base, String filter) {
+        List<String> found = names(directory, base, filter, 1, "distinguishedName");
+        return found.isEmpty() ? "" : found.get(0);
+    }
+
+    private static List<String> memberOf(Directory directory, String base, String filter) {
+        return names(directory, base, filter, 1, "memberOf");
+    }
+
+    private static List<String> groupNames(Directory directory, String filter, int limit) {
+        String base = groupBase(directory.getAttributes());
+        List<String> found = names(directory, base, filter, limit);
+        if (!found.isEmpty()) {
+            return found;
+        }
+        Map<String, String> stored = directory.getAttributes();
+        String wider = stored == null || stored.get("ldap.basedn") == null ? "" : stored.get("ldap.basedn").trim();
+        if (wider.isEmpty() || wider.equalsIgnoreCase(base)) {
+            return found;
+        }
+        return names(directory, wider, filter, limit);
+    }
+
+    private static List<String> names(Directory directory, String base, String filter, int limit) {
+        return names(directory, base, filter, limit, null);
+    }
+
+    private static List<String> names(Directory directory, String base, String filter, int limit, String only) {
+        if (filter == null || filter.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String[] returning = only == null
+                ? new String[]{"cn", "sAMAccountName", "distinguishedName"}
+                : new String[]{only};
+        List<String> live = namesLive(directory, base, filter, limit, returning, only);
+        if (!live.isEmpty()) {
+            return live;
+        }
+        return namesBound(directory, base, filter, limit, returning, only);
+    }
+
+    private static List<String> namesLive(Directory directory, String base, String filter, int limit,
+                                          String[] returning, String only) {
+        Object opened = loader();
+        Object remote = opened == null ? null : remote(opened, directory);
+        DirContext context = liveContext(remote, 0, Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>()));
+        if (context == null) {
+            return Collections.emptyList();
+        }
+        try {
+            return readNames(context, base, filter, limit, returning, only);
+        } catch (RuntimeException ex) {
+            log.debug("Directory groups were not read", ex);
+            return Collections.emptyList();
+        } catch (NamingException ex) {
+            log.debug("Directory groups were not read", ex);
+            return Collections.emptyList();
+        } finally {
+            try {
+                context.close();
+            } catch (NamingException ignored) {
+                // The directory conversation is already finished.
+            }
+        }
+    }
+
+    private static List<String> namesBound(Directory directory, String base, String filter, int limit,
+                                           String[] returning, String only) {
+        ClassLoader previous = Thread.currentThread().getContextClassLoader();
+        ClassLoader system = ClassLoader.getSystemClassLoader();
+        LdapContext context = null;
+        try {
+            if (system != null) {
+                Thread.currentThread().setContextClassLoader(system);
+            }
+            Hashtable<String, String> environment = environment(directory);
+            if (environment == null || blank(environment.get(Context.PROVIDER_URL))) {
+                return Collections.emptyList();
+            }
+            environment.put(Context.REFERRAL, "ignore");
+            if (!environment.containsKey("com.sun.jndi.ldap.connect.timeout")) {
+                environment.put("com.sun.jndi.ldap.connect.timeout", "8000");
+            }
+            if (!environment.containsKey("com.sun.jndi.ldap.read.timeout")) {
+                environment.put("com.sun.jndi.ldap.read.timeout", "8000");
+            }
+            context = new InitialLdapContext(environment, null);
+            String root = base == null ? "" : base;
+            if (root.isEmpty()) {
+                root = namingContext(context);
+            }
+            return readNames(context, root, filter, limit, returning, only);
+        } catch (RuntimeException ex) {
+            log.debug("Directory groups were not read", ex);
+            return Collections.emptyList();
+        } catch (NamingException ex) {
+            log.debug("Directory groups were not read", ex);
+            return Collections.emptyList();
+        } finally {
+            Thread.currentThread().setContextClassLoader(previous);
+            if (context != null) {
+                try {
+                    context.close();
+                } catch (NamingException ignored) {
+                    // The directory conversation is already finished.
+                }
+            }
+        }
+    }
+
+    private static List<String> readNames(DirContext context, String base, String filter, int limit,
+                                          String[] returning, String only) throws NamingException {
+        SearchControls controls = new SearchControls();
+        controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
+        controls.setReturningAttributes(returning);
+        controls.setCountLimit(limit);
+        controls.setTimeLimit(8000);
+        NamingEnumeration<SearchResult> found = context.search(base == null ? "" : base, filter, controls);
+        LinkedHashSet<String> names = new LinkedHashSet<String>();
+        try {
+            while (found.hasMore() && names.size() < limit) {
+                SearchResult result = found.next();
+                if ("distinguishedName".equals(only)) {
+                    String distinguished = text(result, "distinguishedName");
+                    if (distinguished.isEmpty() && result.getNameInNamespace() != null) {
+                        distinguished = result.getNameInNamespace().trim();
+                    }
+                    if (!distinguished.isEmpty()) {
+                        names.add(distinguished);
+                    }
+                    continue;
+                }
+                if ("memberOf".equals(only)) {
+                    addMemberOf(names, result);
+                    continue;
+                }
+                String account = text(result, "sAMAccountName");
+                String common = text(result, "cn");
+                String label = !account.isEmpty() ? account : common;
+                if (!label.isEmpty()) {
+                    names.add(label);
+                }
+            }
+        } finally {
+            found.close();
+        }
+        return new ArrayList<String>(names);
+    }
+
+    private static void addMemberOf(Set<String> names, SearchResult result) throws NamingException {
+        javax.naming.directory.Attributes raw = result.getAttributes();
+        Attribute attribute = raw == null ? null : raw.get("memberOf");
+        if (attribute == null) {
+            return;
+        }
+        NamingEnumeration<?> values = attribute.getAll();
+        try {
+            while (values.hasMore()) {
+                String common = cnOf(String.valueOf(values.next()));
+                if (!common.isEmpty()) {
+                    names.add(common);
+                }
+            }
+        } finally {
+            values.close();
+        }
+    }
+
+    private static String text(SearchResult result, String id) throws NamingException {
+        javax.naming.directory.Attributes raw = result.getAttributes();
+        Attribute attribute = raw == null ? null : raw.get(id);
+        if (attribute == null || attribute.get() == null || attribute.get() instanceof byte[]) {
+            return "";
+        }
+        return String.valueOf(attribute.get()).trim();
+    }
+
+    private static String cnOf(String distinguished) {
+        String[] parts = distinguished.split(",");
+        for (int i = 0; i < parts.length; i++) {
+            String part = parts[i].trim();
+            if (part.length() > 3 && part.substring(0, 3).equalsIgnoreCase("CN=")) {
+                return part.substring(3).trim();
+            }
+        }
+        return "";
+    }
+
     private static final class Cached {
         private final Found found;
         private final long until;
 
         private Cached(Found found, long until) {
             this.found = found;
+            this.until = until;
+        }
+    }
+
+    private static final class CachedGroups {
+        private final List<String> names;
+        private final long until;
+
+        private CachedGroups(List<String> names, long until) {
+            this.names = names;
             this.until = until;
         }
     }
