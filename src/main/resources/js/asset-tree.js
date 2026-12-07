@@ -4285,6 +4285,139 @@
     }
 
     function openOfferType(placeId, parentKey) {
+        if (!parentKey && state.canConfigure) {
+            openNamedTypeOnPlace(placeId);
+            return;
+        }
+        openOfferTypeList(placeId, parentKey);
+    }
+
+    function openNamedTypeOnPlace(placeId) {
+        var place = byId()[placeId];
+        if (!place || !isFolder(place) || !state.canConfigure) return;
+        var bases = state.types.filter(function (type) {
+            return type && !type.location && !parentKeyOf(type);
+        });
+        openModal(function (dialog) {
+            dialog.appendChild(el('h2', null, t('namedTypeTitle')));
+            dialog.appendChild(el('p', 'asset-tree-hint', t('namedTypeHint')));
+            if (place) dialog.appendChild(el('p', 'asset-tree-crumb', crumbs(place)));
+            var form = el('form');
+            var name = input('named-type-label', '', false);
+            name.maxLength = 255;
+            form.appendChild(field(t('name'), name, true));
+            var typeControl = el('select');
+            typeControl.id = 'named-type-base';
+            bases.forEach(function (type) {
+                var option = el('option', null, type.label || type.typeKey);
+                option.value = type.typeKey;
+                typeControl.appendChild(option);
+            });
+            form.appendChild(field(t('type'), typeControl, true));
+            form.appendChild(el('p', 'asset-tree-hint', t('namedTypePickHint')));
+            var error = el('div', 'asset-tree-form-error');
+            error.hidden = true;
+            form.appendChild(error);
+            if (!bases.length) {
+                error.hidden = false;
+                error.textContent = t('needType');
+            }
+            var busy = false;
+            var save = button(t('offerTypeAdd'), 'asset-tree-btn primary', function () {
+                var label = name.value.trim();
+                var baseKey = typeControl.value;
+                var base = typeByKey(baseKey);
+                if (!label) {
+                    error.hidden = false;
+                    error.textContent = t('typeNameRequired');
+                    return;
+                }
+                if (!base || parentKeyOf(base)) {
+                    error.hidden = false;
+                    error.textContent = t('namedTypeBaseRequired');
+                    return;
+                }
+                if (busy) return;
+                busy = true;
+                save.disabled = true;
+                var sameName = String(base.label || '').replace(/^\s+|\s+$/g, '') === label;
+                var pins = pinsAt(placeId);
+                if (sameName && !pinned(pins, base.typeKey)) {
+                    ajax('POST', '/assets/' + placeId + '/types', { typeKeys: [base.typeKey], flatten: true }, function (status, payload) {
+                        if (status < 200 || status >= 300) {
+                            busy = false;
+                            save.disabled = false;
+                            error.hidden = false;
+                            error.textContent = (payload && payload.message) || t('errorTitle');
+                            return;
+                        }
+                        closeModal();
+                        reloadTree(function () {
+                            state.expanded[placeId] = true;
+                            rememberExpanded();
+                            selectTypeGroup(placeId, base.typeKey);
+                        });
+                    });
+                    return;
+                }
+                ajax('POST', '/types', {
+                    label: label,
+                    color: base.color || PALETTE[0],
+                    icon: iconKeyOf(base),
+                    projectKey: state.projectKey,
+                    location: false,
+                    showInTree: false,
+                    parentTypeKey: base.typeKey
+                }, function (status, payload) {
+                    if (status < 200 || status >= 300 || !payload || !payload.typeKey) {
+                        busy = false;
+                        save.disabled = false;
+                        error.hidden = false;
+                        error.textContent = (payload && payload.message) || t('errorTitle');
+                        return;
+                    }
+                    ajax('POST', '/assets/' + placeId + '/types', { typeKeys: [payload.typeKey], flatten: true }, function (offerStatus, offerPayload) {
+                        if (offerStatus < 200 || offerStatus >= 300) {
+                            busy = false;
+                            save.disabled = false;
+                            error.hidden = false;
+                            error.textContent = (offerPayload && offerPayload.message) || t('errorTitle');
+                            return;
+                        }
+                        closeModal();
+                        reloadTree(function () {
+                            state.expanded[placeId] = true;
+                            rememberExpanded();
+                            selectTypeGroup(placeId, payload.typeKey);
+                        });
+                    });
+                });
+            });
+            save.disabled = !bases.length;
+            var actions = el('div', 'asset-tree-dialog-actions');
+            actions.appendChild(save);
+            var pins = pinsAt(placeId);
+            var leftover = state.types.some(function (type) {
+                return type && !type.location && !pinned(pins, type.typeKey);
+            });
+            if (leftover) {
+                actions.appendChild(button(t('offerTypePick'), 'asset-tree-btn', function () {
+                    closeModal();
+                    openOfferTypeList(placeId, null);
+                }));
+            }
+            actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', closeModal));
+            form.appendChild(actions);
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                save.click();
+            });
+            dialog.appendChild(form);
+            setTimeout(function () { name.focus(); }, 0);
+        });
+    }
+
+    function openOfferTypeList(placeId, parentKey) {
         var pins = pinsAt(placeId);
         var parent = parentKey ? typeByKey(parentKey) : null;
         var available = state.types.filter(function (type) {
@@ -4314,8 +4447,8 @@
                     });
                     row.appendChild(box);
                     row.appendChild(typeTile(type, 'sm'));
-                    var parent = parentKeyOf(type) ? typeByKey(parentKeyOf(type)) : null;
-                    row.appendChild(el('span', null, parent ? (parent.label + ' / ' + type.label) : type.label));
+                    var parentLabel = parentKeyOf(type) ? typeByKey(parentKeyOf(type)) : null;
+                    row.appendChild(el('span', null, parentLabel ? (parentLabel.label + ' / ' + type.label) : type.label));
                     list.appendChild(row);
                 });
                 dialog.appendChild(list);
@@ -4331,11 +4464,10 @@
                 add.disabled = true;
                 actions.appendChild(add);
             }
-            if (state.canConfigure) {
+            if (state.canConfigure && parent) {
                 actions.appendChild(button(t('offerTypeNew'), 'asset-tree-btn' + (available.length ? '' : ' primary'), function () {
                     closeModal();
-                    if (parent) openNestedType(placeId, parent.typeKey);
-                    else openTypes();
+                    openNestedType(placeId, parent.typeKey);
                 }));
             }
             actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', closeModal));
