@@ -232,12 +232,6 @@ public interface AssetService {
 
     List<GrantDto> searchGroups(ApplicationUser user, String query);
 
-    TniSourceDto portalDirectory(ApplicationUser user, String projectKey);
-
-    TniSourceDto savePortalDirectory(ApplicationUser user, String projectKey, TniSourceDraft draft);
-
-    List<GrantDto> searchPortalGroups(ApplicationUser user, String projectKey, String query);
-
     List<RoleDto> listRoles(ApplicationUser user, String projectKey);
 
     RoleDto saveRole(ApplicationUser user, String projectKey, RoleDraft draft);

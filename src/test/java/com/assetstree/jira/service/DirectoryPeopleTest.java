@@ -46,6 +46,17 @@ public class DirectoryPeopleTest {
     }
 
     @Test
+    public void groupSearchUsesTheGroupContainer() {
+        Map<String, String> stored = new LinkedHashMap<String, String>();
+        stored.put("ldap.group.dn", "OU=Groups,DC=clinic,DC=ru");
+        stored.put("ldap.basedn", "DC=clinic,DC=ru");
+        assertEquals("OU=Groups,DC=clinic,DC=ru", DirectoryPeople.groupBase(stored));
+        stored.remove("ldap.group.dn");
+        assertEquals("DC=clinic,DC=ru", DirectoryPeople.groupBase(stored));
+        assertEquals("AD\\*Clinic\\(Ufa\\)", DirectoryPeople.escape("AD*Clinic(Ufa)"));
+    }
+
+    @Test
     public void aMappedDirectoryAttributeIsRequestedWithTheUsualOnes() {
         Map<String, String> stored = new LinkedHashMap<String, String>();
         stored.put("ldap.user.title", "extensionAttribute12");

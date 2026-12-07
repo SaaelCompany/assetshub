@@ -6463,16 +6463,6 @@ a.asset-tree-preview-icon:focus {
     margin: 0 0 10px;
 }
 
-#asset-tree-app .asset-tree-portal-directory {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid #dfe1e6;
-}
-
-#asset-tree-app .asset-tree-portal-directory .asset-tree-input {
-    max-width: 360px;
-}
-
 #asset-tree-app .asset-tree-portal-rule-group {
     margin: 0 0 10px;
     border: 1px solid #dfe1e6;
