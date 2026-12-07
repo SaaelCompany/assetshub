@@ -21,7 +21,9 @@ import javax.naming.ldap.PagedResultsResponseControl;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Hashtable;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Reads computer accounts from Active Directory. The filter is fixed and referrals stay off. */
 public final class TniLdap {
@@ -206,5 +208,176 @@ public final class TniLdap {
             return "";
         }
         return String.valueOf(attribute.get());
+    }
+
+    /** Group names from Active Directory that match a search, including groups Jira never synced. */
+    public static List<String> findGroups(String host, int port, boolean ssl, String base,
+                                          String account, String password, String query) {
+        final String needle = query == null ? "" : query.trim();
+        if (needle.length() < 2) {
+            return new ArrayList<String>();
+        }
+        return open(host, port, ssl, account, password, new DirectoryCall<List<String>>() {
+            @Override
+            public List<String> apply(LdapContext context) throws NamingException {
+                String dn = base == null || base.trim().isEmpty() ? namingContext(context) : base.trim();
+                String safe = escape(needle);
+                String filter = "(&(objectClass=group)(|(cn=*" + safe + "*)(sAMAccountName=*" + safe + "*)))";
+                return names(context, dn, filter, 15);
+            }
+        });
+    }
+
+    public static boolean hasGroup(String host, int port, boolean ssl, String base,
+                                   String account, String password, String name) {
+        final String exact = name == null ? "" : name.trim();
+        if (exact.isEmpty()) {
+            return false;
+        }
+        return open(host, port, ssl, account, password, new DirectoryCall<Boolean>() {
+            @Override
+            public Boolean apply(LdapContext context) throws NamingException {
+                String dn = base == null || base.trim().isEmpty() ? namingContext(context) : base.trim();
+                String safe = escape(exact);
+                String filter = "(&(objectClass=group)(|(cn=" + safe + ")(sAMAccountName=" + safe + ")))";
+                return !names(context, dn, filter, 1).isEmpty();
+            }
+        }).booleanValue();
+    }
+
+    /** Direct and nested group names for one account. Empty when the account is not in the directory. */
+    public static List<String> groupsOf(String host, int port, boolean ssl, String base,
+                                        String account, String password, String login, String email) {
+        final String person = login == null ? "" : login.trim();
+        final String mail = email == null ? "" : email.trim();
+        if (person.isEmpty() && mail.isEmpty()) {
+            return new ArrayList<String>();
+        }
+        return open(host, port, ssl, account, password, new DirectoryCall<List<String>>() {
+            @Override
+            public List<String> apply(LdapContext context) throws NamingException {
+                String dn = base == null || base.trim().isEmpty() ? namingContext(context) : base.trim();
+                String userDn = userDn(context, dn, person, mail);
+                if (userDn.isEmpty()) {
+                    return new ArrayList<String>();
+                }
+                String filter = "(&(objectClass=group)(member:1.2.840.113556.1.4.1941:=" + escapeDn(userDn) + "))";
+                try {
+                    List<String> nested = names(context, dn, filter, 200);
+                    if (!nested.isEmpty()) {
+                        return nested;
+                    }
+                } catch (NamingException ignored) {
+                    // Some controllers reject the nested match. Direct membership still counts.
+                }
+                return memberOf(context, userDn);
+            }
+        });
+    }
+
+    static String escape(String value) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char ch = value.charAt(i);
+            if (ch == '\\' || ch == '*' || ch == '(' || ch == ')' || ch == '\0') {
+                out.append('\\');
+            }
+            if (ch != '\0') {
+                out.append(ch);
+            }
+        }
+        return out.toString();
+    }
+
+    private static String escapeDn(String dn) {
+        return escape(dn).replace("/", "\\/");
+    }
+
+    private static String userDn(LdapContext context, String base, String login, String email) throws NamingException {
+        StringBuilder filter = new StringBuilder("(&(objectCategory=person)(objectClass=user)(|");
+        if (!login.isEmpty()) {
+            String safe = escape(login);
+            filter.append("(sAMAccountName=").append(safe).append(')');
+            filter.append("(userPrincipalName=").append(safe).append(')');
+        }
+        if (!email.isEmpty()) {
+            filter.append("(mail=").append(escape(email)).append(')');
+        }
+        filter.append("))");
+        SearchControls controls = controls(new String[]{"distinguishedName"}, 1);
+        NamingEnumeration<SearchResult> found = context.search(base, filter.toString(), controls);
+        try {
+            if (found.hasMore()) {
+                return text(found.next(), "distinguishedName");
+            }
+        } finally {
+            found.close();
+        }
+        return "";
+    }
+
+    private static List<String> memberOf(LdapContext context, String userDn) throws NamingException {
+        List<String> names = new ArrayList<String>();
+        javax.naming.directory.Attributes attrs = context.getAttributes(userDn, new String[]{"memberOf"});
+        Attribute memberOf = attrs == null ? null : attrs.get("memberOf");
+        if (memberOf == null) {
+            return names;
+        }
+        NamingEnumeration<?> values = memberOf.getAll();
+        try {
+            while (values.hasMore()) {
+                String cn = cnOf(String.valueOf(values.next()));
+                if (!cn.isEmpty() && !names.contains(cn)) {
+                    names.add(cn);
+                }
+            }
+        } finally {
+            values.close();
+        }
+        return names;
+    }
+
+    private static String cnOf(String dn) {
+        if (dn == null) {
+            return "";
+        }
+        String[] parts = dn.split(",");
+        for (int i = 0; i < parts.length; i++) {
+            String part = parts[i].trim();
+            if (part.length() > 3 && part.regionMatches(true, 0, "CN=", 0, 3)) {
+                return part.substring(3).trim();
+            }
+        }
+        return "";
+    }
+
+    private static List<String> names(LdapContext context, String base, String filter, int limit) throws NamingException {
+        Set<String> unique = new LinkedHashSet<String>();
+        SearchControls controls = controls(new String[]{"cn", "sAMAccountName"}, limit);
+        NamingEnumeration<SearchResult> found = context.search(base, filter, controls);
+        try {
+            while (found.hasMore() && unique.size() < limit) {
+                SearchResult result = found.next();
+                String accountName = text(result, "sAMAccountName");
+                String cn = text(result, "cn");
+                if (!accountName.isEmpty()) {
+                    unique.add(accountName);
+                } else if (!cn.isEmpty()) {
+                    unique.add(cn);
+                }
+            }
+        } finally {
+            found.close();
+        }
+        return new ArrayList<String>(unique);
+    }
+
+    private static SearchControls controls(String[] attributes, int limit) {
+        SearchControls controls = new SearchControls();
+        controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
+        controls.setReturningAttributes(attributes);
+        controls.setCountLimit(limit);
+        controls.setTimeLimit(6000);
+        return controls;
     }
 }
