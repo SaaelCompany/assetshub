@@ -95,6 +95,16 @@ public interface AssetEntity extends Entity {
 
     void setOfferedTypes(String offeredTypes);
 
+    /**
+     * Place-local type name pin, for example laptop-asus under a Laptop alias.
+     * Empty when the object sits under the plain type row. Reports still use typeKey.
+     */
+    @Indexed
+    @StringLength(80)
+    String getPlacePin();
+
+    void setPlacePin(String placePin);
+
     /** png, jpeg, or empty when this equipment has no card picture. */
     @StringLength(16)
     String getCardImage();
