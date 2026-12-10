@@ -12,6 +12,8 @@ public class ImportDraft {
     private String uploadId;
     private String idempotencyKey;
     private Boolean chunked;
+    /** When true, the plan is returned without writing cards. */
+    private Boolean preview;
     private String typeKey;
     private Integer placeId;
 
@@ -71,6 +73,14 @@ public class ImportDraft {
 
     public void setChunked(Boolean chunked) {
         this.chunked = chunked;
+    }
+
+    public Boolean getPreview() {
+        return preview;
+    }
+
+    public void setPreview(Boolean preview) {
+        this.preview = preview;
     }
 
     /** When set, only this equipment type is read. Other sheets stay untouched. */

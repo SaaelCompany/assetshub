@@ -129,6 +129,69 @@ public final class TniSame {
         return sameName(ofType(cards, typeKey), 0, name, serial, inventory, taken);
     }
 
+    /**
+     * Same filled serial or inventory number within one type, even when the name differs.
+     * Used for every equipment type, not only computers.
+     */
+    public static int byMarks(List<Card> cards, String typeKey, String serial, String inventory, Set<Integer> taken) {
+        String wantSerial = serial == null ? "" : serial.trim();
+        String wantInventory = inventory == null ? "" : inventory.trim();
+        if (wantSerial.isEmpty() && wantInventory.isEmpty()) {
+            return 0;
+        }
+        List<Card> same = ofType(cards, typeKey);
+        if (same == null) {
+            return 0;
+        }
+        int count = 0;
+        int only = 0;
+        int oldest = 0;
+        int hand = 0;
+        int hands = 0;
+        int blocked = 0;
+        for (int i = 0; i < same.size(); i++) {
+            Card card = same.get(i);
+            if (card == null || card.location || card.id == 0) {
+                continue;
+            }
+            if (!DuplicateMarks.shares(card.serial, wantSerial, card.inventory, wantInventory)) {
+                continue;
+            }
+            if (busy(taken, card.id)) {
+                if (blocked == 0) {
+                    blocked = card.id;
+                }
+                continue;
+            }
+            int[] score = score(card, 0, count, only, oldest, hand, hands, 0);
+            count = score[0];
+            only = score[1];
+            oldest = score[2];
+            hand = score[3];
+            hands = score[4];
+        }
+        int chosen = choose(0, count, only, hands, hand, oldest);
+        return chosen != 0 ? chosen : blocked;
+    }
+
+    /**
+     * Import match for any type: shared serial/inventory first, then host for computers, else name.
+     */
+    public static int matchImport(List<Card> cards, String typeKey, boolean computer, String name,
+                                  String serial, String inventory, Set<Integer> taken) {
+        int marked = byMarks(cards, typeKey, serial, inventory, taken);
+        if (marked != 0) {
+            return marked;
+        }
+        if (typeKey == null || typeKey.isEmpty()) {
+            return 0;
+        }
+        if (computer) {
+            return pick(cards, 0, name, "", serial, inventory, taken);
+        }
+        return byName(cards, typeKey, name, serial, inventory, taken);
+    }
+
     private static List<Card> ofType(List<Card> cards, String typeKey) {
         if (cards == null || typeKey == null || typeKey.isEmpty()) {
             return cards;

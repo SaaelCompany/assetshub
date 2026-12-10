@@ -198,12 +198,11 @@ public final class JsonImport {
             String inventory = fieldMark(item.fields, false);
             if (match == null && item.key.isEmpty() && item.externalId.isEmpty()) {
                 EquipmentExchange.TypeRef hinted = resolveType(item.type, types);
-                boolean computer = hinted != null && EquipmentExchange.computerType(hinted.getLabel(), hinted.getKey());
                 int same = 0;
-                if (computer) {
-                    same = TniSame.pick(hosts, 0, item.name, "", serial, inventory, taken);
-                } else if (hinted != null) {
-                    same = TniSame.byName(hosts, hinted.getKey(), item.name, serial, inventory, taken);
+                if (hinted != null) {
+                    same = TniSame.matchImport(hosts, hinted.getKey(),
+                            EquipmentExchange.computerType(hinted.getLabel(), hinted.getKey()),
+                            item.name, serial, inventory, taken);
                 }
                 if (same < 0 || (same > 0 && taken.contains(Integer.valueOf(same)))) {
                     issues.add(new EquipmentExchange.Issue(rowNumber, "asset-tree.error.import.host", item.name));

@@ -10,12 +10,15 @@ import java.util.List;
 public class ImportResultDto {
     private int created;
     private int updated;
+    private int skipped;
+    private Boolean preview;
     private List<ImportIssueDto> errors = new ArrayList<ImportIssueDto>();
     private String uploadId;
     private int nextOffset;
     private int totalRows;
     private boolean done = true;
     private List<Line> lines = new ArrayList<Line>();
+    private List<Action> actions = new ArrayList<Action>();
 
     public int getCreated() {
         return created;
@@ -31,6 +34,22 @@ public class ImportResultDto {
 
     public void setUpdated(int updated) {
         this.updated = updated;
+    }
+
+    public int getSkipped() {
+        return skipped;
+    }
+
+    public void setSkipped(int skipped) {
+        this.skipped = skipped;
+    }
+
+    public Boolean getPreview() {
+        return preview;
+    }
+
+    public void setPreview(Boolean preview) {
+        this.preview = preview;
     }
 
     public List<ImportIssueDto> getErrors() {
@@ -58,6 +77,14 @@ public class ImportResultDto {
         this.lines = lines == null ? new ArrayList<Line>() : lines;
     }
 
+    public List<Action> getActions() {
+        return actions;
+    }
+
+    public void setActions(List<Action> actions) {
+        this.actions = actions == null ? new ArrayList<Action>() : actions;
+    }
+
     /** How many rows of one kind were created and how many were updated. */
     @XmlAccessorType(XmlAccessType.PROPERTY)
     public static class Line {
@@ -80,5 +107,29 @@ public class ImportResultDto {
         public void setCreated(int created) { this.created = created; }
         public int getUpdated() { return updated; }
         public void setUpdated(int updated) { this.updated = updated; }
+    }
+
+    /** One planned create, update or skip shown before writing. */
+    @XmlAccessorType(XmlAccessType.PROPERTY)
+    public static class Action {
+        private int row;
+        private String action;
+        private String label;
+        private String name;
+        private String key;
+        private String typeKey;
+
+        public int getRow() { return row; }
+        public void setRow(int row) { this.row = row; }
+        public String getAction() { return action; }
+        public void setAction(String action) { this.action = action; }
+        public String getLabel() { return label; }
+        public void setLabel(String label) { this.label = label; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getKey() { return key; }
+        public void setKey(String key) { this.key = key; }
+        public String getTypeKey() { return typeKey; }
+        public void setTypeKey(String typeKey) { this.typeKey = typeKey; }
     }
 }

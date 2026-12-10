@@ -16,6 +16,8 @@ public class BulkDraft {
     /** Epoch millis of the real status change. Null keeps the moment of the save. */
     private Long statusAt;
     private String custodianKey;
+    /** Person who receives the equipment when leaving stock or reserve. */
+    private String issuedKey;
     private Integer parentId;
     private String typeKey;
     private boolean toRoot;
@@ -75,6 +77,14 @@ public class BulkDraft {
 
     public void setCustodianKey(String custodianKey) {
         this.custodianKey = custodianKey;
+    }
+
+    public String getIssuedKey() {
+        return issuedKey;
+    }
+
+    public void setIssuedKey(String issuedKey) {
+        this.issuedKey = issuedKey;
     }
 
     public Integer getParentId() {
