@@ -5,6 +5,7 @@ import com.assetstree.jira.dto.FieldDto;
 import com.assetstree.jira.dto.FlowGraphDto;
 import com.assetstree.jira.dto.FlowLinkDto;
 import com.assetstree.jira.dto.FlowNodeDto;
+import com.assetstree.jira.dto.ImportResultDto;
 import com.assetstree.jira.dto.ModuleSetupDto;
 
 import org.junit.Test;
@@ -866,6 +867,84 @@ public class ProductRulesTest {
         assertTrue(ReportLines.cutsExport(50001));
         assertEquals(300, ReportLines.PAGE);
         assertEquals(50000, ReportLines.EXPORT_MAX);
+    }
+
+    @Test
+    public void importMatchesRenamedPrinterBySerialAlone() {
+        List<EquipmentExchange.FieldRef> fields = Collections.singletonList(
+                new EquipmentExchange.FieldRef("serial", "Serial", "text", false));
+        List<EquipmentExchange.TypeRef> types = Arrays.asList(
+                new EquipmentExchange.TypeRef("printer", "Printer", false, fields),
+                new EquipmentExchange.TypeRef("room", "Room", true, Collections.<EquipmentExchange.FieldRef>emptyList()));
+        List<EquipmentExchange.Named> statuses = Collections.singletonList(new EquipmentExchange.Named("in_use", "In use"));
+        EquipmentExchange.Node room = new EquipmentExchange.Node(1, null, "Room", "STP-1", true, "room");
+        EquipmentExchange.Node known = new EquipmentExchange.Node(9, Integer.valueOf(1), "Old name", "ATD-9", false, "printer",
+                "SN-77", "");
+        List<String> headers = Arrays.asList("Name", "Type", "Place", "Serial");
+        EquipmentSheet.Sheet sheet = new EquipmentSheet.Sheet("Equipment", headers, Collections.singletonList(
+                new EquipmentSheet.Record(2, Arrays.asList("New printer name", "Printer", "Room", "SN-77"))));
+        EquipmentExchange.Plan plan = EquipmentExchange.plan(sheet, types, statuses, Arrays.asList(room, known), "in_use",
+                new HashMap<String, String>(), blankPeople());
+        assertTrue(plan.getIssues().toString(), plan.getIssues().isEmpty());
+        assertEquals(1, plan.getChanges().size());
+        assertEquals(Integer.valueOf(9), plan.getChanges().get(0).getExistingId());
+        assertEquals("New printer name", plan.getChanges().get(0).getName());
+    }
+
+    @Test
+    public void importPreviewCountsCreatesUpdatesAndSkips() {
+        List<EquipmentExchange.FieldRef> fields = Collections.singletonList(
+                new EquipmentExchange.FieldRef("serial", "Serial", "text", false));
+        List<EquipmentExchange.TypeRef> types = Arrays.asList(
+                new EquipmentExchange.TypeRef("ups", "UPS", false, fields),
+                new EquipmentExchange.TypeRef("room", "Room", true, Collections.<EquipmentExchange.FieldRef>emptyList()));
+        List<EquipmentExchange.Named> statuses = Collections.singletonList(new EquipmentExchange.Named("in_use", "In use"));
+        EquipmentExchange.Node room = new EquipmentExchange.Node(1, null, "Room", "STP-1", true, "room");
+        EquipmentExchange.Node known = new EquipmentExchange.Node(4, Integer.valueOf(1), "UPS APC", "ATD-4", false, "ups",
+                "SN-1", "");
+        List<String> headers = Arrays.asList("Name", "Type", "Place", "Serial");
+        EquipmentSheet.Sheet sheet = new EquipmentSheet.Sheet("Equipment", headers, Arrays.asList(
+                new EquipmentSheet.Record(2, Arrays.asList("UPS APC", "UPS", "Room", "SN-1")),
+                new EquipmentSheet.Record(3, Arrays.asList("UPS New", "UPS", "Room", "SN-2")),
+                new EquipmentSheet.Record(4, Arrays.asList("UPS APC", "UPS", "Room", "SN-1"))));
+        EquipmentExchange.Plan plan = EquipmentExchange.plan(sheet, types, statuses, Arrays.asList(room, known), "in_use",
+                new HashMap<String, String>(), blankPeople());
+        ImportResultDto preview = ImportPreview.of(plan, "Create", "Update", "Skip");
+        assertTrue(Boolean.TRUE.equals(preview.getPreview()));
+        assertEquals(1, preview.getCreated());
+        assertEquals(1, preview.getUpdated());
+        assertEquals(1, preview.getSkipped());
+        assertFalse(preview.getActions().isEmpty());
+    }
+
+    @Test
+    public void stockMoveAllowsShelfStatusesOnly() {
+        assertTrue(StockMove.fromShelf("in_stock"));
+        assertTrue(StockMove.fromShelf("reserve"));
+        assertTrue(StockMove.fromShelf("inactive"));
+        assertFalse(StockMove.fromShelf("in_use"));
+        assertFalse(StockMove.fromShelf("repair"));
+        assertEquals("in_use", StockMove.targetStatus());
+    }
+
+    @Test
+    public void dueIssuePolicyReadsModuleSetup() {
+        ModuleSetupDto draft = new ModuleSetupDto();
+        draft.setScheduleDueIssue(Boolean.TRUE);
+        draft.setScheduleDueIssueType("10001");
+        draft.setScheduleDueStatus("maintenance");
+        draft.setScheduleDueKinds("to,kts");
+        ModuleSetupDto read = ModuleSetup.read(ModuleSetup.write(draft));
+        assertTrue(DueIssuePolicy.enabled(read));
+        assertEquals("10001", DueIssuePolicy.issueType(read));
+        assertEquals("maintenance", DueIssuePolicy.statusKey(read));
+        assertTrue(DueIssuePolicy.kindMatches(read, "to"));
+        assertTrue(DueIssuePolicy.kindMatches(read, "kts"));
+        assertFalse(DueIssuePolicy.kindMatches(read, "event"));
+        draft.setScheduleDueKinds("*");
+        ModuleSetupDto all = ModuleSetup.read(ModuleSetup.write(draft));
+        assertEquals("*", all.getScheduleDueKinds());
+        assertTrue(DueIssuePolicy.kindMatches(all, "event"));
     }
 
     @Test

@@ -201,6 +201,8 @@ import com.assetstree.jira.model.AssetValidator;
 import com.assetstree.jira.model.AttributeDraft;
 import com.assetstree.jira.model.DefaultTypes;
 import com.assetstree.jira.model.EquipmentExchange;
+import com.assetstree.jira.model.ImportPreview;
+import com.assetstree.jira.model.StockMove;
 import com.assetstree.jira.model.EquipmentSheet;
 import com.assetstree.jira.model.ImportDraft;
 import com.assetstree.jira.model.WorkbookSheet;
@@ -258,6 +260,8 @@ import com.assetstree.jira.model.PortalShowcase;
 import com.assetstree.jira.model.PlanUnderlay;
 import com.assetstree.jira.model.CalendarIssues;
 import com.assetstree.jira.model.CalendarRaise;
+import com.assetstree.jira.model.CalendarRequest;
+import com.assetstree.jira.model.DueIssuePolicy;
 import com.assetstree.jira.model.ContractorContract;
 import com.assetstree.jira.model.LifeBook;
 import com.assetstree.jira.model.LifecycleDraft;
@@ -5399,23 +5403,27 @@ public class AssetServiceImpl implements AssetService {
             throw new AssetException(400, "asset-tree.error.assetKey.required");
         }
         final boolean chunked = draft != null && Boolean.TRUE.equals(draft.getChunked());
+        final boolean preview = draft != null && Boolean.TRUE.equals(draft.getPreview());
         final int offset = draft == null || draft.getOffset() == null ? 0 : Math.max(0, draft.getOffset().intValue());
         final String uploadId = draft == null || draft.getUploadId() == null ? "" : draft.getUploadId().trim();
-        final String idem = idempotencyToken(draft == null ? null : draft.getIdempotencyKey());
+        final String idem = preview ? "" : idempotencyToken(draft == null ? null : draft.getIdempotencyKey());
         final String storedKey = project.getKey();
         final String replayKey = idem.isEmpty() ? "" : storedKey + "\n" + idem;
-        ImportSessions.Claim claim = ImportSessions.claim(replayKey);
-        if (!claim.isOwner()) {
-            if (claim.getSlot().isReady()) {
-                return claim.getSlot().getResult();
+        ImportSessions.Claim claim = null;
+        if (!preview) {
+            claim = ImportSessions.claim(replayKey);
+            if (!claim.isOwner()) {
+                if (claim.getSlot().isReady()) {
+                    return claim.getSlot().getResult();
+                }
+                throw new AssetException(409, "asset-tree.error.import.busy");
             }
-            throw new AssetException(409, "asset-tree.error.import.busy");
-        }
-        if (!idem.isEmpty()) {
-            ImportResultDto stored = recallIdem(storedKey, idem);
-            if (stored != null) {
-                claim.getSlot().setResult(stored);
-                return stored;
+            if (!idem.isEmpty()) {
+                ImportResultDto stored = recallIdem(storedKey, idem);
+                if (stored != null) {
+                    claim.getSlot().setResult(stored);
+                    return stored;
+                }
             }
         }
         quietNotes(true);
@@ -5448,7 +5456,7 @@ public class AssetServiceImpl implements AssetService {
             int next = total;
             boolean done = true;
             String keptId = uploadId;
-            if (chunked) {
+            if (chunked && !preview) {
                 EquipmentExchange.Window window = EquipmentExchange.window(sheets, offset, EquipmentExchange.CHUNK_ROWS);
                 slice = window.getSheets();
                 next = window.getNext();
@@ -5460,6 +5468,9 @@ public class AssetServiceImpl implements AssetService {
             ImportResultDto result;
             if (slice == null || EquipmentExchange.countRows(slice) == 0) {
                 result = new ImportResultDto();
+                if (preview) {
+                    result.setPreview(Boolean.TRUE);
+                }
             } else {
                 final ImportMemory memory = new ImportMemory();
                 final PreparedImport prepared = ao().executeInTransaction(new TransactionCallback<PreparedImport>() {
@@ -5471,20 +5482,28 @@ public class AssetServiceImpl implements AssetService {
                 rememberProjectPeople(memory);
                 EquipmentExchange.Plan plan = EquipmentExchange.planBook(slice, prepared.types, prepared.statuses, prepared.nodes,
                         Statuses.IN_USE, prepared.headerLabels, personDirectory(memory), prepared.service, prepared.kinds, prepared.life);
-                result = applyPlannedImport(user, storedKey, plan, memory);
+                if (preview) {
+                    result = previewPlannedImport(plan);
+                } else {
+                    result = applyPlannedImport(user, storedKey, plan, memory);
+                }
             }
             result.setTotalRows(total);
-            result.setNextOffset(next);
-            result.setDone(done);
-            result.setUploadId(done ? "" : keptId);
-            claim.getSlot().setResult(result);
-            rememberIdem(storedKey, idem, result);
-            if (done) {
-                emitImport(storedKey, result);
+            result.setNextOffset(preview ? total : next);
+            result.setDone(preview || done);
+            result.setUploadId(preview || done ? "" : keptId);
+            if (!preview && claim != null) {
+                claim.getSlot().setResult(result);
+                rememberIdem(storedKey, idem, result);
+                if (done) {
+                    emitImport(storedKey, result);
+                }
             }
             return result;
         } catch (RuntimeException ex) {
-            ImportSessions.forget(replayKey);
+            if (!preview) {
+                ImportSessions.forget(replayKey);
+            }
             throw ex;
         } finally {
             quietNotes(false);
@@ -7864,6 +7883,38 @@ public class AssetServiceImpl implements AssetService {
         }
     }
 
+    private ImportResultDto previewPlannedImport(EquipmentExchange.Plan plan) {
+        I18nHelper labels = i18n();
+        ImportResultDto result = ImportPreview.of(plan,
+                labels.getText("asset-tree.ui.exchangePreviewCreate"),
+                labels.getText("asset-tree.ui.exchangePreviewUpdate"),
+                labels.getText("asset-tree.ui.exchangePreviewSkip"));
+        List<ImportIssueDto> errors = new ArrayList<ImportIssueDto>();
+        for (EquipmentExchange.Issue issue : plan.getIssues()) {
+            errors.add(translateIssue(labels, issue));
+        }
+        result.setErrors(errors);
+        List<ImportResultDto.Line> lines = new ArrayList<ImportResultDto.Line>();
+        for (ImportResultDto.Line line : result.getLines()) {
+            if (line == null) {
+                continue;
+            }
+            String label = line.getLabel();
+            if ("service".equals(label)) {
+                label = labels.getText("asset-tree.ui.serviceTitle");
+            } else if ("links".equals(label)) {
+                label = labels.getText("asset-tree.ui.links");
+            } else if ("life".equals(label)) {
+                label = labels.getText("asset-tree.ui.lifeTitle");
+            } else {
+                label = importTypeName(label, new HashMap<String, String>());
+            }
+            lines.add(new ImportResultDto.Line(label, line.getCreated(), line.getUpdated()));
+        }
+        result.setLines(lines);
+        return result;
+    }
+
     private ImportResultDto applyPlannedImport(ApplicationUser user, String projectKey, EquipmentExchange.Plan plan, ImportMemory memory) {
         I18nHelper labels = i18n();
         ImportResultDto result = new ImportResultDto();
@@ -8201,7 +8252,8 @@ public class AssetServiceImpl implements AssetService {
 
     private BulkResultDto bulkAssets(ApplicationUser user, Project project, String action, BulkDraft draft) {
         if (!"delete".equals(action) && !"move".equals(action) && !"status".equals(action)
-                && !"custodian".equals(action) && !"copy".equals(action) && !"type".equals(action)) {
+                && !"custodian".equals(action) && !"copy".equals(action) && !"type".equals(action)
+                && !"stock".equals(action)) {
             throw new AssetException(400, "asset-tree.error.bulk.action");
         }
         if ("move".equals(action) && !draft.isToRoot() && TreeLogic.normalizeParent(draft.getParentId()) == null) {
@@ -8253,6 +8305,9 @@ public class AssetServiceImpl implements AssetService {
                 }
                 if ("status".equals(action)) {
                     patchStatus(user, id.intValue(), draft.getStatus(), draft.getStatusAt());
+                } else if ("stock".equals(action)) {
+                    commissionFromStock(user, id.intValue(), draft.getParentId(), draft.isToRoot(),
+                            draft.getCustodianKey(), draft.getIssuedKey());
                 } else if ("copy".equals(action)) {
                     copyAsset(user, id.intValue());
                 } else if ("type".equals(action)) {
@@ -8537,6 +8592,55 @@ public class AssetServiceImpl implements AssetService {
                 return null;
             }
         });
+    }
+
+    /** Leaves stock or reserve for operation and writes a stock history line. */
+    private void commissionFromStock(ApplicationUser user, final int id, final Integer parentId, final boolean toRoot,
+                                     final String custodianKey, final String issuedKey) {
+        final Integer[] moved = new Integer[] {null};
+        ao().executeInTransaction(new TransactionCallback<Void>() {
+            @Override
+            public Void doInTransaction() {
+                AssetEntity entity = requireAssetCap(user, id, kindCap(requireAsset(id)));
+                if (isLocation(entity)) {
+                    throw new AssetException(400, "asset-tree.error.bulk.place", entity.getName());
+                }
+                if (!StockMove.fromShelf(entity.getStatus())) {
+                    throw new AssetException(400, "asset-tree.error.stock.status", entity.getName());
+                }
+                String oldStatus = Statuses.canonical(entity.getStatus());
+                String next = resolveStatus(entity.getProjectKey(), StockMove.targetStatus());
+                String oldIssued = entity.getIssuedKey() == null ? "" : entity.getIssuedKey();
+                String newIssued = issuedKey == null ? oldIssued : (issuedKey.trim().isEmpty() ? "" : issuedKey.trim());
+                entity.setStatus(next);
+                if (issuedKey != null) {
+                    entity.setIssuedKey(newIssued.isEmpty() ? null : newIssued);
+                }
+                if (custodianKey != null && !custodianKey.trim().isEmpty()) {
+                    entity.setCustodianKey(custodianKey.trim());
+                }
+                entity.setUpdated(new Date());
+                entity.setUpdatedBy(user.getKey());
+                entity.save();
+                logActivity(id, user.getKey(), "status", "", oldStatus, next);
+                if (issuedKey != null && !oldIssued.equals(newIssued)) {
+                    logActivity(id, user.getKey(), "issued", "", userLabel(oldIssued), userLabel(newIssued));
+                }
+                recordActivity(id, user.getKey(), "stock_out", entity.getName(), oldStatus, next);
+                if (toRoot || (parentId != null && parentId.intValue() > 0
+                        && (entity.getParentId() == null || entity.getParentId().intValue() != parentId.intValue()))) {
+                    moved[0] = parentId == null ? Integer.valueOf(0) : parentId;
+                }
+                return null;
+            }
+        });
+        if (moved[0] != null) {
+            MoveDraft move = new MoveDraft();
+            if (moved[0].intValue() > 0) {
+                move.setParentId(moved[0]);
+            }
+            moveAsset(user, id, move);
+        }
     }
 
     private AssetTypeEntity requireEquipmentType(Project project, String typeKey) {
@@ -13163,6 +13267,14 @@ public class AssetServiceImpl implements AssetService {
         for (int i = 0; i < events.size(); i++) {
             emitSchedule(events.get(i));
         }
+        for (int i = 0; i < events.size(); i++) {
+            try {
+                openBuiltInDueIssue(events.get(i));
+            } catch (RuntimeException ex) {
+                log.warn("Built-in overdue request for plan {} was skipped",
+                        Integer.valueOf(events.get(i).getPlanId()), ex);
+            }
+        }
     }
 
     private void raiseInside(List<ScheduleDueEvent> events) {
@@ -13186,6 +13298,118 @@ public class AssetServiceImpl implements AssetService {
                 log.warn("Calendar plan {} was skipped", Integer.valueOf(plan.getID()), ex);
             }
         }
+    }
+
+    private void openBuiltInDueIssue(ScheduleDueEvent event) {
+        if (event == null || event.getAssetId() <= 0 || event.getPlanId() <= 0) {
+            return;
+        }
+        ModuleSetupDto setup = moduleSetup(event.getProjectKey());
+        if (!DueIssuePolicy.enabled(setup) || !DueIssuePolicy.kindMatches(setup, event.getKind())) {
+            return;
+        }
+        String known = ao().executeInTransaction(new TransactionCallback<String>() {
+            @Override
+            public String doInTransaction() {
+                ServicePlanEntity plan = ao().get(ServicePlanEntity.class, event.getPlanId());
+                if (plan == null) {
+                    return "";
+                }
+                return CalendarIssues.keyOn(plan.getRequests(), event.getSource());
+            }
+        });
+        if (known != null && !known.isEmpty()) {
+            return;
+        }
+        ProjectManager projects = ComponentAccessor.getProjectManager();
+        Project project = projects == null ? null : projects.getProjectByCurrentKey(event.getProjectKey());
+        if (project == null || project.getId() == null) {
+            return;
+        }
+        ApplicationUser actor = project.getProjectLead();
+        if (actor == null) {
+            log.warn("Built-in overdue request skipped: project {} has no lead", event.getProjectKey());
+            return;
+        }
+        IssueService issueService = ComponentAccessor.getComponent(IssueService.class);
+        if (issueService == null) {
+            return;
+        }
+        I18nHelper labels = i18n();
+        CalendarRequest text = CalendarRequest.compose(
+                event.getKindName(),
+                event.getPlan(),
+                event.getDue(),
+                event.getStart(),
+                event.getEnd(),
+                event.getAssigneeName().isEmpty() ? event.getAssignee() : event.getAssigneeName(),
+                event.getObjectKey(),
+                event.getAssetName(),
+                event.getNote(),
+                labels.getText("asset-tree.automation.requestKind"),
+                labels.getText("asset-tree.automation.requestDate"),
+                labels.getText("asset-tree.automation.requestTime"),
+                labels.getText("asset-tree.automation.requestAssignee"),
+                labels.getText("asset-tree.automation.requestAsset"),
+                labels.getText("asset-tree.automation.requestNote"),
+                labels.getText("asset-tree.automation.requestFallback"));
+        IssueInputParameters params = issueService.newIssueInputParameters();
+        params.setProjectId(project.getId());
+        params.setIssueTypeId(DueIssuePolicy.issueType(setup));
+        params.setSummary(text.getSummary());
+        params.setDescription(text.getDescription());
+        params.setSkipScreenCheck(true);
+        params.setApplyDefaultValuesWhenParameterNotProvided(true);
+        if (event.getAssignee() != null && !event.getAssignee().isEmpty()) {
+            params.setAssigneeId(event.getAssignee());
+        }
+        IssueService.CreateValidationResult ready = issueService.validateCreate(actor, params);
+        if (ready != null && !ready.isValid() && event.getAssignee() != null && !event.getAssignee().isEmpty()) {
+            IssueInputParameters plain = issueService.newIssueInputParameters();
+            plain.setProjectId(project.getId());
+            plain.setIssueTypeId(DueIssuePolicy.issueType(setup));
+            plain.setSummary(text.getSummary());
+            plain.setDescription(text.getDescription());
+            plain.setSkipScreenCheck(true);
+            plain.setApplyDefaultValuesWhenParameterNotProvided(true);
+            ready = issueService.validateCreate(actor, plain);
+        }
+        if (ready == null || !ready.isValid()) {
+            log.warn("Built-in overdue request was not valid for plan {}", Integer.valueOf(event.getPlanId()));
+            return;
+        }
+        IssueService.IssueResult created = issueService.create(actor, ready);
+        if (created == null || !created.isValid() || created.getIssue() == null || created.getIssue().getKey() == null) {
+            log.warn("Built-in overdue request failed for plan {}", Integer.valueOf(event.getPlanId()));
+            return;
+        }
+        String issueKey = created.getIssue().getKey();
+        try {
+            linkIssue(actor, event.getAssetId(), issueKey);
+        } catch (RuntimeException ex) {
+            log.warn("Built-in overdue request {} was not linked to asset {}", issueKey,
+                    Integer.valueOf(event.getAssetId()), ex);
+        }
+        notePlanIssue(event.getPlanId(), event.getSource(), issueKey);
+        String statusKey = DueIssuePolicy.statusKey(setup);
+        try {
+            applyAssetStatus(actor, event.getAssetId(), statusKey);
+        } catch (RuntimeException ex) {
+            log.warn("Built-in overdue status {} was not applied to asset {}", statusKey,
+                    Integer.valueOf(event.getAssetId()), ex);
+        }
+        final String who = actor.getKey();
+        final String planName = event.getPlan();
+        final String dueDay = event.getDue();
+        final String key = issueKey;
+        final int assetId = event.getAssetId();
+        ao().executeInTransaction(new TransactionCallback<Void>() {
+            @Override
+            public Void doInTransaction() {
+                recordActivity(assetId, who, "service_issue", planName, dueDay, key);
+                return null;
+            }
+        });
     }
 
     private void raiseOne(ServicePlanEntity plan, LocalDate today, String clock, Map<String, Boolean> serviceOn,

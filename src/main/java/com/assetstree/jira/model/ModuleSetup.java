@@ -29,6 +29,10 @@ public final class ModuleSetup {
         setup.setScheduleUnit(unit(values.get("unit")));
         setup.setScheduleLayer(layer(values.get("layer"), kindList));
         setup.setScheduleNotify(Boolean.valueOf("1".equals(values.get("notify"))));
+        setup.setScheduleDueIssue(Boolean.valueOf("1".equals(values.get("dueiss"))));
+        setup.setScheduleDueIssueType(DueIssuePolicy.storeType(values.get("dueit")));
+        setup.setScheduleDueStatus(DueIssuePolicy.storeStatus(values.get("duest")));
+        setup.setScheduleDueKinds(DueIssuePolicy.storeKinds(values.get("duekinds")));
         setup.setMapWidth(Integer.valueOf(FloorBounds.width(number(values.get("mw")))));
         setup.setMapHeight(Integer.valueOf(FloorBounds.height(number(values.get("mh")))));
         setup.setMapGrid(Integer.valueOf(grid(values.get("grid"))));
@@ -97,6 +101,10 @@ public final class ModuleSetup {
         append(stored, "unit", unit(value.getScheduleUnit()));
         append(stored, "layer", layer(value.getScheduleLayer(), kindList));
         append(stored, "notify", Boolean.TRUE.equals(value.getScheduleNotify()) ? "1" : "0");
+        append(stored, "dueiss", Boolean.TRUE.equals(value.getScheduleDueIssue()) ? "1" : "0");
+        append(stored, "dueit", DueIssuePolicy.storeType(value.getScheduleDueIssueType()));
+        append(stored, "duest", DueIssuePolicy.storeStatus(value.getScheduleDueStatus()));
+        append(stored, "duekinds", DueIssuePolicy.storeKinds(value.getScheduleDueKinds()));
         append(stored, "mw", String.valueOf(FloorBounds.width(value.getMapWidth() == null ? 0 : value.getMapWidth().intValue())));
         append(stored, "mh", String.valueOf(FloorBounds.height(value.getMapHeight() == null ? 0 : value.getMapHeight().intValue())));
         append(stored, "grid", String.valueOf(grid(value.getMapGrid() == null ? "" : String.valueOf(value.getMapGrid()))));
@@ -402,6 +410,10 @@ public final class ModuleSetup {
         merged.setScheduleUnit(incoming.getScheduleUnit() != null ? incoming.getScheduleUnit() : base.getScheduleUnit());
         merged.setScheduleLayer(incoming.getScheduleLayer() != null ? incoming.getScheduleLayer() : base.getScheduleLayer());
         merged.setScheduleNotify(incoming.getScheduleNotify() != null ? incoming.getScheduleNotify() : base.getScheduleNotify());
+        merged.setScheduleDueIssue(incoming.getScheduleDueIssue() != null ? incoming.getScheduleDueIssue() : base.getScheduleDueIssue());
+        merged.setScheduleDueIssueType(incoming.getScheduleDueIssueType() != null ? DueIssuePolicy.storeType(incoming.getScheduleDueIssueType()) : base.getScheduleDueIssueType());
+        merged.setScheduleDueStatus(incoming.getScheduleDueStatus() != null ? DueIssuePolicy.storeStatus(incoming.getScheduleDueStatus()) : base.getScheduleDueStatus());
+        merged.setScheduleDueKinds(incoming.getScheduleDueKinds() != null ? DueIssuePolicy.storeKinds(incoming.getScheduleDueKinds()) : base.getScheduleDueKinds());
         merged.setMapWidth(incoming.getMapWidth() != null ? incoming.getMapWidth() : base.getMapWidth());
         merged.setMapHeight(incoming.getMapHeight() != null ? incoming.getMapHeight() : base.getMapHeight());
         merged.setMapGrid(incoming.getMapGrid() != null ? incoming.getMapGrid() : base.getMapGrid());

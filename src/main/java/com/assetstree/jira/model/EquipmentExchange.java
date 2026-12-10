@@ -868,12 +868,10 @@ public final class EquipmentExchange {
         String inventory = columnMark(record, fieldColumns, headers, false);
         if (hosts != null && key.isEmpty()) {
             TypeRef hinted = matchType(typeName, types);
-            boolean computer = hinted != null && computerType(hinted.getLabel(), hinted.getKey());
             int same = 0;
-            if (computer) {
-                same = TniSame.pick(hosts, 0, name, "", serial, inventory, taken);
-            } else if (hinted != null) {
-                same = TniSame.byName(hosts, hinted.getKey(), name, serial, inventory, taken);
+            if (hinted != null) {
+                same = TniSame.matchImport(hosts, hinted.getKey(),
+                        computerType(hinted.getLabel(), hinted.getKey()), name, serial, inventory, taken);
             }
             if (same < 0 || (same > 0 && taken != null && taken.contains(Integer.valueOf(same)))) {
                 issues.add(new Issue(row, "asset-tree.error.import.host", name));

@@ -10,6 +10,14 @@ public class ModuleSetupDto {
     private String scheduleUnit;
     private String scheduleLayer;
     private Boolean scheduleNotify;
+    /** When true, an overdue calendar day creates a request and sets the equipment status. */
+    private Boolean scheduleDueIssue;
+    /** Jira issue type id used for the built-in overdue request. */
+    private String scheduleDueIssueType;
+    /** Status applied after the overdue request is created. Empty means maintenance. */
+    private String scheduleDueStatus;
+    /** Comma work-kind ids that open a request. Empty or {@code to} means ТО only. {@code *} means all. */
+    private String scheduleDueKinds;
     private Integer mapWidth;
     private Integer mapHeight;
     private Integer mapGrid;
@@ -86,6 +94,14 @@ public class ModuleSetupDto {
     public void setScheduleLayer(String scheduleLayer) { this.scheduleLayer = scheduleLayer; }
     public Boolean getScheduleNotify() { return scheduleNotify; }
     public void setScheduleNotify(Boolean scheduleNotify) { this.scheduleNotify = scheduleNotify; }
+    public Boolean getScheduleDueIssue() { return scheduleDueIssue; }
+    public void setScheduleDueIssue(Boolean scheduleDueIssue) { this.scheduleDueIssue = scheduleDueIssue; }
+    public String getScheduleDueIssueType() { return scheduleDueIssueType; }
+    public void setScheduleDueIssueType(String scheduleDueIssueType) { this.scheduleDueIssueType = scheduleDueIssueType; }
+    public String getScheduleDueStatus() { return scheduleDueStatus; }
+    public void setScheduleDueStatus(String scheduleDueStatus) { this.scheduleDueStatus = scheduleDueStatus; }
+    public String getScheduleDueKinds() { return scheduleDueKinds; }
+    public void setScheduleDueKinds(String scheduleDueKinds) { this.scheduleDueKinds = scheduleDueKinds; }
     public Integer getMapWidth() { return mapWidth; }
     public void setMapWidth(Integer mapWidth) { this.mapWidth = mapWidth; }
     public Integer getMapHeight() { return mapHeight; }

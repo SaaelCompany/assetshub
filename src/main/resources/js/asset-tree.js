@@ -6788,6 +6788,12 @@
         if (items.length) {
             if (onlyObjects) {
                 row.appendChild(button(t('status'), 'asset-tree-btn', function () { openBulkStatus(); }));
+                if (items.some(function (item) {
+                    var row = item.asset || assetByAnyId(parseInt(item.key, 10));
+                    return row && (row.status === 'in_stock' || row.status === 'reserve');
+                })) {
+                    row.appendChild(button(t('bulkStock'), 'asset-tree-btn', function () { postBulk('stock'); }));
+                }
                 row.appendChild(button(t('type'), 'asset-tree-btn', function () { openBulkType(); }));
                 row.appendChild(button(t('custodian'), 'asset-tree-btn', function () { openBulkCustodian(); }));
                 if (moduleOn('card')) {
@@ -7829,6 +7835,8 @@
         if (item.action === 'place_out') return t('actPlaceOut');
         if (item.action === 'service_due') return t('actServiceDue');
         if (item.action === 'service_done') return t('actServiceDone');
+        if (item.action === 'service_issue') return t('actServiceIssue');
+        if (item.action === 'stock_out') return t('actStockOut');
         if (item.action === 'peer_add') return t('actPeerAdd');
         if (item.action === 'peer_remove') return t('actPeerRemove');
         if (item.action === 'ping') return t('actPing');
@@ -7937,6 +7945,12 @@
         if (item.action === 'service_due' || item.action === 'service_done') {
             var when = formatFieldDate(item.newValue);
             change.appendChild(el('span', null, item.action === 'service_done' ? when : ((item.field ? item.field + ' · ' : '') + when)));
+        } else if (item.action === 'service_issue') {
+            change.appendChild(el('span', null, (item.field ? item.field + ' · ' : '') + (item.newValue || '')));
+        } else if (item.action === 'stock_out') {
+            if (item.oldValue) change.appendChild(el('span', 'asset-tree-lozenge ' + statusClass(item.oldValue), statusLabel(item.oldValue)));
+            change.appendChild(el('span', 'asset-tree-history-arrow', '\u2192'));
+            if (item.newValue) change.appendChild(el('span', 'asset-tree-lozenge ' + statusClass(item.newValue), statusLabel(item.newValue)));
         } else if (item.action === 'file' || item.action === 'file_delete' || item.action === 'comment' || item.action === 'comment_delete' || item.action === 'share' || item.action === 'share_remove') {
             change.appendChild(el('span', null, newText || oldText));
         } else if (item.action === 'status') {
@@ -9877,6 +9891,26 @@
                     }
                     renderNodes();
                     replaceDetail();
+                }
+            });
+        }
+        if (mayEdit(asset) && !isFolder(asset) && (asset.status === 'in_stock' || asset.status === 'reserve')) {
+            extra.push({
+                icon: 'move',
+                label: t('stockOut'),
+                onClick: function () {
+                    ajax('POST', '/projects/' + encodeURIComponent(asset.projectKey || state.projectKey) + '/bulk', {
+                        target: 'asset',
+                        action: 'stock',
+                        ids: [asset.id]
+                    }, function (status, payload) {
+                        if (status < 200 || status >= 300) {
+                            notify((payload && payload.message) || t('errorTitle'));
+                            return;
+                        }
+                        notify(t('stockOut'));
+                        reloadTree(function () { selectAsset(asset.id, true); });
+                    });
                 }
             });
         }
@@ -16762,12 +16796,47 @@
             notify.appendChild(notifyBox);
             notify.appendChild(document.createTextNode(t('setupNotify')));
             panel.appendChild(notify);
+            var dueIssue = el('label', 'asset-tree-check');
+            var dueIssueBox = document.createElement('input');
+            dueIssueBox.type = 'checkbox';
+            dueIssueBox.checked = !!setup.scheduleDueIssue;
+            dueIssue.appendChild(dueIssueBox);
+            dueIssue.appendChild(document.createTextNode(t('setupDueIssue')));
+            panel.appendChild(dueIssue);
+            panel.appendChild(el('p', 'asset-tree-hint', t('setupDueIssueHint')));
+            var dueType = document.createElement('input');
+            dueType.type = 'text';
+            dueType.maxLength = 40;
+            dueType.value = setup.scheduleDueIssueType || '';
+            dueType.setAttribute('aria-label', t('setupDueIssueType'));
+            panel.appendChild(planField(t('setupDueIssueType'), dueType));
+            var dueStatus = document.createElement('select');
+            dueStatus.setAttribute('aria-label', t('setupDueStatus'));
+            STATUSES.forEach(function (key) {
+                var option = document.createElement('option');
+                option.value = key;
+                option.textContent = statusLabel(key);
+                dueStatus.appendChild(option);
+            });
+            dueStatus.value = setup.scheduleDueStatus || 'maintenance';
+            panel.appendChild(planField(t('setupDueStatus'), dueStatus));
+            var dueKinds = document.createElement('input');
+            dueKinds.type = 'text';
+            dueKinds.maxLength = 80;
+            dueKinds.value = setup.scheduleDueKinds || 'to';
+            dueKinds.setAttribute('aria-label', t('setupDueKinds'));
+            panel.appendChild(planField(t('setupDueKinds'), dueKinds));
+            panel.appendChild(el('p', 'asset-tree-hint', t('setupDueKindsHint')));
             panel.appendChild(button(t('setupSave'), 'asset-tree-btn', function () {
                 var next = moduleSetup();
                 next.scheduleKinds = packKinds(rows);
                 next.scheduleLayer = layer.value;
                 next.scheduleUnit = unit.value;
                 next.scheduleNotify = notifyBox.checked;
+                next.scheduleDueIssue = dueIssueBox.checked;
+                next.scheduleDueIssueType = dueType.value.trim();
+                next.scheduleDueStatus = dueStatus.value || 'maintenance';
+                next.scheduleDueKinds = dueKinds.value.trim() || 'to';
                 next.scheduleBoards = 'calendar';
                 next.scheduleOpen = 'calendar';
                 saveSetup(next);
@@ -23291,6 +23360,10 @@
             })(),
             scheduleUnit: setup.scheduleUnit || 'month',
             scheduleNotify: !!setup.scheduleNotify,
+            scheduleDueIssue: !!setup.scheduleDueIssue,
+            scheduleDueIssueType: setup.scheduleDueIssueType || '',
+            scheduleDueStatus: setup.scheduleDueStatus || 'maintenance',
+            scheduleDueKinds: setup.scheduleDueKinds || 'to',
             mapWidth: clampNum(setup.mapWidth || 1200, PLAN_MIN_W, PLAN_MAX_W),
             mapHeight: clampNum(setup.mapHeight || 760, PLAN_MIN_H, PLAN_MAX_H),
             mapGrid: [8, 12, 16, 24, 32].indexOf(Number(setup.mapGrid)) >= 0 ? Number(setup.mapGrid) : 24,
@@ -31393,7 +31466,7 @@
         block.appendChild(downloads);
         var upload = el('div', 'asset-tree-exchange-upload');
         upload.appendChild(picker);
-        upload.appendChild(button(t('exchangeImport'), 'asset-tree-btn primary', function () {
+        function runEquipmentFile(preview) {
             if (needsAssetKey()) {
                 notify(state.canArrange ? t('assetKeyHint') : t('assetKeyDenied'));
                 return;
@@ -31418,11 +31491,12 @@
                 var scopeType = typeSelect.value || '';
                 var scopePlace = parseInt(placeSelect.value, 10) || 0;
                 var body = excel
-                    ? { name: name, content: bytesToBase64(bytes), chunked: true, idempotencyKey: token + ':0' }
-                    : { name: name, csv: decodeSheet(reader.result), chunked: true, idempotencyKey: token + ':0' };
+                    ? { name: name, content: bytesToBase64(bytes), chunked: !preview, idempotencyKey: token + ':0' }
+                    : { name: name, csv: decodeSheet(reader.result), chunked: !preview, idempotencyKey: token + ':0' };
+                if (preview) body.preview = true;
                 if (scopeType) body.typeKey = scopeType;
                 if (scopePlace) body.placeId = scopePlace;
-                var totals = { created: 0, updated: 0, errors: [], lines: [] };
+                var totals = { created: 0, updated: 0, skipped: 0, errors: [], lines: [], actions: [], preview: !!preview };
                 setBusy(true);
                 function sendChunk(part) {
                     ajax('POST', '/projects/' + encodeURIComponent(state.projectKey) + '/equipment', part, function (status, payload) {
@@ -31434,9 +31508,11 @@
                         }
                         totals.created += payload.created || 0;
                         totals.updated += payload.updated || 0;
+                        totals.skipped += payload.skipped || 0;
                         addImportLines(totals.lines, payload.lines);
                         (payload.errors || []).forEach(function (error) { totals.errors.push(error); });
-                        if (payload.done === false && payload.uploadId) {
+                        (payload.actions || []).forEach(function (action) { totals.actions.push(action); });
+                        if (!preview && payload.done === false && payload.uploadId) {
                             notify(t('exchangeChunk', (payload.nextOffset || 0) + ' / ' + (payload.totalRows || 0)));
                             sendChunk({
                                 uploadId: payload.uploadId,
@@ -31447,11 +31523,25 @@
                             return;
                         }
                         setBusy(false);
-                        state.importResult = { created: totals.created, updated: totals.updated, lines: totals.lines, errors: totals.errors, done: true };
+                        state.importResult = {
+                            created: totals.created,
+                            updated: totals.updated,
+                            skipped: totals.skipped,
+                            lines: totals.lines,
+                            actions: totals.actions,
+                            errors: totals.errors,
+                            preview: !!preview,
+                            done: true
+                        };
                         state.report = null;
                         state.mineAssets = null;
                         reportToken++;
                         renderFrame();
+                        if (preview) {
+                            notify(t('exchangePreviewTitle') + ' ' + t('exchangeCreated', totals.created)
+                                + ' ' + t('exchangeUpdated', totals.updated) + ' ' + t('exchangeSkipped', totals.skipped));
+                            return;
+                        }
                         notify(t('exchangeCreated', totals.created) + ' ' + t('exchangeUpdated', totals.updated));
                         reloadTree();
                     });
@@ -31459,18 +31549,36 @@
                 sendChunk(body);
             };
             reader.readAsArrayBuffer(chosen);
-        }));
+        }
+        upload.appendChild(button(t('exchangePreview'), 'asset-tree-btn', function () { runEquipmentFile(true); }));
+        upload.appendChild(button(t('exchangeImport'), 'asset-tree-btn primary', function () { runEquipmentFile(false); }));
         block.appendChild(upload);
         block.appendChild(el('p', 'asset-tree-hint', t('exchangeScope')));
         var result = state.importResult;
         if (result) {
             var summary = el('div', 'asset-tree-import-summary');
-            summary.appendChild(el('p', null, t('exchangeCreated', result.created || 0) + ' ' + t('exchangeUpdated', result.updated || 0)));
+            if (result.preview) {
+                summary.appendChild(el('p', null, t('exchangePreviewTitle')));
+            }
+            summary.appendChild(el('p', null, t('exchangeCreated', result.created || 0) + ' '
+                + t('exchangeUpdated', result.updated || 0)
+                + (result.preview || result.skipped ? ' ' + t('exchangeSkipped', result.skipped || 0) : '')));
             (result.lines || []).forEach(function (line) {
                 if (!line || !line.label || (!line.created && !line.updated)) return;
                 summary.appendChild(el('p', null, t('exchangeLine', line.label, line.created || 0, line.updated || 0)));
             });
             block.appendChild(summary);
+            if (result.preview && result.actions && result.actions.length) {
+                var actions = el('ul', 'asset-tree-import-errors');
+                result.actions.slice(0, 40).forEach(function (row) {
+                    if (!row) return;
+                    var text = t('exchangeRow', row.row) + ' ' + (row.label || row.action || '')
+                        + (row.name ? ' — ' + row.name : '')
+                        + (row.key ? ' (' + row.key + ')' : '');
+                    actions.appendChild(el('li', null, text));
+                });
+                block.appendChild(actions);
+            }
             var errors = result.errors || [];
             if (errors.length) {
                 var list = el('ul', 'asset-tree-import-errors');
