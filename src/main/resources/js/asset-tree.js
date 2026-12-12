@@ -17347,83 +17347,125 @@
         });
     }
 
+    function settingsSections() {
+        var groups = [];
+        var core = [];
+        var catalog = [];
+        var connect = [];
+        var people = [];
+        if (state.canConfigure) {
+            core.push(['project', t('projectSection'), null]);
+            catalog.push(['types', t('typesSection'), state.types.length]);
+        }
+        if (state.canConfigure || state.acts.status) {
+            catalog.push(['statuses', t('statusSection'), (state.statuses || []).length]);
+        }
+        if (state.canConfigure && moduleOn('portal')) connect.push(['portal', t('portalSection'), null]);
+        if (state.canConfigure && moduleOn('docs')) connect.push(['documents', t('docSection'), null]);
+        if (state.canObjects || state.acts.exchange) {
+            connect.push(['exchange', t('exchangeSection'), null]);
+        }
+        if (state.canGrant) {
+            people.push(['access', t('accessSection'), state.grants ? state.grants.length : null]);
+        }
+        if (core.length) groups.push(['settingsGroupCore', core]);
+        if (catalog.length) groups.push(['settingsGroupCatalog', catalog]);
+        if (connect.length) groups.push(['settingsGroupConnect', connect]);
+        if (people.length) groups.push(['settingsGroupPeople', people]);
+        return groups;
+    }
+
     function renderSettings() {
-        var panel = el('section', 'asset-tree-report');
+        var panel = el('section', 'asset-tree-sheet asset-tree-settings');
         appendTreeError(panel);
         var project = currentProject();
         var name = project ? (project.name || project.key) : state.projectKey;
-        panel.appendChild(el('h2', null, t('settingsProject', name)));
-        panel.appendChild(tipText(t('settingsHint')));
+        var title = el('h2', 'asset-tree-settings-head', t('settingsProject', name));
+        tipOn(title, t('settingsHint'));
+        panel.appendChild(title);
         if (!state.canConfigure && !state.canGrant && !state.canObjects && !state.acts.status && !state.acts.exchange) {
             panel.appendChild(el('p', 'asset-tree-hint', t('settingsDenied')));
             return panel;
         }
-        var sections = [];
-        if (state.canConfigure) {
-            sections.push(['project', t('projectSection'), null]);
-            if (moduleOn('docs')) sections.push(['documents', t('docSection'), null]);
-        }
-        if (state.canConfigure) {
-            sections.push(['types', t('typesSection'), state.types.length]);
-        }
-        if (state.canConfigure || state.acts.status) {
-            sections.push(['statuses', t('statusSection'), (state.statuses || []).length]);
-        }
-        if (state.canConfigure && moduleOn('portal')) sections.push(['portal', t('portalSection'), null]);
-        if (state.canObjects || state.acts.exchange) {
-            sections.push(['exchange', t('exchangeSection'), null]);
-        }
-        if (state.canGrant) {
-            sections.push(['access', t('accessSection'), state.grants ? state.grants.length : null]);
-        }
-        if (!sections.length) {
+        var groups = settingsSections();
+        var flat = [];
+        groups.forEach(function (group) {
+            group[1].forEach(function (item) { flat.push(item); });
+        });
+        if (!flat.length) {
             panel.appendChild(el('p', 'asset-tree-hint', t('settingsDenied')));
             return panel;
         }
         var allowed = {};
-        sections.forEach(function (item) {
-            allowed[item[0]] = true;
-        });
-        if (!allowed[state.schemaTab]) state.schemaTab = sections[0][0];
-        var tabs = el('div', 'asset-tree-viewtabs asset-tree-schema-tabs');
-        tabs.setAttribute('role', 'tablist');
-        sections.forEach(function (item) {
-            var active = state.schemaTab === item[0];
-            var tab = button('', 'asset-tree-viewtab asset-tree-schema-tab' + (active ? ' is-active' : ''), function () {
-                if (state.schemaTab === item[0]) return;
-                state.schemaTab = item[0];
-                state.schemaAdding = false;
-                renderFrame();
-                rememberPlace();
+        flat.forEach(function (item) { allowed[item[0]] = true; });
+        if (!allowed[state.schemaTab]) state.schemaTab = flat[0][0];
+
+        var shell = el('div', 'asset-tree-settings-shell');
+        var nav = el('nav', 'asset-tree-settings-nav');
+        nav.setAttribute('aria-label', t('menuSettings'));
+        groups.forEach(function (group) {
+            nav.appendChild(el('span', 'asset-tree-nav-label', t(group[0])));
+            group[1].forEach(function (item) {
+                var active = state.schemaTab === item[0];
+                var link = button('', 'asset-tree-settings-link' + (active ? ' is-current' : ''), function () {
+                    if (state.schemaTab === item[0]) return;
+                    state.schemaTab = item[0];
+                    state.schemaAdding = false;
+                    renderFrame();
+                    rememberPlace();
+                });
+                link.setAttribute('aria-current', active ? 'page' : 'false');
+                link.appendChild(document.createTextNode(item[1]));
+                if (item[2] !== null) {
+                    link.appendChild(el('span', 'asset-tree-schema-count', String(item[2])));
+                }
+                nav.appendChild(link);
             });
-            tab.setAttribute('role', 'tab');
-            tab.setAttribute('aria-selected', active ? 'true' : 'false');
-            tab.appendChild(document.createTextNode(item[1]));
-            if (item[2] !== null) {
-                tab.appendChild(el('span', 'asset-tree-schema-count', String(item[2])));
-            }
-            tabs.appendChild(tab);
         });
-        panel.appendChild(tabs);
+
+        var main = el('div', 'asset-tree-settings-main');
+        var sectionTitle = '';
+        flat.forEach(function (item) {
+            if (item[0] === state.schemaTab) sectionTitle = item[1];
+        });
+        if (sectionTitle) {
+            main.appendChild(el('h3', 'asset-tree-settings-pane-title', sectionTitle));
+        }
+
+        if (phoneLayout()) {
+            var navOpen = !!state.settingsNavOpen;
+            panel.appendChild(button(navOpen ? t('settingsNavHide') : t('settingsNavShow'), 'asset-tree-btn asset-tree-settings-fold', function () {
+                state.settingsNavOpen = !state.settingsNavOpen;
+                renderFrame();
+            }));
+            if (!navOpen) nav.hidden = true;
+        }
+
         if (state.schemaTab === 'types') {
             var types = el('div', 'asset-tree-settings-block');
-            panel.appendChild(types);
+            main.appendChild(types);
             appendConstructor(types, false);
         } else if (state.schemaTab === 'exchange') {
-            renderExchangeSettings(panel);
+            renderExchangeSettings(main);
         } else if (state.schemaTab === 'access') {
-            renderAccessSettings(panel);
+            renderAccessSettings(main);
         } else if (state.schemaTab === 'documents') {
-            renderDocumentSettings(panel);
+            renderDocumentSettings(main);
         } else if (state.schemaTab === 'project') {
-            renderProjectSettings(panel);
+            renderProjectSettings(main);
         } else if (state.schemaTab === 'portal') {
             panel.classList.add('is-portal');
-            renderPortalSettings(panel);
-            fitPortalPanel(panel);
+            main.classList.add('is-portal');
+            renderPortalSettings(main);
+            fitPortalPanel(main);
         } else {
-            renderStatusSettings(panel);
+            renderStatusSettings(main);
         }
+
+        shell.appendChild(nav);
+        shell.appendChild(main);
+        panel.appendChild(shell);
+        hoistTips(panel);
         return panel;
     }
 
@@ -21490,15 +21532,15 @@
                 state.forecast = status === 200 && payload && payload.length !== undefined ? payload : [];
                 if (state.view === 'reports') renderFrame();
             });
-            return el('p', 'asset-tree-hint', t('loading'));
+            return null;
         }
-        if (state.forecast.loading) return el('p', 'asset-tree-hint', t('loading'));
+        if (state.forecast.loading) return null;
         var rows = state.forecast || [];
-        if (!rows.length) return el('p', 'asset-tree-hint', t('lifeForecastEmpty'));
+        if (!rows.length) return tipText(t('lifeForecastEmpty'));
         var names = rows.slice(0, 8).map(function (row) {
             return (row.objectKey || row.name || '') + ' ' + (row.replaceOn || '');
         }).join(', ');
-        return el('p', 'asset-tree-hint', t('lifeForecast') + ': ' + names);
+        return tipText(t('lifeForecast') + ': ' + names);
     }
 
     function appendTniTools(panel) {
@@ -21891,8 +21933,11 @@
     function renderReports() {
         var panel = el('section', 'asset-tree-sheet');
         appendTreeError(panel);
-        panel.appendChild(tipText(t('reportPageHint')));
-        if (moduleOn('life')) panel.appendChild(forecastNote());
+        tipOn(panel, t('reportPageHint'));
+        if (moduleOn('life')) {
+            var lifeTip = forecastNote();
+            if (lifeTip) panel.appendChild(lifeTip);
+        }
         paintReportTools();
         if (state.reportCatalog == null) {
             panel.appendChild(el('p', 'asset-tree-hint', t('loading')));
