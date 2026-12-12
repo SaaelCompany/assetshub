@@ -31,9 +31,9 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
-    margin: 0 0 16px;
-    padding: 8px 4px 16px;
+    gap: 0;
+    margin: 0 0 8px;
+    padding: 4px 4px 6px;
     border-bottom: 1px solid var(--line);
 }
 
@@ -2693,13 +2693,13 @@ a.asset-tree-url {
     display: flex;
     flex-direction: column;
     gap: 0;
-    margin: 0 0 20px;
-    padding: 0 4px 16px;
+    margin: 0 0 8px;
+    padding: 0 4px 6px;
 }
 
 #asset-tree-app .asset-tree-top-row {
     margin-top: 0;
-    padding: 4px 0;
+    padding: 0;
 }
 
 #asset-tree-app .asset-tree-heading h1 {
@@ -11135,7 +11135,7 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-body > .asset-tree-top {
-    min-height: 76px;
+    min-height: 0;
 }
 
 #asset-tree-app .asset-tree-frame.is-schedules {
