@@ -400,8 +400,10 @@
                         label(el, AJS.I18n.getText('asset-tree.automation.statusField'));
                         statusPick(el, config, 'status', false, AJS.I18n.getText('asset-tree.automation.statusChoose'));
                         label(el, AJS.I18n.getText('asset-tree.automation.statusWhen'));
+                        if (el.lastChild) {
+                            el.lastChild.setAttribute('title', AJS.I18n.getText('asset-tree.automation.statusWhenHint'));
+                        }
                         input(el, config, 'whenField', 'customfield_10200');
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.statusWhenHint'));
                     },
                     renderCard: function (el) {
                         clear(el);

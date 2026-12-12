@@ -127,8 +127,13 @@
 
     function render(panel, issueId, i18n, canEdit, projectKey) {
         var list = panel.querySelector('.asset-tree-panel-list');
-        if (!panel.querySelector('.asset-tree-panel-hint')) {
-            panel.insertBefore(el('p', 'asset-tree-panel-hint', t(i18n, 'panelHint')), panel.firstChild);
+        if (!panel.getAttribute('data-tip-ready')) {
+            var tip = t(i18n, 'panelHint');
+            if (tip) {
+                var prev = panel.getAttribute('title') || '';
+                panel.setAttribute('title', prev ? (prev + '\n' + tip) : tip);
+            }
+            panel.setAttribute('data-tip-ready', '1');
         }
         if (canEdit && !panel.querySelector('input')) {
             var find = el('div', 'asset-tree-panel-find');
