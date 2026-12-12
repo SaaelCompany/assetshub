@@ -6265,9 +6265,14 @@ a.asset-tree-preview-icon:focus {
     }
 }
 
-#asset-tree-app .asset-tree-report.is-portal,
-#asset-tree-app .asset-tree-settings.is-portal {
+#asset-tree-app .asset-tree-report.is-portal {
     display: block;
+    overflow: visible;
+    height: auto;
+    max-height: none;
+}
+
+#asset-tree-app .asset-tree-settings.is-portal {
     overflow: visible;
     height: auto;
     max-height: none;
@@ -7566,25 +7571,38 @@ a.asset-tree-preview-icon:focus {
     background: var(--surface);
 }
 
-/* Settings: left section list + main pane (same language as reports) */
+/* Settings: stable left nav + one content column, no jump on tab switch */
+#asset-tree-app .asset-tree-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
 #asset-tree-app .asset-tree-settings-shell {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
-    margin-top: 8px;
+    gap: 12px;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: calc(100vh - 148px);
 }
 
 #asset-tree-app .asset-tree-settings-nav {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 8px;
+    align-self: stretch;
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: 10px 8px;
     background: #fff;
     border: 1px solid #dfe1e6;
     border-radius: 3px;
-    position: sticky;
-    top: 8px;
+}
+
+#asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label {
+    margin: 10px 8px 4px;
 }
 
 #asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label:first-child {
@@ -7598,15 +7616,16 @@ a.asset-tree-preview-icon:focus {
     gap: 8px;
     width: 100%;
     height: auto;
-    min-height: 0;
+    min-height: 32px;
     margin: 0;
-    padding: 8px 10px !important;
+    padding: 6px 10px !important;
     border: 0 !important;
     border-radius: 3px;
     background: transparent !important;
     color: #172b4d !important;
     font-size: 13px;
     font-weight: 500;
+    line-height: 1.3;
     text-align: left;
     cursor: pointer;
 }
@@ -7636,42 +7655,126 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-settings-main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-self: stretch;
+    box-sizing: border-box;
     min-width: 0;
-    min-height: 280px;
-    padding: 14px 16px 20px;
-    background: #fff;
+    min-height: 100%;
+    padding: 16px;
+    background: #f4f5f7;
     border: 1px solid #dfe1e6;
     border-radius: 3px;
 }
 
 #asset-tree-app .asset-tree-settings-head {
-    margin: 0 0 4px !important;
+    margin: 0 !important;
+    padding: 0 !important;
 }
 
 #asset-tree-app .asset-tree-settings-pane-title {
-    margin: 0 0 12px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 2px;
     color: var(--ink);
     font-size: 16px;
     font-weight: 600;
     line-height: 1.25;
 }
 
-#asset-tree-app .asset-tree-settings-main .asset-tree-project-stack {
-    margin-top: 0;
+/* Kill legacy top rules that made each tab start at a different offset */
+#asset-tree-app .asset-tree-settings-main > .asset-tree-settings-body,
+#asset-tree-app .asset-tree-settings-main > .asset-tree-settings-block,
+#asset-tree-app .asset-tree-settings-main > .asset-tree-project-stack,
+#asset-tree-app .asset-tree-settings-main > .asset-tree-access-stack,
+#asset-tree-app .asset-tree-settings-main > .asset-tree-schema,
+#asset-tree-app .asset-tree-settings-main > .asset-tree-project-card,
+#asset-tree-app .asset-tree-settings-main > .asset-tree-portal-layout {
+    width: 100%;
     max-width: none;
+    margin: 0 !important;
+    padding-top: 0 !important;
+    border-top: 0 !important;
 }
 
+#asset-tree-app .asset-tree-settings-main > .asset-tree-settings-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 12px;
+}
+
+#asset-tree-app .asset-tree-settings-main > .asset-tree-settings-block.asset-tree-portal-layout,
+#asset-tree-app .asset-tree-settings-main .asset-tree-settings-block.asset-tree-portal-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-stack,
 #asset-tree-app .asset-tree-settings-main .asset-tree-access-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     max-width: none;
+    margin: 0;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-board,
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-pair,
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-main,
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-side {
+    gap: 12px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-card,
+#asset-tree-app .asset-tree-settings-main .asset-tree-portal-bundle {
+    max-width: none;
+    margin: 0;
+    padding: 14px 16px;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-project-card > .asset-tree-settings-title {
+    margin: 0 0 10px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-schema {
+    gap: 12px;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-schema-scroll {
+    max-height: none;
+    min-height: 320px;
+    height: 100%;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-status-list.asset-tree-schema-scroll {
+    min-height: 240px;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-portal-fields,
+#asset-tree-app .asset-tree-settings-main .asset-tree-flow-column {
+    margin: 0;
 }
 
 #asset-tree-app .asset-tree-settings-fold {
-    margin: 0 0 8px;
+    margin: 0;
 }
 
 @media (max-width: 960px) {
     #asset-tree-app .asset-tree-settings-shell {
         grid-template-columns: 1fr;
+        min-height: 0;
     }
 
     #asset-tree-app .asset-tree-settings-nav {
@@ -7679,15 +7782,22 @@ a.asset-tree-preview-icon:focus {
         flex-direction: row;
         flex-wrap: wrap;
         gap: 4px;
+        min-height: 0;
+        height: auto;
     }
 
     #asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label {
         flex: 1 0 100%;
-        margin-top: 6px;
+        margin: 6px 4px 2px;
     }
 
     #asset-tree-app button.asset-tree-settings-link {
         width: auto;
+        min-height: 30px;
+    }
+
+    #asset-tree-app .asset-tree-settings-main {
+        min-height: 0;
     }
 }
 

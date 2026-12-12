@@ -17442,9 +17442,9 @@
         }
 
         if (state.schemaTab === 'types') {
-            var types = el('div', 'asset-tree-settings-block');
-            main.appendChild(types);
-            appendConstructor(types, false);
+            var typesHost = el('div', 'asset-tree-settings-body');
+            main.appendChild(typesHost);
+            appendConstructor(typesHost, false);
         } else if (state.schemaTab === 'exchange') {
             renderExchangeSettings(main);
         } else if (state.schemaTab === 'access') {
@@ -17614,7 +17614,7 @@
         var project = currentProject();
         var current = projectAssetKey(project);
         var allowed = !!state.canArrange;
-        panel.appendChild(tipText(t('projectSectionHint')));
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('projectSectionHint'));
         var stack = el('div', 'asset-tree-project-stack');
 
         var keyCard = el('section', 'asset-tree-project-card');
@@ -31484,10 +31484,9 @@
     }
 
     function renderExchangeSettings(panel) {
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('exchangeHint'));
         var stack = el('div', 'asset-tree-project-stack');
         var block = el('section', 'asset-tree-project-card');
-        block.appendChild(el('h3', 'asset-tree-settings-title', t('exchangeSection')));
-        block.appendChild(tipText(t('exchangeHint')));
         var typeSelect = document.createElement('select');
         typeSelect.className = 'asset-tree-filter';
         var allTypes = document.createElement('option');
@@ -32498,7 +32497,7 @@
     }
 
     function renderPortalSettings(panel) {
-        panel.appendChild(tipText(t('portalSectionHint')));
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('portalSectionHint'));
         var bundle = el('section', 'asset-tree-project-card asset-tree-portal-bundle');
         var mine = portalMineSettings();
         bundle.appendChild(mine.show);
@@ -32651,8 +32650,8 @@
     }
 
     function renderStatusSettings(panel) {
-        var block = el('div', 'asset-tree-settings-block');
-        block.appendChild(tipText(t('statusSectionHint')));
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('statusSectionHint'));
+        var block = el('div', 'asset-tree-project-stack');
         var rows = [];
         var list = el('div', 'asset-tree-status-list asset-tree-schema-scroll');
         var empty = el('p', 'asset-tree-schema-empty', t('schemaNoMatch'));
@@ -33691,7 +33690,7 @@
     }
 
     function renderAccessSettings(panel) {
-        var stack = el('div', 'asset-tree-settings-block asset-tree-project-stack asset-tree-access-stack');
+        var stack = el('div', 'asset-tree-project-stack asset-tree-access-stack');
         panel.appendChild(stack);
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('accessCustomTitle')));
