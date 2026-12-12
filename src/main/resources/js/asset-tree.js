@@ -17442,9 +17442,9 @@
         }
 
         if (state.schemaTab === 'types') {
-            var types = el('div', 'asset-tree-settings-block');
-            main.appendChild(types);
-            appendConstructor(types, false);
+            var typesHost = el('div', 'asset-tree-settings-body');
+            main.appendChild(typesHost);
+            appendConstructor(typesHost, false);
         } else if (state.schemaTab === 'exchange') {
             renderExchangeSettings(main);
         } else if (state.schemaTab === 'access') {
@@ -17614,7 +17614,7 @@
         var project = currentProject();
         var current = projectAssetKey(project);
         var allowed = !!state.canArrange;
-        panel.appendChild(tipText(t('projectSectionHint')));
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('projectSectionHint'));
         var stack = el('div', 'asset-tree-project-stack');
 
         var keyCard = el('section', 'asset-tree-project-card');
@@ -17754,7 +17754,7 @@
         var modules = el('section', 'asset-tree-project-card');
         var head = el('h3', 'asset-tree-settings-title', t('modulesTitle'));
         modules.appendChild(head);
-        modules.appendChild(tipText(t('modulesHint')));
+        modules.appendChild(el('p', 'asset-tree-hint', t('modulesHint')));
         var grid = el('div', 'asset-tree-module-grid');
         [
             ['service', 'moduleService', 'moduleServiceHint', 'schedules', 'beta'],
@@ -17800,7 +17800,7 @@
             title.appendChild(document.createTextNode(t(item[1])));
             title.appendChild(stageMark(item[4]));
             text.appendChild(title);
-            tipOn(label, t(item[2]));
+            text.appendChild(el('p', 'asset-tree-hint', t(item[2])));
             label.appendChild(box);
             label.appendChild(text);
             option.appendChild(label);
@@ -21544,21 +21544,33 @@
     }
 
     function appendTniTools(panel) {
-        var scan = el('div', 'asset-tree-tni-block');
-        scan.appendChild(el('h4', null, t('tniNetTitle')));
-        scan.appendChild(tipText(t('tniScanHint')));
+        var sources = moduleSetup();
+        if (sources.tniScan !== false) panel.appendChild(renderTniScanCard());
+        if (sources.tniAd !== false) panel.appendChild(renderTniDirectory());
+        if (sources.tniSccm !== false) panel.appendChild(renderTniSccm());
+    }
+
+    function renderTniScanCard() {
+        var scan = el('section', 'asset-tree-project-card asset-tree-tni-card');
+        var title = el('h3', 'asset-tree-settings-title', t('tniNetTitle'));
+        tipOn(title, t('tniScanHint'));
+        scan.appendChild(title);
         var setup = currentProject() && currentProject().setup;
         if (!setup || !setup.tniComputer) {
             scan.appendChild(el('p', 'asset-tree-banner', t('tniScanNeedType')));
         }
+        var form = el('div', 'asset-tree-tni-form');
         var name = document.createElement('input');
         name.type = 'text';
         name.maxLength = 80;
         var target = document.createElement('textarea');
         target.rows = 2;
         target.placeholder = t('tniScanPlaceholder');
-        scan.appendChild(planField(t('tniScanName'), name));
-        scan.appendChild(planField(t('tniScanTarget'), target));
+        form.appendChild(planField(t('tniScanName'), name));
+        var targetField = planField(t('tniScanTarget'), target);
+        targetField.className += ' is-full';
+        form.appendChild(targetField);
+        scan.appendChild(form);
         var addRow = el('div', 'asset-tree-tni-actions');
         addRow.appendChild(button(t('tniScanAdd'), 'asset-tree-btn', function () {
             ajax('POST', '/projects/' + encodeURIComponent(state.projectKey) + '/subnets', {
@@ -21585,10 +21597,7 @@
             board.appendChild(tniBoard());
         }
         scan.appendChild(board);
-        var sources = moduleSetup();
-        if (sources.tniScan !== false) panel.appendChild(scan);
-        if (sources.tniAd !== false) panel.appendChild(renderTniDirectory());
-        if (sources.tniSccm !== false) panel.appendChild(renderTniSccm());
+        return scan;
     }
 
     function tniSurfaceOpen() {
@@ -21643,7 +21652,7 @@
         if (state.tniError) wrap.appendChild(el('p', 'asset-tree-banner', state.tniError));
         var rows = state.tniList || [];
         if (!rows.length) {
-            wrap.appendChild(el('p', 'asset-tree-hint', t('tniScanEmpty')));
+            tipOn(wrap, t('tniScanEmpty'));
             return wrap;
         }
         var table = el('table', 'asset-tree-sheet-table asset-tree-report-table');
@@ -21710,9 +21719,10 @@
     }
 
     function renderTniDirectory() {
-        var box = el('div', 'asset-tree-tni-block');
-        box.appendChild(el('h4', null, t('tniDirTitle')));
-        box.appendChild(tipText(t('tniDirHint')));
+        var box = el('section', 'asset-tree-project-card asset-tree-tni-card');
+        var title = el('h3', 'asset-tree-settings-title', t('tniDirTitle'));
+        tipOn(title, t('tniDirHint'));
+        box.appendChild(title);
         var host = document.createElement('input');
         host.type = 'text';
         host.id = 'asset-tree-tni-host';
@@ -21825,9 +21835,10 @@
     }
 
     function renderTniSccm() {
-        var box = el('div', 'asset-tree-tni-block');
-        box.appendChild(el('h4', null, t('tniSccmTitle')));
-        box.appendChild(tipText(t('tniSccmHint')));
+        var box = el('section', 'asset-tree-project-card asset-tree-tni-card');
+        var title = el('h3', 'asset-tree-settings-title', t('tniSccmTitle'));
+        tipOn(title, t('tniSccmHint'));
+        box.appendChild(title);
         var host = document.createElement('input');
         host.type = 'text';
         host.id = 'asset-tree-tni-sccm-host';
@@ -31484,10 +31495,9 @@
     }
 
     function renderExchangeSettings(panel) {
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('exchangeHint'));
         var stack = el('div', 'asset-tree-project-stack');
         var block = el('section', 'asset-tree-project-card');
-        block.appendChild(el('h3', 'asset-tree-settings-title', t('exchangeSection')));
-        block.appendChild(tipText(t('exchangeHint')));
         var typeSelect = document.createElement('select');
         typeSelect.className = 'asset-tree-filter';
         var allTypes = document.createElement('option');
@@ -31682,19 +31692,26 @@
         stack.appendChild(block);
         if (state.canAdmin && moduleOn('tni')) {
             stack.appendChild(tniImportCard());
+            appendTniTools(stack);
             stack.appendChild(tniSitesCard());
         }
         panel.appendChild(stack);
     }
 
     function tniImportCard() {
-        var card = el('section', 'asset-tree-project-card');
-        card.appendChild(el('h3', 'asset-tree-settings-title', t('tniImportTitle')));
-        card.appendChild(tipText(t('tniImportHint')));
+        var card = el('section', 'asset-tree-project-card asset-tree-tni-card');
+        var title = el('h3', 'asset-tree-settings-title', t('tniImportTitle'));
+        tipOn(title, t('tniImportHint'));
+        card.appendChild(title);
         var setup = moduleSetup();
         var locked = !state.canArrange;
-        var boxes = tniSourceFields(card, setup, locked);
-        var kinds = tniTypeFields(card, setup, locked);
+        var sources = el('div', 'asset-tree-tni-section');
+        sources.appendChild(el('span', 'asset-tree-nav-label', t('tniSourcesTitle')));
+        var boxes = tniSourceFields(sources, setup, locked);
+        card.appendChild(sources);
+        var kindsBox = el('div', 'asset-tree-tni-section');
+        var kinds = tniTypeFields(kindsBox, setup, locked);
+        card.appendChild(kindsBox);
         if (!locked) {
             card.appendChild(button(t('setupSave'), 'asset-tree-btn', function () {
                 var next = moduleSetup();
@@ -31712,7 +31729,6 @@
                 });
             }));
         }
-        if (state.canAdmin) appendTniTools(card);
         return card;
     }
 
@@ -32216,21 +32232,19 @@
     }
 
     function portalMineSettings() {
-        var box = el('section', 'asset-tree-portal-fields asset-tree-portal-mine-settings');
-        var head = el('div', 'asset-tree-portal-head');
-        head.appendChild(el('h3', 'asset-tree-settings-title', t('portalMineTitle')));
-        var show = el('label', 'asset-tree-portal-switch');
+        var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
+        box.appendChild(el('h3', 'asset-tree-settings-title', t('portalMineTitle')));
+        tipOn(box.querySelector('.asset-tree-settings-title'), t('portalMineHint'));
+        var show = el('label', 'asset-tree-check asset-tree-portal-mine-toggle');
         var toggle = el('input');
         toggle.type = 'checkbox';
         toggle.checked = !!moduleSetup().portalMine;
-        toggle.setAttribute('aria-label', t('portalMineShow'));
         show.appendChild(toggle);
-        head.appendChild(show);
-        box.appendChild(head);
-        box.appendChild(tipText(t('portalMineHint')));
-        var fields = el('section', 'asset-tree-portal-fields asset-tree-portal-mine-settings');
+        show.appendChild(el('span', null, t('portalMineShow')));
+        box.appendChild(show);
+        var fields = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
         fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalMineFields')));
-        fields.appendChild(tipText(t('portalMineFieldsHint')));
+        tipOn(fields.querySelector('.asset-tree-settings-title'), t('portalMineFieldsHint'));
         var grid = el('div', 'asset-tree-portal-mine-fields');
         var choices = portalMineChoices();
         var selected = portalMineSelected();
@@ -32444,9 +32458,9 @@
     }
 
     function portalLayoutSettings() {
-        var box = el('section', 'asset-tree-portal-fields asset-tree-portal-mine-settings');
+        var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
         box.appendChild(el('h3', 'asset-tree-settings-title', t('portalLayoutTitle')));
-        box.appendChild(tipText(t('portalLayoutHint')));
+        tipOn(box.querySelector('.asset-tree-settings-title'), t('portalLayoutHint'));
         var choices = el('div', 'asset-tree-portal-layouts');
         var current = projectPortalLayout();
         [
@@ -32498,16 +32512,14 @@
     }
 
     function renderPortalSettings(panel) {
-        panel.appendChild(tipText(t('portalSectionHint')));
-        var bundle = el('section', 'asset-tree-project-card asset-tree-portal-bundle');
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('portalSectionHint'));
+        var portalStack = el('div', 'asset-tree-project-stack');
         var mine = portalMineSettings();
-        bundle.appendChild(mine.show);
-        if (state.canAdmin) bundle.appendChild(portalLayoutSettings());
-        bundle.appendChild(mine.fields);
-        panel.appendChild(bundle);
-        var portalGroups = el('div', 'asset-tree-project-stack');
-        portalGroups.appendChild(renderClinicAccess());
-        panel.appendChild(portalGroups);
+        portalStack.appendChild(mine.show);
+        if (state.canAdmin) portalStack.appendChild(portalLayoutSettings());
+        portalStack.appendChild(mine.fields);
+        portalStack.appendChild(renderClinicAccess());
+        panel.appendChild(portalStack);
         var layout = el('div', 'asset-tree-settings-block asset-tree-portal-layout');
         var fields = el('div', 'asset-tree-portal-fields');
         fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalFieldsTitle')));
@@ -32651,8 +32663,8 @@
     }
 
     function renderStatusSettings(panel) {
-        var block = el('div', 'asset-tree-settings-block');
-        block.appendChild(tipText(t('statusSectionHint')));
+        tipOn(panel.querySelector('.asset-tree-settings-pane-title') || panel, t('statusSectionHint'));
+        var block = el('div', 'asset-tree-project-stack');
         var rows = [];
         var list = el('div', 'asset-tree-status-list asset-tree-schema-scroll');
         var empty = el('p', 'asset-tree-schema-empty', t('schemaNoMatch'));
@@ -33691,7 +33703,7 @@
     }
 
     function renderAccessSettings(panel) {
-        var stack = el('div', 'asset-tree-settings-block asset-tree-project-stack asset-tree-access-stack');
+        var stack = el('div', 'asset-tree-project-stack asset-tree-access-stack');
         panel.appendChild(stack);
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('accessCustomTitle')));

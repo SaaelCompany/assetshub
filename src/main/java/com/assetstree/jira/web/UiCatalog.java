@@ -2307,6 +2307,7 @@ public final class UiCatalog {
             "mapPlanSize",
             "tniSourceBrowser",
             "tniSourceBrowserHint",
+            "tniSourcesTitle",
             "tniSourceScan",
             "tniSourceAd",
             "tniSourceSccm",
