@@ -45,8 +45,54 @@
     min-width: 0;
 }
 
+#asset-tree-app .asset-tree-top-row .asset-tree-heading {
+    flex: 0 1 320px;
+    max-width: 42%;
+    min-width: 0;
+}
+
+#asset-tree-app .asset-tree-top-row .asset-tree-heading .asset-tree-hint {
+    max-width: 100%;
+}
+
 #asset-tree-app .asset-tree-top-row .asset-tree-actions {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
     margin-right: 20px;
+}
+
+#asset-tree-app .asset-tree-top-row .asset-tree-project-label {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+#asset-tree-app .asset-tree-top-row select.asset-tree-project {
+    flex: 0 1 240px;
+    min-width: 140px;
+    max-width: 280px;
+}
+
+#asset-tree-app .asset-tree-top-row .asset-tree-key-edit {
+    flex: 0 0 auto;
+}
+
+#asset-tree-app .asset-tree-top-row input.asset-tree-search {
+    flex: 1 1 160px;
+    width: auto;
+    min-width: 120px;
+    max-width: 240px;
+}
+
+#asset-tree-app .asset-tree-top-row select#asset-tree-scope {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 8.5em;
+    max-width: 220px;
 }
 
 .asset-tree-heading {
@@ -1999,6 +2045,25 @@ a.asset-tree-url {
     .asset-tree-actions {
         flex-direction: column;
         align-items: stretch;
+    }
+
+    #asset-tree-app .asset-tree-top-row .asset-tree-heading {
+        flex: 1 1 auto;
+        max-width: none;
+    }
+
+    #asset-tree-app .asset-tree-top-row .asset-tree-actions {
+        flex-wrap: wrap;
+        justify-content: stretch;
+    }
+
+    #asset-tree-app .asset-tree-top-row select.asset-tree-project,
+    #asset-tree-app .asset-tree-top-row input.asset-tree-search,
+    #asset-tree-app .asset-tree-top-row select#asset-tree-scope {
+        flex: 1 1 auto;
+        width: 100%;
+        max-width: none;
+        min-width: 0;
     }
 
     #asset-tree-app .asset-tree-card-builder {
@@ -16633,6 +16698,11 @@ button.asset-tree-attach-remove {
     padding-bottom: 2px;
 }
 
+#asset-tree-app.is-phone .asset-tree-top-row .asset-tree-heading {
+    flex: 1 1 auto;
+    max-width: none;
+}
+
 #asset-tree-app.is-phone .asset-tree-heading h1 {
     font-size: 16px;
 }
@@ -16641,9 +16711,12 @@ button.asset-tree-attach-remove {
     display: none;
 }
 
-#asset-tree-app.is-phone .asset-tree-actions {
+#asset-tree-app.is-phone .asset-tree-actions,
+#asset-tree-app.is-phone .asset-tree-top-row .asset-tree-actions {
     flex-direction: column;
+    flex-wrap: wrap;
     align-items: stretch;
+    justify-content: stretch;
     width: 100%;
     gap: 4px;
 }
