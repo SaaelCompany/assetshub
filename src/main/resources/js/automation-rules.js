@@ -5,11 +5,21 @@
     var typeCache = {};
     var portalCache = {};
     var fieldCache = {};
+    var category = 'assethub';
+    var iconHref = '../' + plugin + ':asset-tree-automation/automation.svg';
 
     function clear(el) {
         while (el.firstChild) {
             el.removeChild(el.firstChild);
         }
+    }
+
+    function brand() {
+        return {
+            icon: function () { return iconHref; },
+            categories: [category],
+            labels: [category, 'assets', 'equipment']
+        };
     }
 
     function readOnly() {
@@ -284,10 +294,10 @@
             type: plugin + ':asset-changed-trigger',
             componentType: 'TRIGGER',
             name: function () { return AJS.I18n.getText('asset-tree.automation.changed'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () { return { event: '' }; },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             getRenderer: function () {
                 return {
                     summaryLabel: function () { return AJS.I18n.getText('asset-tree.automation.changed'); },
@@ -348,10 +358,10 @@
             type: plugin + ':asset-linked-condition',
             componentType: 'CONDITION',
             name: function () { return AJS.I18n.getText('asset-tree.automation.linked'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () { return { status: '' }; },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             getRenderer: function () {
                 return {
                     summaryLabel: function () { return AJS.I18n.getText('asset-tree.automation.linked'); },
@@ -380,10 +390,10 @@
             type: plugin + ':asset-status-action',
             componentType: 'ACTION',
             name: function () { return AJS.I18n.getText('asset-tree.automation.status'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () { return { status: '', whenField: '' }; },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             isEditable: true,
             getRenderer: function () {
                 return {
@@ -397,7 +407,7 @@
                     renderDetailed: function (config, context, el) {
                         clear(el);
                         paragraph(el, AJS.I18n.getText('asset-tree.automation.statusCard'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.statusField'));
+                        label(el, AJS.I18n.getText('asset-tree.automation.statusList'));
                         statusPick(el, config, 'status', false, AJS.I18n.getText('asset-tree.automation.statusChoose'));
                         label(el, AJS.I18n.getText('asset-tree.automation.statusWhen'));
                         if (el.lastChild) {
@@ -427,7 +437,7 @@
             type: plugin + ':calendar-request-action',
             componentType: 'ACTION',
             name: function () { return AJS.I18n.getText('asset-tree.automation.request'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () {
                 return {
                     issueTypeId: '',
@@ -440,8 +450,8 @@
                     fieldValues: ''
                 };
             },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             isEditable: true,
             getRenderer: function () {
                 return {
@@ -834,10 +844,10 @@
             type: plugin + ':asset-link-action',
             componentType: 'ACTION',
             name: function () { return AJS.I18n.getText('asset-tree.automation.link'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () { return {}; },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             getRenderer: function () {
                 return {
                     summaryLabel: function () { return AJS.I18n.getText('asset-tree.automation.link'); },
@@ -999,12 +1009,12 @@
             type: plugin + ':asset-mail-action',
             componentType: 'ACTION',
             name: function () { return AJS.I18n.getText('asset-tree.automation.mail'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () {
                 return { to: 'custodian', parts: 'key,name,status,previous,plan,due,detail,note', extra: '' };
             },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             getRenderer: function () {
                 return {
                     summaryLabel: function () { return AJS.I18n.getText('asset-tree.automation.mail'); },
@@ -1121,10 +1131,10 @@
             type: plugin + ':issue-status-trigger',
             componentType: 'TRIGGER',
             name: function () { return AJS.I18n.getText('asset-tree.automation.issueStatus'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () { return { issueStatus: '' }; },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             getRenderer: function () {
                 return {
                     summaryLabel: function () { return AJS.I18n.getText('asset-tree.automation.issueStatus'); },
@@ -1206,10 +1216,10 @@
             type: plugin + ':schedule-due-trigger',
             componentType: 'TRIGGER',
             name: function () { return AJS.I18n.getText('asset-tree.automation.day'); },
-            icon: function () { return '../' + plugin + ':asset-tree-automation/automation.svg'; },
+            icon: brand().icon,
             initialValue: function () { return { kind: '' }; },
-            categories: [],
-            labels: [],
+            categories: brand().categories,
+            labels: brand().labels,
             getRenderer: function () {
                 return {
                     summaryLabel: function () { return AJS.I18n.getText('asset-tree.automation.day'); },

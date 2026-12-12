@@ -7783,6 +7783,35 @@ a.asset-tree-preview-icon:focus {
     margin: 0;
 }
 
+#asset-tree-app .asset-tree-flow-recipes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 4px 0 12px;
+}
+
+#asset-tree-app .asset-tree-flow-recipe {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid #dfe1e6;
+    border-radius: 3px;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-flow-recipe strong {
+    color: #172b4d;
+    font-size: 13px;
+}
+
+#asset-tree-app .asset-tree-flow-recipe p {
+    margin: 0;
+    color: #5e6c84;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
 @media (max-width: 960px) {
     #asset-tree-app .asset-tree-settings-shell {
         grid-template-columns: 1fr;
@@ -15281,13 +15310,19 @@ button.asset-tree-attach-remove {
     background: #fff linear-gradient(to top right, transparent 46%, #e34850 46%, #e34850 54%, transparent 54%);
 }
 
+.asset-tree-scheme-ink-stroke.is-active,
+.asset-tree-scheme-ink-fill.is-active {
+    outline: 2px solid #0052cc;
+    outline-offset: 1px;
+}
+
 .asset-tree-scheme-rail .asset-tree-scheme-palette {
     display: none;
     position: absolute;
     left: 34px;
     bottom: 0;
     z-index: 30;
-    width: 168px;
+    width: 176px;
     margin: 0;
     padding: 8px;
     background: #fff;
@@ -15299,6 +15334,7 @@ button.asset-tree-attach-remove {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 8px;
 }
 
 .asset-tree-scheme-panel-rail {

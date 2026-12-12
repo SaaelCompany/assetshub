@@ -179,49 +179,49 @@
 
     <automation-rule-component key="issue-status-trigger"
                                class="com.assetstree.jira.automation.IssueStatusTrigger"
-                               name="Request status changed"
+                               name="AssetHub: request status changed"
                                type="TRIGGER">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="schedule-due-trigger"
                                class="com.assetstree.jira.automation.ScheduleDueTrigger"
-                               name="Calendar day"
+                               name="AssetHub: calendar day"
                                type="TRIGGER">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="asset-changed-trigger"
                                class="com.assetstree.jira.automation.AssetChangedTrigger"
-                               name="Equipment changed"
+                               name="AssetHub: equipment changed"
                                type="TRIGGER">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="asset-linked-condition"
                                class="com.assetstree.jira.automation.AssetLinkedCondition"
-                               name="Linked equipment"
+                               name="AssetHub: linked equipment"
                                type="CONDITION">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="asset-status-action"
                                class="com.assetstree.jira.automation.AssetStatusAction"
-                               name="Set equipment status"
+                               name="AssetHub: set equipment status"
                                type="ACTION">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="calendar-request-action"
                                class="com.assetstree.jira.automation.CalendarRequestAction"
-                               name="Create the request from this day"
+                               name="AssetHub: create request from day"
                                type="ACTION">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="asset-link-action"
                                class="com.assetstree.jira.automation.AssetLinkAction"
-                               name="Link request to equipment"
+                               name="AssetHub: link request to equipment"
                                type="ACTION">
         <param name="projectSafe">true</param>
     </automation-rule-component>
     <automation-rule-component key="asset-mail-action"
                                class="com.assetstree.jira.automation.AssetMailAction"
-                               name="Equipment letter"
+                               name="AssetHub: equipment letter"
                                type="ACTION">
         <param name="projectSafe">true</param>
     </automation-rule-component>
