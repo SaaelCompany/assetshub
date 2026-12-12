@@ -2533,8 +2533,8 @@
     function viewItems() {
         var items = [];
         if (state.canView !== false) {
-            items.push({ view: 'all', label: t('menuAll'), icon: 'list' });
             items.push({ view: 'mine', label: t('menuMine'), icon: 'person' });
+            items.push({ view: 'all', label: t('menuAll'), icon: 'list' });
             if (moduleOn('service')) items.push({ view: 'schedules', label: t('menuSchedules'), icon: 'calendar' });
         }
         if (moduleOn('reports') && (state.canView !== false || state.canReports)) {
