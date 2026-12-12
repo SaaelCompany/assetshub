@@ -6318,15 +6318,15 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-portal-bundle {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    max-width: 980px;
+    gap: 16px;
+    max-width: none;
     box-sizing: border-box;
 }
 
 #asset-tree-app .asset-tree-portal-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
 }
 
 #asset-tree-app .asset-tree-portal-head .asset-tree-settings-title {
@@ -6338,6 +6338,14 @@ a.asset-tree-preview-icon:focus {
     align-items: center;
     margin: 0;
     cursor: pointer;
+}
+
+#asset-tree-app .asset-tree-portal-mine-toggle {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 10px !important;
+    margin: 2px 0 4px;
+    max-width: 100%;
 }
 
 #asset-tree-app .asset-tree-portal-bundle .asset-tree-portal-fields {
@@ -6353,26 +6361,30 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-portal-mine-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     margin-bottom: 0;
 }
 
 #asset-tree-app .asset-tree-portal-layouts {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 22px;
+    gap: 10px 24px;
 }
 
 #asset-tree-app .asset-tree-portal-layouts .asset-tree-check {
     display: inline-flex !important;
     align-items: center;
+    gap: 8px !important;
     margin: 0;
 }
 
 #asset-tree-app .asset-tree-portal-mine-fields {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 18px;
-    margin-top: 4px;
+    gap: 10px 20px;
+    margin-top: 0;
 }
 
 #asset-tree-app .asset-tree-portal-people {
@@ -14920,7 +14932,7 @@ button.asset-tree-attach-remove {
 #asset-tree-app .asset-tree-project-card .asset-tree-tni-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
     align-items: center;
 }
 
@@ -14928,19 +14940,69 @@ button.asset-tree-attach-remove {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+}
+
+#asset-tree-app .asset-tree-tni-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+#asset-tree-app .asset-tree-tni-section > .asset-tree-nav-label {
+    margin: 0;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-form,
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 16px;
+    max-width: 720px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-form > .asset-tree-plan-field,
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-grid > .asset-tree-plan-field {
     gap: 6px;
-    margin: 8px 0 12px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-grid > .is-full,
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-form > .is-full {
+    grid-column: 1 / -1;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-types {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 16px;
+    max-width: 720px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-types .asset-tree-plan-field {
+    gap: 6px;
 }
 
 #asset-tree-app .asset-tree-project-card .asset-tree-tni-block {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-top: 12px;
+    gap: 12px;
+    margin-top: 0;
 }
 
 #asset-tree-app .asset-tree-tni-scan {
     gap: 16px;
+}
+
+#asset-tree-app .asset-tree-settings-main .asset-tree-tni-ssl {
+    gap: 8px;
+    margin-right: 4px;
 }
 
 .asset-tree-watch-host {
