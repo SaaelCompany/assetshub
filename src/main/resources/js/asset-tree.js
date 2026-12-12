@@ -670,6 +670,44 @@
         return node;
     }
 
+    /* Instructional copy stays on hover (title), not as grey body text. */
+    function tipOn(node, text) {
+        if (!node || text === undefined || text === null) return node;
+        var tip = String(text).replace(/^\s+|\s+$/g, '');
+        if (!tip) return node;
+        var prev = node.getAttribute('title') || '';
+        if (!prev) node.setAttribute('title', tip);
+        else if (prev.indexOf(tip) < 0) node.setAttribute('title', prev + '\n' + tip);
+        return node;
+    }
+
+    function tipText(text) {
+        var node = el('p', 'asset-tree-tip');
+        var tip = text === undefined || text === null ? '' : String(text);
+        node.setAttribute('data-tip', tip);
+        node.textContent = tip;
+        return node;
+    }
+
+    function hoistTips(root) {
+        if (!root || !root.querySelectorAll) return;
+        var tips = root.querySelectorAll('.asset-tree-tip');
+        for (var i = 0; i < tips.length; i++) {
+            var tip = tips[i];
+            if (tip.hidden) continue;
+            var text = tip.getAttribute('data-tip');
+            if (text === null || text === undefined) text = tip.textContent || '';
+            text = String(text).replace(/^\s+|\s+$/g, '');
+            var host = tip.previousElementSibling;
+            while (host && (host.classList.contains('asset-tree-tip') || host.classList.contains('asset-tree-hint'))) {
+                host = host.previousElementSibling;
+            }
+            if (!host) host = tip.parentNode;
+            if (host && text) tipOn(host, text);
+            if (tip.parentNode) tip.parentNode.removeChild(tip);
+        }
+    }
+
     function byId() {
         if (!idIndex) {
             idIndex = {};
@@ -2701,9 +2739,7 @@
         if (state.view === 'schedules' || state.view === 'reports') heading.appendChild(stageMark('beta'));
         if (state.view === 'map') heading.appendChild(stageMark('beta'));
         titles.appendChild(heading);
-        if (state.view === 'all' || state.view === 'schedules') {
-            titles.appendChild(el('p', 'asset-tree-hint', state.view === 'schedules' ? t('allHint') : t('allHint')));
-        }
+        if (state.view === 'all' || state.view === 'schedules') tipOn(heading, t('allHint'));
         var actions = el('div', 'asset-tree-actions');
         if (state.view === 'reports') actions.appendChild(reportToolButtons());
         var projectLabel = el('label', 'asset-tree-project-label', t('project'));
@@ -2814,6 +2850,7 @@
         var modal = el('div');
         modal.id = 'asset-tree-modal-root';
         app.appendChild(modal);
+        hoistTips(app);
         renderFrame();
     }
 
@@ -2857,6 +2894,8 @@
             if (painted && !painted.firstChild && keptDetail && painted.parentNode) {
                 painted.parentNode.replaceChild(keptDetail, painted);
             }
+            hoistTips(frame);
+            hoistTips(document.getElementById('asset-tree-modal-root'));
         } catch (error) {
             putBack(frame, kept, error);
         } finally {
@@ -3036,8 +3075,9 @@
         }
         if (!state.projects.length) {
             var missing = el('div', 'asset-tree-message');
-            missing.appendChild(el('h2', null, t('noProjects')));
-            missing.appendChild(el('p', null, t('noProjectsHint')));
+            var missingTitle = el('h2', null, t('noProjects'));
+            tipOn(missingTitle, t('noProjectsHint'));
+            missing.appendChild(missingTitle);
             frame.appendChild(missing);
             return;
         }
@@ -3207,9 +3247,7 @@
         count.hidden = true;
         tools.appendChild(count);
         bar.appendChild(tools);
-        var dragHint = el('p', 'asset-tree-draghint', t('dragHint'));
-        dragHint.hidden = !(state.canPlaces || state.canObjects);
-        bar.appendChild(dragHint);
+        if (state.canPlaces || state.canObjects) tipOn(bar, t('dragHint'));
         side.appendChild(bar);
         var scroll = el('div', 'asset-tree-scroll');
         scroll.id = 'asset-tree-scroll';
@@ -4178,7 +4216,7 @@
         if (!parent || !place || parentKeyOf(parent) || !state.canConfigure) return;
         openModal(function (dialog) {
             dialog.appendChild(el('h2', null, t('offerTypeNew')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('nestedTypeHint', parent.label || parent.typeKey)));
+            dialog.appendChild(tipText(t('nestedTypeHint', parent.label || parent.typeKey)));
             dialog.appendChild(el('p', 'asset-tree-crumb', crumbs(place) + '  /  ' + (parent.label || parent.typeKey)));
             var form = el('form');
             var name = input('type-label', '', false);
@@ -4265,7 +4303,7 @@
         if (inner && object) {
             openModal(function (dialog) {
                 dialog.appendChild(el('h2', null, t('growTitle')));
-                dialog.appendChild(el('p', 'asset-tree-hint', t('addUnderTypeHint', type.label || type.typeKey)));
+                dialog.appendChild(tipText(t('addUnderTypeHint', type.label || type.typeKey)));
                 var choose = el('div', 'asset-tree-dialog-actions');
                 choose.appendChild(button(t('addObject'), 'asset-tree-btn primary', function () {
                     closeModal();
@@ -4294,7 +4332,7 @@
         });
         openModal(function (dialog) {
             dialog.appendChild(el('h2', null, t('offerTypeTitle')));
-            dialog.appendChild(el('p', 'asset-tree-hint', parent
+            dialog.appendChild(tipText(parent
                 ? t('nestedTypeHint', parent.label || parent.typeKey)
                 : t('offerTypeHint')));
             var picked = {};
@@ -5033,7 +5071,8 @@
         var groupEditor = columnsEditor();
         if (groupEditor) section.appendChild(groupEditor);
         if (!kids.length) {
-            section.appendChild(el('p', 'asset-tree-hint', t('typeListHint')));
+            tipOn(head, t('typeListHint'));
+            section.appendChild(el('p', 'asset-tree-hint', t('listEmpty')));
             return section;
         }
         var groupColumns = tableColumns(['type']).filter(function (key) {
@@ -5575,7 +5614,7 @@
             }));
         }
         main.appendChild(ops);
-        if (full.secret) main.appendChild(el('p', 'asset-tree-hint', t('secretHint')));
+        if (full.secret) main.appendChild(tipText(t('secretHint')));
         if (asset.parentId && crumbs(asset)) main.appendChild(el('p', 'asset-tree-crumb', crumbs(asset)));
 
         var placeItems = [detailItem(t('type'), typeBadge(typeFor(full), full.typeLabel || typeOf(full.typeKey).label || ''))];
@@ -5686,8 +5725,9 @@
 
     function emptyWelcome() {
         var lead = el('div', 'asset-tree-empty');
-        lead.appendChild(el('h2', null, t('emptyProject')));
-        lead.appendChild(el('p', null, t('emptyProjectHint')));
+        var emptyTitle = el('h2', null, t('emptyProject'));
+        tipOn(emptyTitle, t('emptyProjectHint'));
+        lead.appendChild(emptyTitle);
         var actions = el('div', 'asset-tree-inline-actions');
         if (state.canPlaces) {
             actions.appendChild(button(t('emptyAddPlace'), 'asset-tree-btn primary', function () {
@@ -5760,7 +5800,14 @@
             return section;
         }
         if (!kids.length && (asset || projectFiltering() || remote)) {
-            section.appendChild(el('p', 'asset-tree-hint', (projectFiltering() || remote) ? t('noResults') : (asset && isFolder(asset) ? t('placeListHint') : t('listEmpty'))));
+            if (projectFiltering() || remote) {
+                section.appendChild(el('p', 'asset-tree-hint', t('noResults')));
+            } else if (asset && isFolder(asset)) {
+                tipOn(head, t('placeListHint'));
+                section.appendChild(el('p', 'asset-tree-hint', t('listEmpty')));
+            } else {
+                section.appendChild(el('p', 'asset-tree-hint', t('listEmpty')));
+            }
         }
         if (!kids.length) {
             return section;
@@ -6230,7 +6277,7 @@
         top.appendChild(chips);
         bar.appendChild(top);
         var foot = el('div', 'asset-tree-coledit-row asset-tree-coledit-foot');
-        foot.appendChild(el('span', 'asset-tree-hint', t(state.columnScope === 'mine' ? 'mineColumnsHint' : 'columnsHint')));
+        tipOn(foot, t(state.columnScope === 'mine' ? 'mineColumnsHint' : 'columnsHint'));
         var actions = el('div', 'asset-tree-inline-actions');
         actions.appendChild(button(t('save'), 'asset-tree-btn primary', function () {
             if (state.columnScope === 'mine') {
@@ -6432,7 +6479,7 @@
             body.appendChild(tools);
             return moduleBlock(t('serviceTitle'), body, cardCollapsed('service', true), asset.plans.length, 'service');
         }
-        body.appendChild(el('p', 'asset-tree-hint', t('serviceHint')));
+        body.appendChild(tipText(t('serviceHint')));
         var creating = offered && mayEdit(asset) && state.serviceOpen === asset.id;
         var lastPlan = asset.plans.length - 1;
         asset.plans.forEach(function (plan, index) {
@@ -8234,7 +8281,7 @@
     function shareField(asset) {
         var field = el('div', 'asset-tree-people-field asset-tree-share');
         field.appendChild(el('div', 'asset-tree-people-label', t('shareTitle')));
-        if (isFolder(asset)) field.appendChild(el('p', 'asset-tree-hint', t('sharePlaceHint')));
+        if (isFolder(asset)) field.appendChild(tipText(t('sharePlaceHint')));
         var people = asset.shares || [];
         function grant(userKey) {
             ajax('POST', '/assets/' + asset.id + '/shares', { userKey: userKey }, function (code, body) {
@@ -8948,7 +8995,7 @@
         var backdrop = openModal(function (dialog) {
             dialog.className += ' is-crop';
             dialog.appendChild(el('h2', null, t('photoCropTitle')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('photoCropHint')));
+            dialog.appendChild(tipText(t('photoCropHint')));
             stage = el('div', 'asset-tree-frame-stage');
             var picture = el('div', 'asset-tree-frame-picture');
             picture.appendChild(source);
@@ -9144,7 +9191,7 @@
                 card.appendChild(el('div', 'asset-tree-attach-name', file.name || ''));
                 list.appendChild(card);
             });
-            list.appendChild(el('p', 'asset-tree-attach-hint', t('attachDropHint')));
+            list.appendChild(tipText(t('attachDropHint')));
         }
         function take(files) {
             var index;
@@ -10102,7 +10149,7 @@
             exemptRow.appendChild(exemptBox);
             exemptRow.appendChild(el('span', null, t('tniPingExempt')));
             main.appendChild(exemptRow);
-            main.appendChild(el('p', 'asset-tree-hint', t('tniPingExemptHint')));
+            main.appendChild(tipText(t('tniPingExemptHint')));
         }
 
         var attributes = el('div', 'asset-tree-request-block');
@@ -10120,7 +10167,7 @@
             }));
         }
         attributes.appendChild(fieldHead);
-        attributes.appendChild(el('p', 'asset-tree-hint', t('attributesHint')));
+        attributes.appendChild(tipText(t('attributesHint')));
         var attrList = el('div');
         attrList.id = 'asset-tree-attrs';
         paintAssetFields(attrList, asset.typeKey, asset.attributes || []);
@@ -10166,7 +10213,7 @@
         if (placePage && moduleOn('life')) {
             var storedApprover = placeApproverKey(asset.id);
             aside.appendChild(personFieldBox('asset-field-approver', t('lifeBranchApprover'), storedApprover ? { userKey: storedApprover, displayName: '' } : null));
-            aside.appendChild(el('p', 'asset-tree-hint', t('lifePlaceApproverHint')));
+            aside.appendChild(tipText(t('lifePlaceApproverHint')));
             if (storedApprover) {
                 ajax('GET', '/users/' + encodeURIComponent(storedApprover), null, function (status, user) {
                     var hidden = document.getElementById('asset-field-approver');
@@ -10389,7 +10436,7 @@
 
     function peerBlock(asset) {
         var body = el('div');
-        body.appendChild(el('p', 'asset-tree-hint', t('peersHint')));
+        body.appendChild(tipText(t('peersHint')));
         if (mayEdit(asset)) {
             var linker = el('div', 'asset-tree-linkrow');
             var input = el('input');
@@ -12165,7 +12212,7 @@
                 var hidden = el('input', 'asset-tree-field-value');
                 hidden.type = 'hidden';
                 missing.appendChild(hidden);
-                missing.appendChild(el('p', 'asset-tree-hint', t('fieldOptionsHint')));
+                missing.appendChild(tipText(t('fieldOptionsHint')));
                 return missing;
             }
             if (kind === 'select') return singleSelect(options, value || '', !!disabled);
@@ -12205,7 +12252,7 @@
             if (!kind) {
                 var hasTypes = state.types.some(function (type) { return !type.location; });
                 dialog.appendChild(el('h2', null, t('growTitle')));
-                dialog.appendChild(el('p', 'asset-tree-hint', t('growHint')));
+                dialog.appendChild(tipText(t('growHint')));
                 var choose = el('div', 'asset-tree-dialog-actions');
                 choose.appendChild(button(t('addInsidePlace'), 'asset-tree-btn' + (hasTypes ? ' primary' : ''), function () {
                     closeModal();
@@ -12248,10 +12295,16 @@
                 dialog.appendChild(missingType);
                 return;
             }
-            dialog.appendChild(el('h2', null, kind === 'place' ? t('addPlace') : t('addObject')));
+            var createTitle = el('h2', null, kind === 'place' ? t('addPlace') : t('addObject'));
+            dialog.appendChild(createTitle);
             var form = el('form');
-            var modeHint = el('p', 'asset-tree-hint');
-            form.appendChild(modeHint);
+            var modeHint = {
+                get textContent() { return createTitle.getAttribute('data-mode-tip') || ''; },
+                set textContent(value) {
+                    createTitle.setAttribute('data-mode-tip', value || '');
+                    if (value) tipOn(createTitle, value);
+                }
+            };
             if (kind === 'place' && parentId && byId()[parentId]) {
                 form.appendChild(el('p', 'asset-tree-crumb', t('insideLabel') + ': ' + crumbs(byId()[parentId])));
             }
@@ -12335,7 +12388,7 @@
             fieldForm.appendChild(field(t('fieldKind'), extraKind, true));
             var extraOptions = optionsEditor('create-extra-options', '');
             var extraOptionsWrap = field(t('fieldOptions'), extraOptions, true);
-            extraOptionsWrap.appendChild(el('p', 'asset-tree-hint', t('fieldOptionsHint')));
+            extraOptionsWrap.appendChild(tipText(t('fieldOptionsHint')));
             extraOptionsWrap.hidden = true;
             fieldForm.appendChild(extraOptionsWrap);
             extraKind.addEventListener('change', function () {
@@ -12396,7 +12449,7 @@
             var look = el('div', 'asset-tree-appearance');
             look.appendChild(field(t('color'), colors, true));
             look.appendChild(field(t('icon'), icons, true));
-            look.appendChild(el('p', 'asset-tree-hint', t('iconHint')));
+            look.appendChild(tipText(t('iconHint')));
             creator.appendChild(look);
             var draftList = el('div', 'asset-tree-drafts');
             draftList.id = 'create-drafts';
@@ -12849,7 +12902,7 @@
             form.appendChild(field(t('fieldKind'), fieldKind, true));
             var fieldOptionsBox = optionsEditor('field-options', editing ? fieldOptions(existing).join('\n') : '');
             var fieldOptionsWrap = field(t('fieldOptions'), fieldOptionsBox, true);
-            fieldOptionsWrap.appendChild(el('p', 'asset-tree-hint', t('fieldOptionsHint')));
+            fieldOptionsWrap.appendChild(tipText(t('fieldOptionsHint')));
             fieldOptionsWrap.hidden = !needsOptions(fieldKind.value);
             form.appendChild(fieldOptionsWrap);
             fieldKind.addEventListener('change', function () {
@@ -12873,7 +12926,7 @@
             issueLabel.appendChild(el('span', null, t('showOnIssue')));
             flags.appendChild(issueLabel);
             form.appendChild(flags);
-            form.appendChild(el('p', 'asset-tree-hint', t('showOnIssueHint')));
+            form.appendChild(tipText(t('showOnIssueHint')));
             var error = el('div', 'asset-tree-form-error');
             error.hidden = true;
             form.appendChild(error);
@@ -13033,7 +13086,7 @@
                 state.schemaTypeKey = selectedType.typeKey;
             }
         }
-        if (modal) container.appendChild(el('p', 'asset-tree-hint', t('typesHelp')));
+        if (modal) container.appendChild(tipText(t('typesHelp')));
         var layout = el('div', 'asset-tree-schema');
         var side = el('div', 'asset-tree-schema-side');
         var tools = el('div', 'asset-tree-schema-tools');
@@ -13099,7 +13152,7 @@
         } else if (selectedType) {
             main.appendChild(typeDetail(selectedType));
         } else {
-            main.appendChild(el('p', 'asset-tree-hint', t('schemaPickType')));
+            tipOn(main, t('schemaPickType'));
         }
         layout.appendChild(side);
         layout.appendChild(main);
@@ -13161,7 +13214,7 @@
                 }
             });
             look.appendChild(field(t('typeLabel'), nameInput, true));
-            look.appendChild(el('p', 'asset-tree-hint', t('typeRenameHint')));
+            look.appendChild(tipText(t('typeRenameHint')));
             var icons = iconPicker(iconKeyOf(type), type.color, function (key) {
                 saveLook({ icon: key });
             });
@@ -13171,7 +13224,7 @@
             });
             look.appendChild(field(t('color'), colors, true));
             look.appendChild(field(t('icon'), icons, true));
-            look.appendChild(el('p', 'asset-tree-hint', t('iconHint')));
+            look.appendChild(tipText(t('iconHint')));
             if (!type.location && !subtypesOf(type.typeKey).length) {
                 var parentSelect = el('select', 'asset-tree-text');
                 var none = el('option', null, t('parentTypeNone'));
@@ -13196,7 +13249,7 @@
                     saveLook({ placeCaption: caption.value.trim() });
                 });
                 look.appendChild(field(t('placeCaption'), caption, true));
-                look.appendChild(el('p', 'asset-tree-hint', t('placeCaptionHint')));
+                look.appendChild(tipText(t('placeCaptionHint')));
             }
             wrap.appendChild(look);
         }
@@ -13241,7 +13294,7 @@
                 serviceToggle.appendChild(el('span', null, t('serviceType')));
                 var serviceRow = el('div', 'asset-tree-service-type');
                 serviceRow.appendChild(serviceToggle);
-                serviceRow.appendChild(el('p', 'asset-tree-hint', t('serviceTypeHint')));
+                serviceRow.appendChild(tipText(t('serviceTypeHint')));
                 wrap.appendChild(serviceRow);
             }
             if (moduleOn('tni') && moduleSetup().tniPing !== false) {
@@ -13265,7 +13318,7 @@
                 reachToggle.appendChild(el('span', null, t('tniReachType')));
                 var reachRow = el('div', 'asset-tree-service-type');
                 reachRow.appendChild(reachToggle);
-                reachRow.appendChild(el('p', 'asset-tree-hint', t('tniReachTypeHint')));
+                reachRow.appendChild(tipText(t('tniReachTypeHint')));
                 wrap.appendChild(reachRow);
             }
         }
@@ -13465,11 +13518,9 @@
         var captionInput = input('type-place-caption', '', false);
         captionInput.maxLength = 80;
         var captionField = field(t('placeCaption'), captionInput, true);
-        var captionHint = el('p', 'asset-tree-hint', t('placeCaptionHint'));
+        tipOn(captionField, t('placeCaptionHint'));
         captionField.hidden = true;
-        captionHint.hidden = true;
         form.appendChild(captionField);
-        form.appendChild(captionHint);
         var treeToggle = el('label', 'asset-tree-check');
         var treeInput = el('input');
         treeInput.type = 'checkbox';
@@ -13487,9 +13538,8 @@
             serviceInput.id = 'type-service';
             serviceToggle.appendChild(serviceInput);
             serviceToggle.appendChild(el('span', null, t('serviceType')));
-            serviceToggle.title = t('serviceTypeHint');
+            tipOn(serviceToggle, t('serviceTypeHint'));
             form.appendChild(serviceToggle);
-            form.appendChild(el('p', 'asset-tree-hint asset-tree-service-type-hint', t('serviceTypeHint')));
         }
         var reachToggle = null;
         var reachInput = null;
@@ -13500,9 +13550,8 @@
             reachInput.id = 'type-reach';
             reachToggle.appendChild(reachInput);
             reachToggle.appendChild(el('span', null, t('tniReachType')));
-            reachToggle.title = t('tniReachTypeHint');
+            tipOn(reachToggle, t('tniReachTypeHint'));
             form.appendChild(reachToggle);
-            form.appendChild(el('p', 'asset-tree-hint asset-tree-reach-type-hint', t('tniReachTypeHint')));
         }
         locationInput.addEventListener('change', function () {
             treeInput.disabled = locationInput.checked;
@@ -13511,18 +13560,13 @@
                 serviceInput.disabled = locationInput.checked;
                 if (locationInput.checked) serviceInput.checked = false;
                 serviceToggle.hidden = locationInput.checked;
-                var serviceHint = form.querySelector('.asset-tree-service-type-hint');
-                if (serviceHint) serviceHint.hidden = locationInput.checked;
             }
             if (reachInput) {
                 reachInput.disabled = locationInput.checked;
                 if (locationInput.checked) reachInput.checked = false;
                 reachToggle.hidden = locationInput.checked;
-                var reachHint = form.querySelector('.asset-tree-reach-type-hint');
-                if (reachHint) reachHint.hidden = locationInput.checked;
             }
             captionField.hidden = !locationInput.checked;
-            captionHint.hidden = !locationInput.checked;
             parentField.hidden = locationInput.checked;
             if (locationInput.checked) parentSelect.value = '';
         });
@@ -13544,7 +13588,7 @@
         var look = el('div', 'asset-tree-appearance');
         look.appendChild(field(t('color'), colors, true));
         look.appendChild(field(t('icon'), icons, true));
-        look.appendChild(el('p', 'asset-tree-hint', t('iconHint')));
+        look.appendChild(tipText(t('iconHint')));
         form.appendChild(look);
         var error = el('div', 'asset-tree-form-error');
         error.hidden = true;
@@ -13594,6 +13638,7 @@
         dialog.setAttribute('aria-modal', 'true');
         backdrop.appendChild(dialog);
         builder(dialog);
+        hoistTips(dialog);
         backdrop.addEventListener('click', function (event) {
             if (event.target === backdrop) closeModal(backdrop);
         });
@@ -14271,7 +14316,7 @@
     function renderHolders() {
         var panel = el('section', 'asset-tree-report');
         panel.appendChild(el('h2', null, t('holderTitle')));
-        panel.appendChild(el('p', 'asset-tree-hint', t('holderHint')));
+        panel.appendChild(tipText(t('holderHint')));
         var search = el('input');
         search.type = 'search';
         search.placeholder = t('custodianSearch');
@@ -14362,7 +14407,7 @@
         titleRow.appendChild(el('h2', null, t('trash')));
         titleRow.appendChild(el('span', 'asset-tree-badge', String(items ? items.length : 0)));
         titles.appendChild(titleRow);
-        titles.appendChild(el('p', 'asset-tree-hint', t('trashHint')));
+        titles.appendChild(tipText(t('trashHint')));
         head.appendChild(titles);
         if (items && items.length) {
             var tools = el('div', 'asset-tree-inline-actions');
@@ -14738,7 +14783,7 @@
             node.appendChild(summaryBoardGrid(chosen));
             return;
         }
-        node.appendChild(el('p', 'asset-tree-hint asset-tree-dash-note', t('dashHint')));
+        node.appendChild(tipText(t('dashHint')));
         node.appendChild(row);
     }
 
@@ -15391,7 +15436,7 @@
         head.appendChild(el('h2', null, title));
         if (state.mineAssets !== null) head.appendChild(columnsButton());
         panel.appendChild(head);
-        panel.appendChild(el('p', 'asset-tree-hint', t('mineHint')));
+        panel.appendChild(tipText(t('mineHint')));
         if (state.columnScope === 'mine') {
             var editor = columnsEditor();
             if (editor) panel.appendChild(editor);
@@ -15542,7 +15587,7 @@
         openModal(function (dialog) {
             dialog.classList.add('is-wide');
             dialog.appendChild(el('h2', null, t('filters')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('filterHint')));
+            dialog.appendChild(tipText(t('filterHint')));
             var form = el('form');
             form.appendChild(field(t('filterName'), input('filter-name', draft.name, false), true));
             var list = el('div');
@@ -16124,7 +16169,7 @@
         var item = selectedCardItem();
         var tools = el('div', 'asset-tree-card-tools');
         if (!item) {
-            tools.appendChild(el('p', 'asset-tree-hint', t('cardPick')));
+            tipOn(tools, t('cardPick'));
             stage.appendChild(tools);
             return;
         }
@@ -16247,7 +16292,7 @@
         var draft = cardDraft();
         var sample = sampleCardAsset();
         var block = el('div', 'asset-tree-settings-block asset-tree-card-builder');
-        block.appendChild(el('p', 'asset-tree-hint', t('cardHint')));
+        block.appendChild(tipText(t('cardHint')));
 
         var palette = el('div', 'asset-tree-card-palette');
         palette.appendChild(el('h3', 'asset-tree-settings-title', t('cardAdd')));
@@ -16475,7 +16520,7 @@
         var current = projectAssetKey(project);
         var box = el('section', 'asset-tree-key-setup' + (gate ? ' is-gate' : ''));
         box.appendChild(el('h2', null, t('assetKeyTitle')));
-        box.appendChild(el('p', 'asset-tree-hint', current ? t('assetKeyCurrent', current) : t('assetKeyHint')));
+        box.appendChild(tipText(current ? t('assetKeyCurrent', current) : t('assetKeyHint')));
         if (!state.canArrange) {
             box.appendChild(el('p', 'asset-tree-hint', t('assetKeyDenied')));
             return box;
@@ -16545,7 +16590,7 @@
         var current = projectAssetKey(currentProject());
         openModal(function (dialog) {
             dialog.appendChild(el('h2', null, t('assetKeyTitle')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('assetKeyChangeHint', current)));
+            dialog.appendChild(tipText(t('assetKeyChangeHint', current)));
             var form = el('form');
             var field = el('label', 'asset-tree-key-field');
             field.appendChild(el('span', null, t('assetKeyLabel')));
@@ -16580,7 +16625,7 @@
             treeRow.appendChild(tree);
             var treeText = el('span');
             treeText.appendChild(el('strong', null, t('treeObjects')));
-            treeText.appendChild(el('span', 'asset-tree-hint', t('treeObjectsHint')));
+            treeText.appendChild(tipText(t('treeObjectsHint')));
             treeRow.appendChild(treeText);
             form.appendChild(treeRow);
             var actions = el('div', 'asset-tree-dialog-actions');
@@ -16775,11 +16820,11 @@
                 paintKinds();
             }));
             panel.appendChild(el('span', 'asset-tree-nav-label', t('setupKinds')));
-            panel.appendChild(el('p', 'asset-tree-hint', t('setupKindsHint')));
+            panel.appendChild(tipText(t('setupKindsHint')));
             panel.appendChild(list);
             panel.appendChild(addRow);
             panel.appendChild(planField(t('setupLayer'), layer));
-            panel.appendChild(el('p', 'asset-tree-hint', t('setupLayerHint')));
+            panel.appendChild(tipText(t('setupLayerHint')));
             var unit = document.createElement('select');
             [['once', 'schedulesOnce'], ['day', 'schedulesEachDay'], ['week', 'schedulesEachWeek'], ['month', 'schedulesEachMonth'], ['year', 'schedulesEachYear']].forEach(function (pair) {
                 var option = document.createElement('option');
@@ -16803,7 +16848,7 @@
             dueIssue.appendChild(dueIssueBox);
             dueIssue.appendChild(document.createTextNode(t('setupDueIssue')));
             panel.appendChild(dueIssue);
-            panel.appendChild(el('p', 'asset-tree-hint', t('setupDueIssueHint')));
+            panel.appendChild(tipText(t('setupDueIssueHint')));
             var dueType = document.createElement('input');
             dueType.type = 'text';
             dueType.maxLength = 40;
@@ -16826,7 +16871,7 @@
             dueKinds.value = setup.scheduleDueKinds || 'to';
             dueKinds.setAttribute('aria-label', t('setupDueKinds'));
             panel.appendChild(planField(t('setupDueKinds'), dueKinds));
-            panel.appendChild(el('p', 'asset-tree-hint', t('setupDueKindsHint')));
+            panel.appendChild(tipText(t('setupDueKindsHint')));
             panel.appendChild(button(t('setupSave'), 'asset-tree-btn', function () {
                 var next = moduleSetup();
                 next.scheduleKinds = packKinds(rows);
@@ -16923,7 +16968,7 @@
             if (state.boards == null) loadBoards(function () { paintSummaryPick(state.boards || []); });
             panel.appendChild(el('span', 'asset-tree-nav-label', t('reportSummary')));
             panel.appendChild(summaryPick);
-            panel.appendChild(el('p', 'asset-tree-hint', t('reportSummaryHint')));
+            panel.appendChild(tipText(t('reportSummaryHint')));
             var idleList = el('div', 'asset-tree-check-list');
             function idleOn(key) {
                 var raw = setup.reportIdleStatuses;
@@ -16963,7 +17008,7 @@
             }
             panel.appendChild(el('span', 'asset-tree-nav-label', t('reportIdleStatuses')));
             panel.appendChild(idleList);
-            panel.appendChild(el('p', 'asset-tree-hint', t('reportIdleStatusesHint')));
+            panel.appendChild(tipText(t('reportIdleStatusesHint')));
             var requestMode = document.createElement('select');
             [['', 'reportRequestAll'], ['open', 'reportRequestOpen'], ['chosen', 'reportRequestChosen']].forEach(function (pair) {
                 var option = document.createElement('option');
@@ -17013,7 +17058,7 @@
             panel.appendChild(el('span', 'asset-tree-nav-label', t('reportRequestStatuses')));
             panel.appendChild(requestMode);
             panel.appendChild(requestList);
-            panel.appendChild(el('p', 'asset-tree-hint', t('reportRequestStatusesHint')));
+            panel.appendChild(tipText(t('reportRequestStatusesHint')));
             var mailOn = el('label', 'asset-tree-check');
             var mailBox = document.createElement('input');
             mailBox.type = 'checkbox';
@@ -17124,7 +17169,7 @@
             branchOn.appendChild(branchBox);
             branchOn.appendChild(document.createTextNode(t('reportMailBranch')));
             panel.appendChild(branchOn);
-            panel.appendChild(el('p', 'asset-tree-hint', t('reportMailBranchHint')));
+            panel.appendChild(tipText(t('reportMailBranchHint')));
             var mailActions = el('div', 'asset-tree-inline-actions');
             mailActions.appendChild(button(t('setupSave'), 'asset-tree-btn', function () {
                 var hidden = [];
@@ -17251,7 +17296,7 @@
             who.appendChild(chosen);
             who.appendChild(hits);
             panel.appendChild(who);
-            panel.appendChild(el('p', 'asset-tree-hint', t('setupBranchHint')));
+            panel.appendChild(tipText(t('setupBranchHint')));
             var currency = document.createElement('select');
             ['RUB', 'USD', 'EUR'].forEach(function (code) {
                 var option = document.createElement('option');
@@ -17308,7 +17353,7 @@
         var project = currentProject();
         var name = project ? (project.name || project.key) : state.projectKey;
         panel.appendChild(el('h2', null, t('settingsProject', name)));
-        panel.appendChild(el('p', 'asset-tree-hint', t('settingsHint')));
+        panel.appendChild(tipText(t('settingsHint')));
         if (!state.canConfigure && !state.canGrant && !state.canObjects && !state.acts.status && !state.acts.exchange) {
             panel.appendChild(el('p', 'asset-tree-hint', t('settingsDenied')));
             return panel;
@@ -17386,7 +17431,7 @@
         var stack = el('div', 'asset-tree-project-stack');
         var templates = el('section', 'asset-tree-project-card');
         templates.appendChild(el('h3', 'asset-tree-settings-title', t('docTemplates')));
-        templates.appendChild(el('p', 'asset-tree-hint', t('docSectionHint')));
+        templates.appendChild(tipText(t('docSectionHint')));
         var form = el('div', 'asset-tree-doc-form');
         var name = input('asset-tree-doc-name', '');
         name.autocomplete = 'off';
@@ -17423,7 +17468,7 @@
 
         var marks = el('section', 'asset-tree-project-card');
         marks.appendChild(el('h3', 'asset-tree-settings-title', t('docMarks')));
-        marks.appendChild(el('p', 'asset-tree-hint', t('docTokens')));
+        tipOn(marks, t('docTokens'));
         docTokenGroups().forEach(function (group) {
             var block = el('div', 'asset-tree-doc-group');
             block.appendChild(el('div', 'asset-tree-doc-group-title', group[0]));
@@ -17527,12 +17572,12 @@
         var project = currentProject();
         var current = projectAssetKey(project);
         var allowed = !!state.canArrange;
-        panel.appendChild(el('p', 'asset-tree-hint', t('projectSectionHint')));
+        panel.appendChild(tipText(t('projectSectionHint')));
         var stack = el('div', 'asset-tree-project-stack');
 
         var keyCard = el('section', 'asset-tree-project-card');
         keyCard.appendChild(el('h3', 'asset-tree-settings-title', t('assetKeyTitle')));
-        keyCard.appendChild(el('p', 'asset-tree-hint', current ? t('assetKeyCurrent', current) : t('assetKeyHint')));
+        keyCard.appendChild(tipText(current ? t('assetKeyCurrent', current) : t('assetKeyHint')));
         if (!allowed) {
             keyCard.appendChild(el('p', 'asset-tree-hint', t('assetKeyDenied')));
         } else {
@@ -17588,13 +17633,13 @@
         treeRow.appendChild(tree);
         var treeText = el('span');
         treeText.appendChild(el('strong', null, t('treeObjects')));
-        treeText.appendChild(el('span', 'asset-tree-hint', t('treeObjectsHint')));
+        treeText.appendChild(tipText(t('treeObjectsHint')));
         treeRow.appendChild(treeText);
         treeCard.appendChild(treeRow);
 
         var photoCard = el('section', 'asset-tree-project-card');
         photoCard.appendChild(el('h3', 'asset-tree-settings-title', t('photoTitle')));
-        photoCard.appendChild(el('p', 'asset-tree-hint', t('photoHint')));
+        photoCard.appendChild(tipText(t('photoHint')));
         var photoRow = el('label', 'asset-tree-check-row');
         var photoBox = el('input');
         photoBox.type = 'checkbox';
@@ -17616,7 +17661,7 @@
 
         var cardCard = el('section', 'asset-tree-project-card');
         cardCard.appendChild(el('h3', 'asset-tree-settings-title', t('cardOpenTitle')));
-        cardCard.appendChild(el('p', 'asset-tree-hint', t('cardOpenHint')));
+        cardCard.appendChild(tipText(t('cardOpenHint')));
         var cardChoices = [
             ['details', 'detailsTitle'],
             ['description', 'description'],
@@ -17667,7 +17712,7 @@
         var modules = el('section', 'asset-tree-project-card');
         var head = el('h3', 'asset-tree-settings-title', t('modulesTitle'));
         modules.appendChild(head);
-        modules.appendChild(el('p', 'asset-tree-hint', t('modulesHint')));
+        modules.appendChild(tipText(t('modulesHint')));
         var grid = el('div', 'asset-tree-module-grid');
         [
             ['service', 'moduleService', 'moduleServiceHint', 'schedules', 'beta'],
@@ -17713,7 +17758,7 @@
             title.appendChild(document.createTextNode(t(item[1])));
             title.appendChild(stageMark(item[4]));
             text.appendChild(title);
-            text.appendChild(el('span', 'asset-tree-hint', t(item[2])));
+            tipOn(label, t(item[2]));
             label.appendChild(box);
             label.appendChild(text);
             option.appendChild(label);
@@ -17757,8 +17802,8 @@
             box.disabled = !!locked;
             line.appendChild(box);
             line.appendChild(document.createTextNode(t(label)));
+            if (hint) tipOn(line, t(hint));
             list.appendChild(line);
-            if (hint) list.appendChild(el('p', 'asset-tree-hint', t(hint)));
             boxes[key] = box;
         }
         sourceBox('tniBrowser', 'tniSourceBrowser', 'tniSourceBrowserHint');
@@ -17772,7 +17817,7 @@
 
     function tniTypeFields(panel, setup, locked) {
         panel.appendChild(el('span', 'asset-tree-nav-label', t('tniTypes')));
-        panel.appendChild(el('p', 'asset-tree-hint', t('tniTypesHint')));
+        panel.appendChild(tipText(t('tniTypesHint')));
         var types = el('div', 'asset-tree-tni-types');
         function typeSelect(current, label) {
             var select = document.createElement('select');
@@ -17817,7 +17862,7 @@
         keep.disabled = !!locked;
         keep.setAttribute('aria-label', t('tniKeep'));
         panel.appendChild(planField(t('tniKeep'), keep));
-        panel.appendChild(el('p', 'asset-tree-hint', t('tniKeepHint')));
+        panel.appendChild(tipText(t('tniKeepHint')));
         var probeDays = document.createElement('input');
         probeDays.type = 'number';
         probeDays.min = '1';
@@ -17836,7 +17881,7 @@
         probeRow.appendChild(planField(t('tniProbeDays'), probeDays));
         probeRow.appendChild(planField(t('tniProbeTries'), probeTries));
         panel.appendChild(probeRow);
-        panel.appendChild(el('p', 'asset-tree-hint', t('tniProbeHint')));
+        panel.appendChild(tipText(t('tniProbeHint')));
         panel.appendChild(el('span', 'asset-tree-nav-label', t('tniAction')));
         var action = el('div', 'asset-tree-tni-action');
         function actionChoice(value, label) {
@@ -17861,7 +17906,7 @@
     function tniRemovalCard(allowed) {
         var card = el('section', 'asset-tree-project-card');
         card.appendChild(el('h3', 'asset-tree-settings-title', t('tniRemovalTitle')));
-        card.appendChild(el('p', 'asset-tree-hint', t('tniRemovalHint')));
+        card.appendChild(tipText(t('tniRemovalHint')));
         var fields = tniRemovalFields(card, moduleSetup(), !allowed);
         if (allowed) {
             card.appendChild(button(t('setupSave'), 'asset-tree-btn', function () {
@@ -20022,11 +20067,9 @@
             dialog.appendChild(whoField);
             var assetField = el('div', 'asset-tree-plan-field');
             var assetsLabel = el('span', null, t('schedulesAssets'));
-            var assetsHint = el('span', 'asset-tree-hint', t('schedulesObjectsOptional'));
+            tipOn(assetsLabel, t('schedulesObjectsOptional'));
             assetsLabel.hidden = !!fixedAsset;
-            assetsHint.hidden = !!fixedAsset;
             assetField.appendChild(assetsLabel);
-            assetField.appendChild(assetsHint);
             if (fixedAsset) {
                 assetField.appendChild(el('span', 'asset-tree-hint', (fixedAsset.objectKey || '') + ' · ' + (fixedAsset.name || '')));
             } else {
@@ -21461,7 +21504,7 @@
     function appendTniTools(panel) {
         var scan = el('div', 'asset-tree-tni-block');
         scan.appendChild(el('h4', null, t('tniNetTitle')));
-        scan.appendChild(el('p', 'asset-tree-hint', t('tniScanHint')));
+        scan.appendChild(tipText(t('tniScanHint')));
         var setup = currentProject() && currentProject().setup;
         if (!setup || !setup.tniComputer) {
             scan.appendChild(el('p', 'asset-tree-banner', t('tniScanNeedType')));
@@ -21627,7 +21670,7 @@
     function renderTniDirectory() {
         var box = el('div', 'asset-tree-tni-block');
         box.appendChild(el('h4', null, t('tniDirTitle')));
-        box.appendChild(el('p', 'asset-tree-hint', t('tniDirHint')));
+        box.appendChild(tipText(t('tniDirHint')));
         var host = document.createElement('input');
         host.type = 'text';
         host.id = 'asset-tree-tni-host';
@@ -21742,7 +21785,7 @@
     function renderTniSccm() {
         var box = el('div', 'asset-tree-tni-block');
         box.appendChild(el('h4', null, t('tniSccmTitle')));
-        box.appendChild(el('p', 'asset-tree-hint', t('tniSccmHint')));
+        box.appendChild(tipText(t('tniSccmHint')));
         var host = document.createElement('input');
         host.type = 'text';
         host.id = 'asset-tree-tni-sccm-host';
@@ -21848,7 +21891,7 @@
     function renderReports() {
         var panel = el('section', 'asset-tree-sheet');
         appendTreeError(panel);
-        panel.appendChild(el('p', 'asset-tree-hint', t('reportPageHint')));
+        panel.appendChild(tipText(t('reportPageHint')));
         if (moduleOn('life')) panel.appendChild(forecastNote());
         paintReportTools();
         if (state.reportCatalog == null) {
@@ -22149,7 +22192,7 @@
     function boardCreateSheet() {
         var wrap = el('div', 'asset-tree-report-compose');
         wrap.appendChild(el('h2', null, t('reportBoardNew')));
-        wrap.appendChild(el('p', 'asset-tree-hint', t('reportBoardHint')));
+        wrap.appendChild(tipText(t('reportBoardHint')));
         var input = document.createElement('input');
         input.type = 'text';
         input.maxLength = 80;
@@ -22270,7 +22313,7 @@
         }
         var wrap = el('div', 'asset-tree-report-compose');
         wrap.appendChild(el('h2', null, t('reportBoardCompose')));
-        wrap.appendChild(el('p', 'asset-tree-hint', t('reportBoardHint')));
+        wrap.appendChild(tipText(t('reportBoardHint')));
         var name = document.createElement('input');
         name.type = 'text';
         name.maxLength = 80;
@@ -22904,14 +22947,17 @@
             initialTypes.forEach(function (key) { pickedTypes[key] = true; });
             initialStatuses.forEach(function (key) { pickedStatuses[key] = true; });
             var metricField = null;
-            var opsHint = el('p', 'asset-tree-hint', t('reportOpsHint'));
+            var sourceRow = null;
             function syncMetric() {
                 var cost = metric.querySelector('option[value="cost"]');
                 var countOnly = source.value !== 'assets' || group.value === 'kind';
                 if (cost) cost.disabled = countOnly;
                 if (countOnly && metric.value === 'cost') metric.value = 'count';
                 if (metricField) metricField.hidden = source.value !== 'assets';
-                opsHint.hidden = !reportOpsSource(source.value);
+                if (sourceRow) {
+                    if (reportOpsSource(source.value)) tipOn(sourceRow, t('reportOpsHint'));
+                    else sourceRow.removeAttribute('title');
+                }
             }
             function syncField() {
                 fieldRow.hidden = source.value === 'done' || group.value !== 'field';
@@ -22990,9 +23036,9 @@
             }
             paintFieldRules();
             dialog.appendChild(planField(t('reportName'), name));
-            var sourceRow = planField(t('reportSource'), source);
+            sourceRow = planField(t('reportSource'), source);
             dialog.appendChild(sourceRow);
-            dialog.appendChild(opsHint);
+            syncMetric();
             dialog.appendChild(row);
             dialog.appendChild(el('span', 'asset-tree-nav-label', t('reportAlso')));
             var extraList = el('div', 'asset-tree-check-list');
@@ -23121,7 +23167,7 @@
             });
             dialog.appendChild(holders);
             dialog.appendChild(el('span', 'asset-tree-nav-label', t('reportOnlyPlaces')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('reportPlaceHint')));
+            dialog.appendChild(tipText(t('reportPlaceHint')));
             var places = el('div', 'asset-tree-check-list');
             (state.assets || []).forEach(function (asset) {
                 if (!asset || !typeOf(asset.typeKey).location) return;
@@ -25445,8 +25491,8 @@
         });
         upload.appendChild(file);
         upload.appendChild(button(t('mapUploadPng'), 'asset-tree-btn', function () { file.click(); }));
+        tipOn(upload, t('mapPngHint'));
         block.appendChild(upload);
-        block.appendChild(el('p', 'asset-tree-catalog-hint', t('mapPngHint')));
         var cats = [
             ['living', 'mapFurnLiving'],
             ['office', 'mapFurnOffice'],
@@ -25489,8 +25535,8 @@
         block.appendChild(ready);
         if (!shown.length) block.appendChild(el('p', 'asset-tree-catalog-hint', t('schemaNoMatch')));
         if ((state.mapFurnCat === 'mine' || query) && selectedShapeList().length) {
-            block.appendChild(el('p', 'asset-tree-catalog-hint is-steps', t('mapFurnHint')));
             var saveRow = el('div', 'asset-tree-template-save');
+            tipOn(saveRow, t('mapFurnHint'));
             saveRow.appendChild(button(t('mapSaveTemplate'), 'asset-tree-btn', function () {
                 state.mapNaming = true;
                 renderFrame();
@@ -26129,8 +26175,8 @@
             window.addEventListener('mouseup', done);
         });
         frame.appendChild(svg);
+        tipOn(box, t('mapGlyphHint'));
         box.appendChild(frame);
-        box.appendChild(el('p', 'asset-tree-catalog-hint', t('mapGlyphHint')));
         if (edit.sel >= 0 && edit.objects[edit.sel]) {
             var actions = el('div', 'asset-tree-dialog-actions');
             actions.appendChild(button(t('delete'), 'asset-tree-btn', function () {
@@ -26249,7 +26295,7 @@
                 if ((state.mapMode || 'plan') === 'plan') side.appendChild(planSymbolRow());
             }
         } else side.appendChild(mapToolGrid(figureTools()));
-        side.appendChild(el('p', 'asset-tree-catalog-hint', mapHint()));
+        tipOn(side, mapHint());
         side.appendChild(mapPlanActions());
         side.appendChild(mapExplication());
         side.appendChild(el('h3', null, t('mapLayers')));
@@ -31029,7 +31075,7 @@
 
     function watchBody(asset, row) {
         var body = el('div', 'asset-tree-watch');
-        body.appendChild(el('p', 'asset-tree-hint', t('tniWatchHint')));
+        body.appendChild(tipText(t('tniWatchHint')));
         var armed = document.createElement('input');
         armed.type = 'checkbox';
         armed.checked = !!row.armed;
@@ -31247,7 +31293,7 @@
         contractUntil.value = life.contractUntil || '';
         var contractPanel = el('section', 'asset-tree-life-panel');
         contractPanel.appendChild(el('h4', null, t('lifeSectionContract')));
-        contractPanel.appendChild(el('p', 'asset-tree-hint', t('lifeContractHint')));
+        contractPanel.appendChild(tipText(t('lifeContractHint')));
         var contractGrid = el('div', 'asset-tree-life-grid');
         contractGrid.appendChild(planField(t('lifeContractor'), contractor));
         contractGrid.appendChild(planField(t('lifeContractNo'), contractNo));
@@ -31396,7 +31442,7 @@
         var stack = el('div', 'asset-tree-project-stack');
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('exchangeSection')));
-        block.appendChild(el('p', 'asset-tree-hint', t('exchangeHint')));
+        block.appendChild(tipText(t('exchangeHint')));
         var typeSelect = document.createElement('select');
         typeSelect.className = 'asset-tree-filter';
         var allTypes = document.createElement('option');
@@ -31553,7 +31599,7 @@
         upload.appendChild(button(t('exchangePreview'), 'asset-tree-btn', function () { runEquipmentFile(true); }));
         upload.appendChild(button(t('exchangeImport'), 'asset-tree-btn primary', function () { runEquipmentFile(false); }));
         block.appendChild(upload);
-        block.appendChild(el('p', 'asset-tree-hint', t('exchangeScope')));
+        tipOn(block, t('exchangeScope'));
         var result = state.importResult;
         if (result) {
             var summary = el('div', 'asset-tree-import-summary');
@@ -31599,7 +31645,7 @@
     function tniImportCard() {
         var card = el('section', 'asset-tree-project-card');
         card.appendChild(el('h3', 'asset-tree-settings-title', t('tniImportTitle')));
-        card.appendChild(el('p', 'asset-tree-hint', t('tniImportHint')));
+        card.appendChild(tipText(t('tniImportHint')));
         var setup = moduleSetup();
         var locked = !state.canArrange;
         var boxes = tniSourceFields(card, setup, locked);
@@ -31697,7 +31743,7 @@
     function tniSitesCard() {
         var card = el('section', 'asset-tree-project-card');
         card.appendChild(el('h3', 'asset-tree-settings-title', t('tniSites')));
-        card.appendChild(el('p', 'asset-tree-hint', t('tniSitesHint')));
+        card.appendChild(tipText(t('tniSitesHint')));
         var locked = !state.canArrange;
         var rows = readSiteRules(moduleSetup().tniSites);
         var list = el('div', 'asset-tree-site-rules');
@@ -32073,7 +32119,7 @@
     function renderFlowSettings(host) {
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('flowSection')));
-        block.appendChild(el('p', 'asset-tree-hint', t('flowGoneHint')));
+        block.appendChild(tipText(t('flowGoneHint')));
         block.appendChild(button(t('flowOpenAutomation'), 'asset-tree-btn primary', function () {
             window.location.href = contextPath() + '/secure/AutomationProjectAdminAction!default.jspa?projectKey=' + encodeURIComponent(state.projectKey || '');
         }));
@@ -32136,10 +32182,10 @@
         show.appendChild(toggle);
         head.appendChild(show);
         box.appendChild(head);
-        box.appendChild(el('p', 'asset-tree-hint', t('portalMineHint')));
+        box.appendChild(tipText(t('portalMineHint')));
         var fields = el('section', 'asset-tree-portal-fields asset-tree-portal-mine-settings');
         fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalMineFields')));
-        fields.appendChild(el('p', 'asset-tree-hint', t('portalMineFieldsHint')));
+        fields.appendChild(tipText(t('portalMineFieldsHint')));
         var grid = el('div', 'asset-tree-portal-mine-fields');
         var choices = portalMineChoices();
         var selected = portalMineSelected();
@@ -32204,7 +32250,7 @@
     function portalShowcaseSettings() {
         var box = el('section', 'asset-tree-portal-fields asset-tree-portal-mine-settings');
         box.appendChild(el('h3', 'asset-tree-settings-title', t('portalShowcaseTitle')));
-        box.appendChild(el('p', 'asset-tree-hint', t('portalShowcaseHint')));
+        box.appendChild(tipText(t('portalShowcaseHint')));
         var projectKey = state.projectKey;
         if (state.reportCatalog == null || state.boards == null) {
             box.appendChild(el('p', 'asset-tree-hint', t('loading')));
@@ -32355,7 +32401,7 @@
     function portalLayoutSettings() {
         var box = el('section', 'asset-tree-portal-fields asset-tree-portal-mine-settings');
         box.appendChild(el('h3', 'asset-tree-settings-title', t('portalLayoutTitle')));
-        box.appendChild(el('p', 'asset-tree-hint', t('portalLayoutHint')));
+        box.appendChild(tipText(t('portalLayoutHint')));
         var choices = el('div', 'asset-tree-portal-layouts');
         var current = projectPortalLayout();
         [
@@ -32407,7 +32453,7 @@
     }
 
     function renderPortalSettings(panel) {
-        panel.appendChild(el('p', 'asset-tree-hint', t('portalSectionHint')));
+        panel.appendChild(tipText(t('portalSectionHint')));
         var bundle = el('section', 'asset-tree-project-card asset-tree-portal-bundle');
         var mine = portalMineSettings();
         bundle.appendChild(mine.show);
@@ -32420,7 +32466,7 @@
         var layout = el('div', 'asset-tree-settings-block asset-tree-portal-layout');
         var fields = el('div', 'asset-tree-portal-fields');
         fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalFieldsTitle')));
-        fields.appendChild(el('p', 'asset-tree-hint', t('portalFieldsHint')));
+        fields.appendChild(tipText(t('portalFieldsHint')));
         if (state.portalRules === null) {
             state.portalRules = [];
             fields.appendChild(el('p', 'asset-tree-hint', t('loading')));
@@ -32440,7 +32486,7 @@
             return;
         }
         fields.appendChild(el('p', 'asset-tree-portal-rules-label', t('portalRulesTitle')));
-        fields.appendChild(el('p', 'asset-tree-hint', t('portalRulesGroupHint')));
+        fields.appendChild(tipText(t('portalRulesGroupHint')));
         var search = el('input', 'asset-tree-schema-search');
         search.type = 'search';
         search.placeholder = t('portalRulesSearch');
@@ -32561,7 +32607,7 @@
 
     function renderStatusSettings(panel) {
         var block = el('div', 'asset-tree-settings-block');
-        block.appendChild(el('p', 'asset-tree-hint', t('statusSectionHint')));
+        block.appendChild(tipText(t('statusSectionHint')));
         var rows = [];
         var list = el('div', 'asset-tree-status-list asset-tree-schema-scroll');
         var empty = el('p', 'asset-tree-schema-empty', t('schemaNoMatch'));
@@ -32768,7 +32814,7 @@
         function draw() {
             box.innerHTML = '';
             box.appendChild(el('p', 'asset-tree-field-label', t('scopeEquipment')));
-            box.appendChild(el('p', 'asset-tree-hint', t('scopeEquipmentHint')));
+            box.appendChild(tipText(t('scopeEquipmentHint')));
             var sets = (state.schemas || []).filter(function (schema) { return schema && schema.name; });
             if (sets.length) {
                 var presets = el('div', 'asset-tree-cap-presets');
@@ -32816,7 +32862,7 @@
                 }));
             }
             box.appendChild(el('p', 'asset-tree-field-label', t('scopeFieldsTitle')));
-            box.appendChild(el('p', 'asset-tree-hint', t('scopeFieldsHint')));
+            box.appendChild(tipText(t('scopeFieldsHint')));
             var allFieldRow = el('label', 'asset-tree-check');
             var allFieldBox = document.createElement('input');
             allFieldBox.type = 'checkbox';
@@ -32832,7 +32878,7 @@
             if (!allFields) {
                 var rows = visibleFields();
                 if (!rows.length) {
-                    box.appendChild(el('p', 'asset-tree-hint', t('scopePickType')));
+                    tipOn(box, t('scopePickType'));
                 }
                 var fieldList = el('div', 'asset-tree-field-modes');
                 rows.forEach(function (field) {
@@ -32870,7 +32916,7 @@
     function schemaSettings() {
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('schemaTitle')));
-        block.appendChild(el('p', 'asset-tree-hint', t('accessScopeHint')));
+        block.appendChild(tipText(t('accessScopeHint')));
         if (state.schemas === null) {
             state.schemas = [];
             ajax('GET', '/projects/' + encodeURIComponent(state.projectKey) + '/schemas', null, function (status, payload) {
@@ -33226,7 +33272,7 @@
     function renderClinicAccess() {
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('accessCustomTitle')));
-        block.appendChild(el('p', 'asset-tree-hint', t('clinicHint')));
+        block.appendChild(tipText(t('clinicHint')));
         if (moduleOn('reports') && state.reportCatalog == null) ensureReports();
         if (!state.clinics) {
             block.appendChild(el('p', 'asset-tree-hint', t('loading')));
@@ -33286,7 +33332,7 @@
             function paint() {
                 host.innerHTML = '';
                 host.appendChild(el('h2', null, draft.id ? draft.name : t('clinicNew')));
-                host.appendChild(el('p', 'asset-tree-hint', t('clinicHint')));
+                host.appendChild(tipText(t('clinicHint')));
                 var name = el('input', 'asset-tree-input');
                 name.value = draft.name;
                 name.maxLength = 80;
@@ -33428,9 +33474,9 @@
         openModal(function (dialog) {
             dialog.classList.add('is-wide');
             dialog.appendChild(el('h2', null, circle.name || t('clinicPeople')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('clinicGrantHint')));
+            dialog.appendChild(tipText(t('clinicGrantHint')));
             dialog.appendChild(el('div', 'asset-tree-clinic-label', t('clinicGroups')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('clinicGroupsHint')));
+            dialog.appendChild(tipText(t('clinicGroupsHint')));
             var groupInput = el('input', 'asset-tree-input');
             groupInput.type = 'search';
             groupInput.placeholder = t('groupSearch');
@@ -33604,7 +33650,7 @@
         panel.appendChild(stack);
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('accessCustomTitle')));
-        block.appendChild(el('p', 'asset-tree-hint', t('roleHint')));
+        block.appendChild(tipText(t('roleHint')));
         if (state.grants === null || state.roles === null) {
             var waitGrants = state.grants === null;
             var waitRoles = state.roles === null;
@@ -33661,7 +33707,7 @@
             dialog.classList.add('is-wide', 'asset-tree-access-dialog');
             var creating = !role;
             dialog.appendChild(el('h2', null, creating ? t('accessNew') : role.name));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('ownLegend')));
+            tipOn(dialog, t('ownLegend'));
             var name = input('role-name', creating ? '' : role.name, false);
             name.placeholder = t('roleName');
             name.maxLength = 80;
@@ -33696,8 +33742,8 @@
             dialog.classList.add('is-wide', 'asset-tree-access-dialog');
             var title = grant ? grantLabel(grant) : draftLabel();
             dialog.appendChild(el('h2', null, title));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('ownLegend')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('accessCustomHint', title)));
+            tipOn(dialog, t('ownLegend'));
+            dialog.appendChild(tipText(t('accessCustomHint', title)));
             var actions = appendMatrixEditor(dialog, draftMap || (grant ? reachMap(grant) : presetMatrix('engineer')), function (packed) {
                 if (onSave) {
                     onSave(packed);
@@ -33896,7 +33942,7 @@
         });
         openModal(function (dialog) {
             dialog.appendChild(el('h2', null, t('accessPlaces')));
-            dialog.appendChild(el('p', 'asset-tree-hint', t('accessPlacesHint')));
+            dialog.appendChild(tipText(t('accessPlacesHint')));
             dialog.appendChild(placeChecklist(picked));
             var actions = el('div', 'asset-tree-inline-actions');
             actions.appendChild(button(t('save'), 'asset-tree-btn primary', function () {
@@ -33917,7 +33963,7 @@
     function renderAccessGrant() {
         var card = el('section', 'asset-tree-project-card');
         card.appendChild(el('h3', 'asset-tree-settings-title', t('accessGiveTitle')));
-        card.appendChild(el('p', 'asset-tree-hint', t('accessPeopleHint')));
+        card.appendChild(tipText(t('accessPeopleHint')));
         card.appendChild(accessGrantForm());
         return card;
     }
@@ -33961,7 +34007,7 @@
         var pickedPlaces = {};
         var placeBlock = el('div', 'asset-tree-field asset-tree-access-place-field');
         placeBlock.appendChild(el('span', null, t('accessPlaces')));
-        placeBlock.appendChild(el('p', 'asset-tree-hint', t('accessPlacesHint')));
+        placeBlock.appendChild(tipText(t('accessPlacesHint')));
         placeBlock.appendChild(placeChecklist(pickedPlaces));
         form.appendChild(placeBlock);
         var error = el('div', 'asset-tree-form-error');
@@ -34154,7 +34200,7 @@
     function renderReport() {
         var panel = el('section', 'asset-tree-report');
         panel.appendChild(el('h2', null, t('reportTitle')));
-        panel.appendChild(el('p', 'asset-tree-hint', t('reportHint')));
+        panel.appendChild(tipText(t('reportHint')));
         var report = state.report;
         if (!report) {
             panel.appendChild(el('p', 'asset-tree-hint', t('loading')));

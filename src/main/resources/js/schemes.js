@@ -5508,13 +5508,13 @@
             var objects = selectedObjects();
             paintLayerField(objects);
             if (objects.length !== 1) {
-                if (!objects.length) props.appendChild(el('p', 'asset-tree-scheme-muted', api.t('schemeHint')));
+                if (!objects.length) props.title = api.t('schemeHint');
                 return;
             }
             var obj = objects[0];
             if (!mutableObject(obj) && (session.guest || foreignPin(obj))) {
                 if (obj.assetBinding || obj.type === 'asset') props.appendChild(assetCard(obj));
-                else props.appendChild(el('p', 'asset-tree-scheme-muted', api.t('schemeGuestHint')));
+                else props.title = api.t('schemeGuestHint');
                 return;
             }
             function field(label, value, apply) {
@@ -6027,7 +6027,7 @@
                 num('H', edit.h, function (value) { edit.h = Math.max(10, value || 10); });
                 var part = editor.sel >= 0 ? edit.parts[editor.sel] : null;
                 if (!part) {
-                    propsBox.appendChild(el('p', 'asset-tree-scheme-muted', api.t('schemeHint')));
+                    propsBox.title = api.t('schemeHint');
                     return;
                 }
                 if (part.x != null) num('X', part.x, function (value) { part.x = value; });
@@ -6529,8 +6529,9 @@
             if (!api.canEdit || session.guest || !session.id) return;
             var back = el('div', 'asset-tree-scheme-modal');
             var dialog = el('div', 'asset-tree-scheme-dialog asset-tree-scheme-ask');
-            dialog.appendChild(el('div', 'asset-tree-scheme-label', api.t('schemeShare')));
-            dialog.appendChild(el('p', 'asset-tree-scheme-ask-text', api.t('schemeShareHint')));
+            var shareTitle = el('div', 'asset-tree-scheme-label', api.t('schemeShare'));
+            shareTitle.title = api.t('schemeShareHint');
+            dialog.appendChild(shareTitle);
             var list = el('div', 'asset-tree-scheme-share-list');
             var boxes = [];
             (api.projects || []).forEach(function (project) {

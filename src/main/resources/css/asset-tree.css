@@ -1022,6 +1022,15 @@ html.asset-tree-dragging * {
     margin: 0 0 8px;
 }
 
+/* Instructional tips are hover titles only — never grey body copy. */
+#asset-tree-app .asset-tree-tip,
+.asset-tree-backdrop .asset-tree-tip,
+#asset-tree-app .asset-tree-draghint,
+#asset-tree-app .asset-tree-panel-hint,
+.asset-tree-panel-hint {
+    display: none !important;
+}
+
 .asset-tree-attr,
 .asset-tree-issue,
 .asset-tree-type-row {
