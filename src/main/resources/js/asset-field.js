@@ -952,11 +952,21 @@
             }
             function markDrop(dropdown, width) {
                 if (!dropdown || dropdown.nodeType !== 1) return;
-                if ((' ' + dropdown.className + ' ').indexOf(' asset-tree-portal-drop ') === -1) {
+                var cls = ' ' + dropdown.className + ' ';
+                if (cls.indexOf(' asset-tree-portal-drop ') === -1) {
                     dropdown.className += ' asset-tree-portal-drop';
+                }
+                dropdown.className = dropdown.className.replace(/\bselect2-search-hidden\b/g, '');
+                if ((' ' + dropdown.className + ' ').indexOf(' select2-with-searchbox ') === -1) {
+                    dropdown.className += ' select2-with-searchbox';
                 }
                 dropdown.setAttribute('data-asset-tree-drop', '1');
                 dropdown.style.setProperty('--asset-tree-drop-width', width + 'px');
+                var search = dropdown.querySelector('.select2-search input');
+                if (search) {
+                    search.removeAttribute('aria-hidden');
+                    if (!search.getAttribute('placeholder')) search.setAttribute('placeholder', phrase('find'));
+                }
             }
             function alignDropdown() {
                 var api = $select.data('select2');
@@ -1037,7 +1047,13 @@
                     hookPosition($select.data('select2'));
                     alignDropdown();
                     window.setTimeout(alignDropdown, 0);
-                    window.setTimeout(alignDropdown, 50);
+                    window.setTimeout(function () {
+                        alignDropdown();
+                        var api = $select.data('select2');
+                        var drop = nodeOf(api && api.dropdown);
+                        var search = drop && drop.querySelector('.select2-search input');
+                        if (search && typeof search.focus === 'function') search.focus();
+                    }, 50);
                 });
             }
             hookPosition($select.data('select2'));

@@ -151,7 +151,34 @@ div.select2-drop.asset-tree-portal-drop {
 }
 
 div.select2-drop.asset-tree-portal-drop .select2-search,
+div.select2-drop.asset-tree-portal-drop.select2-search-hidden .select2-search {
+    display: block !important;
+    position: relative !important;
+    z-index: 2 !important;
+    padding: 8px !important;
+    margin: 0 !important;
+}
+
 div.select2-drop.asset-tree-portal-drop .select2-search input,
+div.select2-drop.asset-tree-portal-drop .select2-search input.select2-input {
+    display: block !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 32px !important;
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    overflow: visible !important;
+    clip: auto !important;
+    border: 2px solid #dfe1e6 !important;
+    border-radius: 3px !important;
+    background: #ffffff !important;
+    color: #172b4d !important;
+    font-size: 14px !important;
+    line-height: 20px !important;
+    box-sizing: border-box !important;
+}
+
 div.select2-drop.asset-tree-portal-drop .select2-results,
 div.select2-drop.asset-tree-portal-drop .select2-results ul,
 div.select2-drop.asset-tree-portal-drop .select2-result-label {
@@ -1133,7 +1160,7 @@ button.asset-tree-portal-drop:hover {
     background: transparent !important;
 }
 
-.asset-tree-portal-drop input {
+button.asset-tree-portal-drop input {
     display: none;
 }
 
