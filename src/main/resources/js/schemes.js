@@ -383,68 +383,56 @@
         });
         customChip.appendChild(customInk);
         swatches.appendChild(customChip);
-        var fillInk = el('label', 'asset-tree-scheme-ink');
-        var fillBox = el('input');
-        fillBox.type = 'checkbox';
-        fillBox.checked = !!session.inkFill;
-        fillBox.addEventListener('change', function () {
-            session.inkFill = fillBox.checked;
-            rememberInk();
-            paintInkWell();
-        });
-        fillInk.appendChild(fillBox);
-        fillInk.appendChild(document.createTextNode(api.t('schemeFill')));
-        palette.appendChild(swatches);
-        palette.appendChild(fillInk);
-        var inkWell = el('div', 'asset-tree-scheme-inkwell');
-        var strokeSq = el('button', 'asset-tree-scheme-ink-stroke');
-        var fillSq = el('button', 'asset-tree-scheme-ink-fill');
-        strokeSq.type = 'button';
-        fillSq.type = 'button';
-        strokeSq.title = api.t('schemeColor');
-        fillSq.title = api.t('schemeFill');
         if (!session.inkTarget) session.inkTarget = 'both';
+        var aimRow = el('div', 'asset-tree-scheme-ink-aims');
+        var aimStroke = el('button', 'asset-tree-scheme-ink-aim', api.t('schemeStroke'));
+        var aimFill = el('button', 'asset-tree-scheme-ink-aim', api.t('schemeFill'));
+        var aimBoth = el('button', 'asset-tree-scheme-ink-aim', api.t('schemeColorBoth'));
+        aimStroke.type = 'button';
+        aimFill.type = 'button';
+        aimBoth.type = 'button';
+        function paintAims() {
+            aimStroke.classList.toggle('is-on', session.inkTarget === 'stroke');
+            aimFill.classList.toggle('is-on', session.inkTarget === 'fill');
+            aimBoth.classList.toggle('is-on', session.inkTarget === 'both');
+        }
+        function setAim(target) {
+            session.inkTarget = target;
+            if (target === 'fill' || target === 'both') session.inkFill = true;
+            if (target === 'stroke') session.inkFill = false;
+            rememberInk();
+            paintAims();
+            paintInkWell();
+        }
+        aimStroke.addEventListener('click', function () { setAim('stroke'); });
+        aimFill.addEventListener('click', function () { setAim('fill'); });
+        aimBoth.addEventListener('click', function () { setAim('both'); });
+        aimRow.appendChild(aimStroke);
+        aimRow.appendChild(aimFill);
+        aimRow.appendChild(aimBoth);
+        palette.appendChild(aimRow);
+        palette.appendChild(swatches);
+        var colorWrap = el('div', 'asset-tree-scheme-color-field');
+        colorWrap.appendChild(el('span', null, api.t('schemeColor')));
+        var inkBtn = el('button', 'asset-tree-scheme-color-btn');
+        inkBtn.type = 'button';
+        inkBtn.title = api.t('schemeColorHint');
+        inkBtn.setAttribute('aria-label', api.t('schemeColor'));
+        inkBtn.disabled = !api.canEdit;
         function paintInkWell() {
             var color = session.ink || '#172b4d';
-            strokeSq.style.borderColor = color;
-            strokeSq.classList.toggle('is-active', session.inkTarget === 'stroke' || session.inkTarget === 'both');
-            if (session.inkFill || session.inkTarget === 'fill') {
-                fillSq.style.background = color;
-                fillSq.classList.remove('is-none');
-            } else {
-                fillSq.style.background = '#fff';
-                fillSq.classList.add('is-none');
-            }
-            fillSq.classList.toggle('is-active', session.inkTarget === 'fill' || session.inkTarget === 'both');
+            inkBtn.style.background = color;
+            inkBtn.style.borderColor = color;
+            paintAims();
         }
-        function openInk(target) {
-            session.inkTarget = target || 'both';
-            if (target === 'fill') session.inkFill = true;
-            paintInkWell();
-            palette.classList.add('is-open');
-        }
-        strokeSq.addEventListener('click', function (event) {
+        inkBtn.addEventListener('click', function (event) {
             event.stopPropagation();
-            if (palette.classList.contains('is-open') && session.inkTarget === 'stroke') {
-                palette.classList.remove('is-open');
-                return;
-            }
-            openInk('stroke');
+            if (!api.canEdit) return;
+            palette.classList.toggle('is-open');
         });
-        fillSq.addEventListener('click', function (event) {
-            event.stopPropagation();
-            if (palette.classList.contains('is-open') && session.inkTarget === 'fill') {
-                palette.classList.remove('is-open');
-                return;
-            }
-            openInk('fill');
-        });
-        inkWell.appendChild(strokeSq);
-        inkWell.appendChild(fillSq);
-        inkWell.appendChild(palette);
-        tools.appendChild(el('div', 'asset-tree-scheme-rail-spacer'));
-        tools.appendChild(inkWell);
-        if (api.canEdit) palette.classList.add('is-open');
+        colorWrap.appendChild(inkBtn);
+        colorWrap.appendChild(palette);
+        control.appendChild(colorWrap);
         paintInkWell();
         var thickWrap = el('label', 'asset-tree-scheme-tool-field', api.t('schemeThickness'));
         var thickInput = el('input');
@@ -1145,7 +1133,7 @@
             if (windowMenu.style.display === 'none') return;
             if (windowMenu.contains(event.target) || event.target === windowsBtn) return;
             windowMenu.style.display = 'none';
-            if (inkWell && !inkWell.contains(event.target)) palette.classList.remove('is-open');
+            if (colorWrap && !colorWrap.contains(event.target)) palette.classList.remove('is-open');
         });
         host.appendChild(windowMenu);
 
