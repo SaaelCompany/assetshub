@@ -7176,10 +7176,14 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private byte[] buildEquipmentBook(String projectKey) {
-        return buildEquipmentBook(projectKey, "", 0, false);
+        return buildEquipmentBook(projectKey, "", 0, false, false);
     }
 
     private byte[] buildEquipmentBook(String projectKey, String typeKey, int placeId, boolean blank) {
+        return buildEquipmentBook(projectKey, typeKey, placeId, blank, false);
+    }
+
+    private byte[] buildEquipmentBook(String projectKey, String typeKey, int placeId, boolean blank, boolean list) {
         ensureStatuses(projectKey);
         AssetEntity[] rows = forViewer(authenticationContext().getLoggedInUser(), project(projectKey), assetsIn(projectKey));
         List<AssetTypeDto> types = typeDtos(projectKey, rows);
@@ -7232,16 +7236,72 @@ public class AssetServiceImpl implements AssetService {
             }
         };
         List<WorkbookSheet.Page> pages = new ArrayList<WorkbookSheet.Page>();
+        if (list) {
+            pages.add(equipmentListPage(types, byType, common, statusLabels, index, byKey, dayFirst, labels));
+        } else {
+            for (AssetTypeDto type : types) {
+                if (type.isLocation() || !byType.containsKey(type.getTypeKey())) {
+                    continue;
+                }
+                List<String> headers = new ArrayList<String>(common);
+                List<FieldDto> columns = new ArrayList<FieldDto>();
+                Set<String> taken = new HashSet<String>();
+                for (String header : headers) {
+                    taken.add(EquipmentExchange.norm(header));
+                }
+                if (type.getFields() != null) {
+                    for (FieldDto field : type.getFields()) {
+                        String marker = EquipmentExchange.norm(field.getLabel());
+                        if (marker.isEmpty() || !taken.add(marker)) {
+                            continue;
+                        }
+                        columns.add(field);
+                        headers.add(field.getLabel());
+                    }
+                }
+                List<AssetEntity> equipment = byType.get(type.getTypeKey());
+                if (equipment == null) {
+                    equipment = new ArrayList<AssetEntity>();
+                }
+                Collections.sort(equipment, byKey);
+                List<List<String>> lines = new ArrayList<List<String>>();
+                for (AssetEntity row : equipment) {
+                    lines.add(equipmentLine(row, type.getLabel(), columns, statusLabels, index, dayFirst));
+                }
+                pages.add(new WorkbookSheet.Page(type.getLabel(), headers, lines));
+            }
+            if (pages.isEmpty()) {
+                pages.add(new WorkbookSheet.Page("Equipment", common, new ArrayList<List<String>>()));
+            }
+        }
+        pages.add(linksPage(projectKey, typeKey, placeId, blank));
+        if (moduleOn(projectKey, ProjectModules.LIFE)) {
+            pages.add(lifePage(projectKey, typeKey, placeId, blank));
+        }
+        if (moduleOn(projectKey, ProjectModules.SERVICE)) {
+            pages.add(serviceBookPage(projectKey, typeKey, placeId, blank));
+        }
+        return WorkbookSheet.write(pages);
+    }
+
+    /** One sheet for every equipment type. Type-specific columns are the union of labels. */
+    private WorkbookSheet.Page equipmentListPage(List<AssetTypeDto> types, Map<String, List<AssetEntity>> byType,
+                                                 List<String> common, Map<String, String> statusLabels,
+                                                 Map<Integer, AssetEntity> index, Comparator<AssetEntity> byKey,
+                                                 boolean dayFirst, I18nHelper labels) {
+        List<String> headers = new ArrayList<String>(common);
+        List<FieldDto> columns = new ArrayList<FieldDto>();
+        Set<String> taken = new HashSet<String>();
+        for (String header : headers) {
+            taken.add(EquipmentExchange.norm(header));
+        }
+        Map<String, AssetTypeDto> typeByKey = new LinkedHashMap<String, AssetTypeDto>();
+        List<AssetEntity> all = new ArrayList<AssetEntity>();
         for (AssetTypeDto type : types) {
             if (type.isLocation() || !byType.containsKey(type.getTypeKey())) {
                 continue;
             }
-            List<String> headers = new ArrayList<String>(common);
-            List<FieldDto> columns = new ArrayList<FieldDto>();
-            Set<String> taken = new HashSet<String>();
-            for (String header : headers) {
-                taken.add(EquipmentExchange.norm(header));
-            }
+            typeByKey.put(type.getTypeKey(), type);
             if (type.getFields() != null) {
                 for (FieldDto field : type.getFields()) {
                     String marker = EquipmentExchange.norm(field.getLabel());
@@ -7252,52 +7312,53 @@ public class AssetServiceImpl implements AssetService {
                     headers.add(field.getLabel());
                 }
             }
-            List<AssetEntity> equipment = byType.get(type.getTypeKey());
-            if (equipment == null) {
-                equipment = new ArrayList<AssetEntity>();
+            List<AssetEntity> bucket = byType.get(type.getTypeKey());
+            if (bucket != null) {
+                all.addAll(bucket);
             }
-            Collections.sort(equipment, byKey);
-            List<List<String>> lines = new ArrayList<List<String>>();
-            for (AssetEntity row : equipment) {
-                Map<String, String> values = attributeValues(row.getID());
-                List<String> line = new ArrayList<String>();
-                line.add(row.getObjectKey());
-                line.add(row.getName());
-                line.add(type.getLabel());
-                String status = Statuses.canonical(row.getStatus());
-                line.add(statusLabels.containsKey(status) ? statusLabels.get(status) : status);
-                line.add(location(row, index));
-                line.add(displayName(row.getCustodianKey()));
-                line.add(displayName(row.getIssuedKey()));
-                line.add(row.getDescription() == null ? "" : row.getDescription());
-                for (FieldDto field : columns) {
-                    String value = values.containsKey(field.getFieldKey()) ? values.get(field.getFieldKey()) : "";
-                    if (FieldKinds.USER.equals(field.getKind()) && value != null && !value.isEmpty()) {
-                        value = displayName(value);
-                    }
-                    if (FieldKinds.DATE.equals(field.getKind())) {
-                        value = FieldDates.display(value, dayFirst);
-                    }
-                    if (FieldChoices.handles(field.getKind())) {
-                        value = FieldChoices.display(value);
-                    }
-                    line.add(value == null ? "" : value);
-                }
-                lines.add(line);
+        }
+        Collections.sort(all, byKey);
+        List<List<String>> lines = new ArrayList<List<String>>();
+        for (AssetEntity row : all) {
+            AssetTypeDto type = typeByKey.get(row.getTypeKey());
+            String typeLabel = type == null ? row.getTypeKey() : type.getLabel();
+            lines.add(equipmentLine(row, typeLabel, columns, statusLabels, index, dayFirst));
+        }
+        String title = labels.getText("asset-tree.ui.exchangeListSheet");
+        if (title == null || title.isEmpty() || title.indexOf("asset-tree.ui.") == 0) {
+            title = "Equipment";
+        }
+        return new WorkbookSheet.Page(title, headers, lines);
+    }
+
+    private List<String> equipmentLine(AssetEntity row, String typeLabel, List<FieldDto> columns,
+                                       Map<String, String> statusLabels, Map<Integer, AssetEntity> index,
+                                       boolean dayFirst) {
+        Map<String, String> values = attributeValues(row.getID());
+        List<String> line = new ArrayList<String>();
+        line.add(row.getObjectKey());
+        line.add(row.getName());
+        line.add(typeLabel == null ? "" : typeLabel);
+        String status = Statuses.canonical(row.getStatus());
+        line.add(statusLabels.containsKey(status) ? statusLabels.get(status) : status);
+        line.add(location(row, index));
+        line.add(displayName(row.getCustodianKey()));
+        line.add(displayName(row.getIssuedKey()));
+        line.add(row.getDescription() == null ? "" : row.getDescription());
+        for (FieldDto field : columns) {
+            String value = values.containsKey(field.getFieldKey()) ? values.get(field.getFieldKey()) : "";
+            if (FieldKinds.USER.equals(field.getKind()) && value != null && !value.isEmpty()) {
+                value = displayName(value);
             }
-            pages.add(new WorkbookSheet.Page(type.getLabel(), headers, lines));
+            if (FieldKinds.DATE.equals(field.getKind())) {
+                value = FieldDates.display(value, dayFirst);
+            }
+            if (FieldChoices.handles(field.getKind())) {
+                value = FieldChoices.display(value);
+            }
+            line.add(value == null ? "" : value);
         }
-        if (pages.isEmpty()) {
-            pages.add(new WorkbookSheet.Page("Equipment", common, new ArrayList<List<String>>()));
-        }
-        pages.add(linksPage(projectKey, typeKey, placeId, blank));
-        if (moduleOn(projectKey, ProjectModules.LIFE)) {
-            pages.add(lifePage(projectKey, typeKey, placeId, blank));
-        }
-        if (moduleOn(projectKey, ProjectModules.SERVICE)) {
-            pages.add(serviceBookPage(projectKey, typeKey, placeId, blank));
-        }
-        return WorkbookSheet.write(pages);
+        return line;
     }
 
     private byte[] buildLinksBook(String projectKey, String typeKey, int placeId) {
@@ -20587,6 +20648,7 @@ public class AssetServiceImpl implements AssetService {
         final String exportType = draft == null || draft.getTypeKey() == null ? "" : draft.getTypeKey().trim();
         final int exportPlace = draft == null || draft.getPlaceId() == null ? 0 : Math.max(0, draft.getPlaceId().intValue());
         final boolean exportBlank = draft != null && Boolean.TRUE.equals(draft.getBlank());
+        final boolean exportList = draft != null && Boolean.TRUE.equals(draft.getList());
         ExportJobDto job = ExportJobs.start(fileName, new ExportJobs.Work() {
             @Override
             public byte[] build() {
@@ -20609,7 +20671,7 @@ public class AssetServiceImpl implements AssetService {
                             if (serviceBook) {
                                 return buildServiceBook(storedKey, exportType, exportPlace);
                             }
-                            return buildEquipmentBook(storedKey, exportType, exportPlace, exportBlank);
+                            return buildEquipmentBook(storedKey, exportType, exportPlace, exportBlank, exportList);
                         }
                     });
                 } finally {

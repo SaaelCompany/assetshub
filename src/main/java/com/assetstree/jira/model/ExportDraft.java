@@ -9,6 +9,7 @@ public class ExportDraft {
     private String typeKey;
     private Integer placeId;
     private Boolean blank;
+    private Boolean list;
 
     public String getKind() {
         return kind;
@@ -41,5 +42,14 @@ public class ExportDraft {
 
     public void setBlank(Boolean blank) {
         this.blank = blank;
+    }
+
+    /** One sheet with every equipment row instead of a sheet per type. */
+    public Boolean getList() {
+        return list;
+    }
+
+    public void setList(Boolean list) {
+        this.list = list;
     }
 }

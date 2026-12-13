@@ -870,6 +870,32 @@ public class ProductRulesTest {
     }
 
     @Test
+    public void unknownMolStillImportsTheRow() {
+        List<EquipmentExchange.TypeRef> types = Arrays.asList(
+                new EquipmentExchange.TypeRef("laptop", "Laptop", false, Collections.<EquipmentExchange.FieldRef>emptyList()),
+                new EquipmentExchange.TypeRef("room", "Room", true, Collections.<EquipmentExchange.FieldRef>emptyList()));
+        List<EquipmentExchange.Named> statuses = Collections.singletonList(new EquipmentExchange.Named("in_use", "In use"));
+        List<EquipmentExchange.Node> nodes = Collections.singletonList(
+                new EquipmentExchange.Node(1, null, "Room", "STP-1", true, "room"));
+        Map<String, String> labels = new HashMap<String, String>();
+        labels.put("name", "Name");
+        labels.put("type", "Type");
+        labels.put("place", "Place");
+        labels.put("custodian", "MOL");
+        List<String> headers = Arrays.asList("Name", "Type", "Place", "MOL");
+        EquipmentSheet.Sheet sheet = new EquipmentSheet.Sheet("All equipment", headers, Collections.singletonList(
+                new EquipmentSheet.Record(2, Arrays.asList("Desk PC", "Laptop", "Room", "Unknown Person"))));
+        EquipmentExchange.Plan plan = EquipmentExchange.planBook(Collections.singletonList(sheet), types, statuses, nodes,
+                "in_use", labels, blankPeople());
+        assertTrue(plan.getIssues().toString(), plan.getIssues().isEmpty());
+        assertEquals(1, plan.getChanges().size());
+        assertEquals("Desk PC", plan.getChanges().get(0).getName());
+        assertTrue(plan.getChanges().get(0).isCustodianPresent());
+        assertNull(plan.getChanges().get(0).getCustodianKey());
+        assertEquals(1, plan.getChanges().get(0).getParentId());
+    }
+
+    @Test
     public void importMatchesRenamedPrinterBySerialAlone() {
         List<EquipmentExchange.FieldRef> fields = Collections.singletonList(
                 new EquipmentExchange.FieldRef("serial", "Serial", "text", false));

@@ -930,9 +930,18 @@ public final class EquipmentExchange {
             issues.add(new Issue(row, "asset-tree.error.import.depth", place));
             return null;
         }
-        String custodianKey = resolvePerson(custodian, people, row, issues);
-        if (!custodian.isEmpty() && custodianKey == null) {
-            return null;
+        // Unknown MOL: still import the row with an empty custodian. Ambiguous
+        // names stay a hard stop so the wrong person is not written.
+        String custodianKey = null;
+        if (!custodian.isEmpty()) {
+            Person mol = people == null ? Person.missing() : people.find(custodian);
+            if (mol != null && mol.isAmbiguous()) {
+                issues.add(new Issue(row, "asset-tree.error.import.user.ambiguous", custodian));
+                return null;
+            }
+            if (mol != null && !mol.isMissing() && !mol.isBlank()) {
+                custodianKey = mol.getKey();
+            }
         }
         String issuedKey = resolvePerson(issued, people, row, issues);
         if (!issued.isEmpty() && issuedKey == null) {
