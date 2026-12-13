@@ -1322,6 +1322,8 @@ public final class UiCatalog {
             "activityDeleteConfirm",
             "treeObjects",
             "treeObjectsHint",
+            "treeTypes",
+            "treeTypesHint",
             "photoTitle",
             "photoHint",
             "photoShow",

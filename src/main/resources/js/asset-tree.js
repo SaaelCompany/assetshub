@@ -3713,9 +3713,10 @@
 
     function appendLevel(container, parentId, visible, matches) {
         hierarchySorted(treeChildren(parentId, visible), 'asset').forEach(function (asset) {
-            var groups = isFolder(asset) ? typeGroupsFor(asset.id) : [];
+            var groups = isFolder(asset) && treeTypesOn() ? typeGroupsFor(asset.id) : [];
             var kids = treeChildren(asset.id, visible);
-            var expandable = !!(kids.length || groups.length);
+            var loose = isFolder(asset) && !treeTypesOn() ? placeTreeObjects(asset.id, visible) : [];
+            var expandable = !!(kids.length || groups.length || loose.length);
             var branch = el('div', 'asset-tree-branch');
             var row = el('div', 'asset-tree-row');
             row.setAttribute('role', 'treeitem');
@@ -3786,9 +3787,15 @@
             });
         }
         if (parentId && byId()[parentId] && isFolder(byId()[parentId])) {
-            hierarchySorted(typeGroupsFor(parentId), 'type').forEach(function (type) {
-                container.appendChild(typeGroupRow(parentId, type));
-            });
+            if (treeTypesOn()) {
+                hierarchySorted(typeGroupsFor(parentId), 'type').forEach(function (type) {
+                    container.appendChild(typeGroupRow(parentId, type));
+                });
+            } else {
+                hierarchySorted(placeTreeObjects(parentId, visible), 'asset').forEach(function (asset) {
+                    container.appendChild(objectTreeRow(asset));
+                });
+            }
         }
     }
 
@@ -4133,6 +4140,55 @@
     function treeObjectsOn() {
         var project = currentProject();
         return !!(project && project.treeObjects);
+    }
+
+    function treeTypesOn() {
+        var project = currentProject();
+        return !project || project.treeTypes !== false;
+    }
+
+    function placeTreeObjects(placeId, visible) {
+        if (!treeObjectsOn()) return [];
+        var objects = childrenOf(placeId).filter(function (asset) {
+            if (isFolder(asset)) return false;
+            if (visible && !visible[asset.id]) return false;
+            return true;
+        });
+        if (objects.length && projectFiltering()) {
+            objects = objects.filter(function (asset) { return assetMatches(asset); });
+        }
+        return objects;
+    }
+
+    function treeCheckRow(labelKey, hintKey, checked, allowed, onChange) {
+        var row = el('label', 'asset-tree-check-row');
+        var box = el('input');
+        box.type = 'checkbox';
+        box.checked = !!checked;
+        box.disabled = !allowed;
+        if (!allowed) box.setAttribute('data-disabled', '1');
+        box.setAttribute('aria-label', t(labelKey));
+        box.addEventListener('change', function () {
+            onChange(box);
+        });
+        row.appendChild(box);
+        var text = el('span');
+        text.appendChild(el('strong', null, t(labelKey)));
+        text.appendChild(tipText(t(hintKey)));
+        row.appendChild(text);
+        return row;
+    }
+
+    function applyTreeView(payload) {
+        var project = currentProject();
+        if (!project || !payload) return;
+        if (payload.treeObjects != null) project.treeObjects = !!payload.treeObjects;
+        if (payload.treeTypes != null) project.treeTypes = payload.treeTypes !== false;
+        if (!treeTypesOn() && state.typeGroup) {
+            state.selectedId = state.typeGroup.placeId;
+            state.typeGroup = null;
+            state.pane = 'list';
+        }
     }
 
     function objectTreeRow(asset) {
@@ -7220,6 +7276,10 @@
     function revealEquipmentType(asset) {
         if (!asset || isFolder(asset) || !asset.parentId || !asset.typeKey) return;
         state.expanded[asset.parentId] = true;
+        if (!treeTypesOn()) {
+            rememberExpanded();
+            return;
+        }
         var type = typeOf(asset.typeKey);
         var rootKey = parentKeyOf(type) || asset.typeKey;
         state.expanded[typeExpandKey(asset.parentId, rootKey)] = true;
@@ -16617,29 +16677,41 @@
             });
             refreshExample();
             form.appendChild(example);
-            var treeWas = treeObjectsOn();
-            var treeRow = el('label', 'asset-tree-check-row asset-tree-tree-objects');
-            var tree = el('input');
-            tree.type = 'checkbox';
-            tree.id = 'asset-tree-tree-objects';
-            tree.checked = treeWas;
-            treeRow.appendChild(tree);
-            var treeText = el('span');
-            treeText.appendChild(el('strong', null, t('treeObjects')));
-            treeText.appendChild(tipText(t('treeObjectsHint')));
-            treeRow.appendChild(treeText);
-            form.appendChild(treeRow);
+            var objectsWas = treeObjectsOn();
+            var typesWas = treeTypesOn();
+            var objectsRow = el('label', 'asset-tree-check-row asset-tree-tree-objects');
+            var objects = el('input');
+            objects.type = 'checkbox';
+            objects.id = 'asset-tree-tree-objects';
+            objects.checked = objectsWas;
+            objectsRow.appendChild(objects);
+            var objectsText = el('span');
+            objectsText.appendChild(el('strong', null, t('treeObjects')));
+            objectsText.appendChild(tipText(t('treeObjectsHint')));
+            objectsRow.appendChild(objectsText);
+            form.appendChild(objectsRow);
+            var typesRow = el('label', 'asset-tree-check-row asset-tree-tree-types');
+            var types = el('input');
+            types.type = 'checkbox';
+            types.id = 'asset-tree-tree-types';
+            types.checked = typesWas;
+            typesRow.appendChild(types);
+            var typesText = el('span');
+            typesText.appendChild(el('strong', null, t('treeTypes')));
+            typesText.appendChild(tipText(t('treeTypesHint')));
+            typesRow.appendChild(typesText);
+            form.appendChild(typesRow);
             var actions = el('div', 'asset-tree-dialog-actions');
             var save = button(t('save'), 'asset-tree-btn primary', function () {
                 var keyChanged = assetKeyPreview(input.value) !== current;
-                var treeChanged = tree.checked !== treeWas;
+                var treeChanged = objects.checked !== objectsWas || types.checked !== typesWas;
                 function saveTree() {
                     if (!treeChanged) {
                         closeModal();
                         mount();
                         return;
                     }
-                    saveProjectView({ treeObjects: tree.checked }, function (ok) {
+                    saveProjectView({ treeObjects: objects.checked, treeTypes: types.checked }, function (ok) {
                         if (ok === false) return;
                         closeModal();
                         mount();
@@ -17337,7 +17409,7 @@
             }
             var project = currentProject();
             if (project && payload) {
-                if (payload.treeObjects != null) project.treeObjects = !!payload.treeObjects;
+                applyTreeView(payload);
                 if (payload.columns) project.columns = payload.columns;
                 if (payload.modules) project.modules = payload.modules;
                 if (payload.setup) project.setup = payload.setup;
@@ -17660,25 +17732,20 @@
         }
         var treeCard = el('section', 'asset-tree-project-card');
         treeCard.appendChild(el('h3', 'asset-tree-settings-title', t('projectTreeTitle')));
-        var treeRow = el('label', 'asset-tree-check-row');
-        var tree = el('input');
-        tree.type = 'checkbox';
-        tree.checked = treeObjectsOn();
-        tree.disabled = !allowed;
-        if (!allowed) tree.setAttribute('data-disabled', '1');
-        tree.setAttribute('aria-label', t('treeObjects'));
-        tree.addEventListener('change', function () {
-            var want = tree.checked;
+        treeCard.appendChild(treeCheckRow('treeObjects', 'treeObjectsHint', treeObjectsOn(), allowed, function (box) {
+            var want = box.checked;
             saveProjectView({ treeObjects: want }, function (ok) {
-                if (ok === false) tree.checked = !want;
+                if (ok === false) box.checked = !want;
+                else renderNodes(true);
             });
-        });
-        treeRow.appendChild(tree);
-        var treeText = el('span');
-        treeText.appendChild(el('strong', null, t('treeObjects')));
-        treeText.appendChild(tipText(t('treeObjectsHint')));
-        treeRow.appendChild(treeText);
-        treeCard.appendChild(treeRow);
+        }));
+        treeCard.appendChild(treeCheckRow('treeTypes', 'treeTypesHint', treeTypesOn(), allowed, function (box) {
+            var want = box.checked;
+            saveProjectView({ treeTypes: want }, function (ok) {
+                if (ok === false) box.checked = !want;
+                else renderNodes(true);
+            });
+        }));
 
         var photoCard = el('section', 'asset-tree-project-card');
         photoCard.appendChild(el('h3', 'asset-tree-settings-title', t('photoTitle')));
