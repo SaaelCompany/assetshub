@@ -170,6 +170,7 @@
 
     <web-resource key="asset-tree-automation" name="Asset Tree Automation">
         <context>automation-addons-context</context>
+        <resource type="download" name="automation-rules.css" location="css/automation-rules.css"/>
         <resource type="download" name="automation-rules.js" location="js/automation-rules.js"/>
         <resource type="download" name="automation.svg" location="images/automation.svg"/>
         <transformation extension="js">

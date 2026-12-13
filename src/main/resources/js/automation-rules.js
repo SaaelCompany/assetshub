@@ -45,18 +45,68 @@
         return translated && translated !== key ? translated : (key || '');
     }
 
-    function label(parent, caption) {
-        var node = document.createElement('label');
-        node.style.display = 'block';
-        node.style.margin = '8px 0 4px';
+    function shell(el) {
+        if (el && el.classList) {
+            el.classList.add('asset-tree-afj');
+        }
+        return el;
+    }
+
+    function help(parent, caption) {
+        var node = document.createElement('p');
+        node.className = 'asset-tree-afj-help';
         node.appendChild(document.createTextNode(caption));
         parent.appendChild(node);
+        return node;
+    }
+
+    function group(parent, caption, required) {
+        var wrap = document.createElement('div');
+        wrap.className = 'asset-tree-afj-field';
+        if (caption) {
+            var node = document.createElement('label');
+            node.appendChild(document.createTextNode(caption));
+            if (required) {
+                var star = document.createElement('span');
+                star.className = 'asset-tree-afj-req';
+                star.appendChild(document.createTextNode(' *'));
+                node.appendChild(star);
+            }
+            wrap.appendChild(node);
+        }
+        parent.appendChild(wrap);
+        return wrap;
+    }
+
+    function hint(parent, caption) {
+        if (!caption) {
+            return null;
+        }
+        var node = document.createElement('div');
+        node.className = 'asset-tree-afj-hint';
+        node.appendChild(document.createTextNode(caption));
+        parent.appendChild(node);
+        return node;
+    }
+
+    function dress(box) {
+        if (!box) {
+            return box;
+        }
+        box.className = (box.className ? box.className + ' ' : '') + 'asset-tree-afj-control';
+        box.style.maxWidth = '';
+        box.style.width = '';
+        box.style.boxSizing = '';
+        box.style.marginTop = '';
+        return box;
+    }
+
+    function label(parent, caption, required) {
+        return group(parent, caption, required);
     }
 
     function paragraph(parent, caption) {
-        var node = document.createElement('p');
-        node.appendChild(document.createTextNode(caption));
-        parent.appendChild(node);
+        return help(parent, caption);
     }
 
     function projectKey() {
@@ -167,9 +217,8 @@
     }
 
     function pick(parent, config, key, options, onChange) {
-        var box = document.createElement('select');
+        var box = dress(document.createElement('select'));
         box.disabled = !!readOnly();
-        box.style.maxWidth = '100%';
         fillSelect(box, options, field(config, key));
         box.addEventListener('change', function () {
             var value = config.value || {};
@@ -184,9 +233,8 @@
     }
 
     function statusPick(parent, config, key, allowEmpty, placeholder) {
-        var box = document.createElement('select');
+        var box = dress(document.createElement('select'));
         box.disabled = !!readOnly();
-        box.style.maxWidth = '100%';
         function show(options) {
             var list = [];
             if (!allowEmpty) {
@@ -212,22 +260,22 @@
             save(config, value);
         });
         parent.appendChild(box);
+        return box;
     }
 
     function input(parent, config, key, placeholder) {
-        var box = document.createElement('input');
+        var box = dress(document.createElement('input'));
         box.type = 'text';
         box.value = field(config, key);
         box.placeholder = placeholder;
         box.disabled = !!readOnly();
-        box.style.width = '100%';
-        box.style.boxSizing = 'border-box';
         box.addEventListener('input', function () {
             var value = config.value || {};
             value[key] = box.value;
             save(config, value);
         });
         parent.appendChild(box);
+        return box;
     }
 
     function eventNames() {
@@ -315,9 +363,9 @@
                     renderDetailed: function (config, context, el) {
                         function paint() {
                             clear(el);
-                            paragraph(el, AJS.I18n.getText('asset-tree.automation.changedCard'));
-                            label(el, AJS.I18n.getText('asset-tree.automation.event'));
-                            pick(el, config, 'event', eventOptions(), function () {
+                            shell(el);
+                            help(el, AJS.I18n.getText('asset-tree.automation.changedCard'));
+                            pick(group(el, AJS.I18n.getText('asset-tree.automation.event')), config, 'event', eventOptions(), function () {
                                 var options = detailOptions(field(config, 'event'));
                                 var current = field(config, 'detail');
                                 var kept = false;
@@ -333,12 +381,10 @@
                                 }
                                 paint();
                             });
-                            label(el, AJS.I18n.getText('asset-tree.automation.statusList'));
-                            statusPick(el, config, 'status', true, AJS.I18n.getText('asset-tree.automation.anyStatus'));
+                            statusPick(group(el, AJS.I18n.getText('asset-tree.automation.statusList')), config, 'status', true, AJS.I18n.getText('asset-tree.automation.anyStatus'));
                             var details = detailOptions(field(config, 'event'));
                             if (details) {
-                                label(el, AJS.I18n.getText('asset-tree.automation.detailList'));
-                                pick(el, config, 'detail', details);
+                                pick(group(el, AJS.I18n.getText('asset-tree.automation.detailList')), config, 'detail', details);
                             }
                         }
                         paint();
@@ -371,9 +417,11 @@
                     },
                     renderDetailed: function (config, context, el) {
                         clear(el);
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.linkedCard'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.linkedStatus'));
-                        statusPick(el, config, 'status', true, AJS.I18n.getText('asset-tree.automation.anyStatus'));
+                        shell(el);
+                        help(el, AJS.I18n.getText('asset-tree.automation.linkedCard'));
+                        var linkedField = group(el, AJS.I18n.getText('asset-tree.automation.statusList'));
+                        statusPick(linkedField, config, 'status', true, AJS.I18n.getText('asset-tree.automation.anyStatus'));
+                        hint(linkedField, AJS.I18n.getText('asset-tree.automation.linkedStatus'));
                     },
                     renderCard: function (el) {
                         clear(el);
@@ -406,14 +454,12 @@
                     },
                     renderDetailed: function (config, context, el) {
                         clear(el);
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.statusCard'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.statusList'));
-                        statusPick(el, config, 'status', false, AJS.I18n.getText('asset-tree.automation.statusChoose'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.statusWhen'));
-                        if (el.lastChild) {
-                            el.lastChild.setAttribute('title', AJS.I18n.getText('asset-tree.automation.statusWhenHint'));
-                        }
-                        input(el, config, 'whenField', 'customfield_10200');
+                        shell(el);
+                        help(el, AJS.I18n.getText('asset-tree.automation.statusCard'));
+                        statusPick(group(el, AJS.I18n.getText('asset-tree.automation.statusList'), true), config, 'status', false, AJS.I18n.getText('asset-tree.automation.statusChoose'));
+                        var whenField = group(el, AJS.I18n.getText('asset-tree.automation.statusWhen'));
+                        input(whenField, config, 'whenField', 'customfield_10200');
+                        hint(whenField, AJS.I18n.getText('asset-tree.automation.statusWhenHint'));
                     },
                     renderCard: function (el) {
                         clear(el);
@@ -463,14 +509,14 @@
                     },
                     renderDetailed: function (config, context, el) {
                         clear(el);
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.requestCard'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.requestPortal'));
+                        shell(el);
+                        help(el, AJS.I18n.getText('asset-tree.automation.requestCard'));
+                        var portalField = group(el, AJS.I18n.getText('asset-tree.automation.requestPortal'));
                         var portalExtra = document.createElement('div');
-                        portalPick(el, config, function () { paintPortalExtra(portalExtra, config); });
+                        portalPick(portalField, config, function () { paintPortalExtra(portalExtra, config); });
                         el.appendChild(portalExtra);
                         paintPortalExtra(portalExtra, config);
-                        label(el, AJS.I18n.getText('asset-tree.automation.requestType'));
-                        typePick(el, config);
+                        typePick(group(el, AJS.I18n.getText('asset-tree.automation.requestType'), true), config);
                     },
                     renderCard: function (el) {
                         clear(el);
@@ -490,9 +536,8 @@
     }
 
     function portalPick(parent, config, onPick) {
-        var box = document.createElement('select');
+        var box = dress(document.createElement('select'));
         box.disabled = !!readOnly();
-        box.style.maxWidth = '100%';
         function show(options) {
             var list = [{ value: '', label: AJS.I18n.getText('asset-tree.automation.requestPortalEmpty') }];
             for (var i = 0; i < options.length; i++) {
@@ -528,13 +573,13 @@
 
     function paintPortalExtra(parent, config) {
         clear(parent);
+        shell(parent);
         if (!field(config, 'requestTypeId')) {
             return;
         }
-        label(parent, AJS.I18n.getText('asset-tree.automation.requestCustomer'));
-        var role = document.createElement('select');
+        var roleField = group(parent, AJS.I18n.getText('asset-tree.automation.requestCustomer'));
+        var role = dress(document.createElement('select'));
         role.disabled = !!readOnly();
-        role.style.maxWidth = '100%';
         fillSelect(role, [
             { value: 'assignee', label: AJS.I18n.getText('asset-tree.automation.requestCustomerAssignee') },
             { value: 'custodian', label: AJS.I18n.getText('asset-tree.automation.requestCustomerCustodian') },
@@ -546,7 +591,7 @@
             save(config, value);
             paintPortalExtra(parent, config);
         });
-        parent.appendChild(role);
+        roleField.appendChild(role);
         if ((field(config, 'customer') || 'assignee') === 'user') {
             customerFinder(parent, config);
         }
@@ -561,7 +606,7 @@
             if (!rows.length) {
                 return;
             }
-            label(fields, AJS.I18n.getText('asset-tree.automation.requestFields'));
+            help(fields, AJS.I18n.getText('asset-tree.automation.requestFields'));
             var stored = fieldMap(config);
             for (var i = 0; i < rows.length; i++) {
                 addPortalField(fields, config, rows[i], stored);
@@ -599,12 +644,11 @@
         if (!row || !row.id) {
             return;
         }
-        label(parent, row.name || row.id);
+        var wrap = group(parent, row.name || row.id);
         var current = stored[row.id] || '';
         if (row.kind === 'select' && row.options && row.options.length) {
-            var box = document.createElement('select');
+            var box = dress(document.createElement('select'));
             box.disabled = !!readOnly();
-            box.style.maxWidth = '100%';
             var options = [{ value: '', label: AJS.I18n.getText('asset-tree.automation.requestChoose') }];
             for (var i = 0; i < row.options.length; i++) {
                 options.push({ value: row.options[i].id || '', label: row.options[i].name || row.options[i].id || '' });
@@ -613,36 +657,31 @@
             box.addEventListener('change', function () {
                 writeField(config, row.id, box.value);
             });
-            parent.appendChild(box);
+            wrap.appendChild(box);
             return;
         }
-        var input = document.createElement(row.kind === 'textarea' ? 'textarea' : 'input');
-        if (input.tagName === 'INPUT') {
-            input.type = 'text';
+        var boxInput = dress(document.createElement(row.kind === 'textarea' ? 'textarea' : 'input'));
+        if (boxInput.tagName === 'INPUT') {
+            boxInput.type = 'text';
         }
-        input.value = current;
-        input.disabled = !!readOnly();
-        input.style.width = '100%';
-        input.style.boxSizing = 'border-box';
-        input.addEventListener('change', function () {
-            writeField(config, row.id, input.value);
+        boxInput.value = current;
+        boxInput.disabled = !!readOnly();
+        boxInput.addEventListener('change', function () {
+            writeField(config, row.id, boxInput.value);
         });
-        parent.appendChild(input);
+        wrap.appendChild(boxInput);
     }
 
     function customerFinder(parent, config) {
-        var box = document.createElement('input');
+        var wrap = document.createElement('div');
+        wrap.className = 'asset-tree-afj-finder';
+        var box = dress(document.createElement('input'));
         box.type = 'text';
         box.value = field(config, 'customerName');
         box.placeholder = AJS.I18n.getText('asset-tree.automation.mailFind');
         box.disabled = !!readOnly();
-        box.style.width = '100%';
-        box.style.boxSizing = 'border-box';
-        box.style.marginTop = '4px';
-        var list = document.createElement('select');
+        var list = dress(document.createElement('select'));
         list.size = 4;
-        list.style.width = '100%';
-        list.style.marginTop = '4px';
         list.disabled = !!readOnly();
         var timer = null;
         function show(rows) {
@@ -696,8 +735,9 @@
             box.value = value.customerName;
             save(config, value);
         });
-        parent.appendChild(box);
-        parent.appendChild(list);
+        wrap.appendChild(box);
+        wrap.appendChild(list);
+        parent.appendChild(wrap);
     }
 
     function loadRequestFields(typeId, done) {
@@ -770,9 +810,8 @@
     }
 
     function typePick(parent, config) {
-        var box = document.createElement('select');
+        var box = dress(document.createElement('select'));
         box.disabled = !!readOnly();
-        box.style.maxWidth = '100%';
         var placeholder = AJS.I18n.getText('asset-tree.automation.requestChoose');
         function show(options) {
             var list = [{ value: '', label: placeholder }];
@@ -857,7 +896,8 @@
                     },
                     renderDetailed: function (config, context, el) {
                         clear(el);
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.linkCard'));
+                        shell(el);
+                        help(el, AJS.I18n.getText('asset-tree.automation.linkCard'));
                     },
                     renderCard: function (el) {
                         clear(el);
@@ -936,17 +976,15 @@
     }
 
     function personFinder(parent, config) {
-        var box = document.createElement('input');
+        var wrap = document.createElement('div');
+        wrap.className = 'asset-tree-afj-finder';
+        var box = dress(document.createElement('input'));
         box.type = 'text';
         box.value = field(config, 'userName');
         box.placeholder = AJS.I18n.getText('asset-tree.automation.mailFind');
         box.disabled = !!readOnly();
-        box.style.width = '100%';
-        box.style.boxSizing = 'border-box';
-        var list = document.createElement('select');
+        var list = dress(document.createElement('select'));
         list.size = 4;
-        list.style.width = '100%';
-        list.style.marginTop = '4px';
         list.disabled = !!readOnly();
         var timer = null;
         function show(rows) {
@@ -1000,8 +1038,9 @@
             box.value = value.userName;
             save(config, value);
         });
-        parent.appendChild(box);
-        parent.appendChild(list);
+        wrap.appendChild(box);
+        wrap.appendChild(list);
+        parent.appendChild(wrap);
     }
 
     function mailAction() {
@@ -1030,18 +1069,20 @@
                     renderDetailed: function (config, context, el) {
                         function paint() {
                             clear(el);
-                            paragraph(el, AJS.I18n.getText('asset-tree.automation.mailCard'));
-                            label(el, AJS.I18n.getText('asset-tree.automation.mailTo'));
-                            pick(el, config, 'to', recipientOptions(), paint);
+                            shell(el);
+                            help(el, AJS.I18n.getText('asset-tree.automation.mailCard'));
+                            pick(group(el, AJS.I18n.getText('asset-tree.automation.mailTo'), true), config, 'to', recipientOptions(), paint);
                             if ((field(config, 'to') || 'custodian') === 'user') {
                                 personFinder(el, config);
                             }
-                            label(el, AJS.I18n.getText('asset-tree.automation.mailLines'));
+                            var linesField = group(el, AJS.I18n.getText('asset-tree.automation.mailLines'));
+                            var checks = document.createElement('div');
+                            checks.className = 'asset-tree-afj-checks';
                             var lines = lineOptions();
                             for (var i = 0; i < lines.length; i++) {
                                 (function (token, caption) {
                                     var row = document.createElement('label');
-                                    row.style.display = 'block';
+                                    row.className = 'asset-tree-afj-check';
                                     var box = document.createElement('input');
                                     box.type = 'checkbox';
                                     box.checked = hasPart(config, token);
@@ -1050,12 +1091,12 @@
                                         writeParts(config, token, box.checked);
                                     });
                                     row.appendChild(box);
-                                    row.appendChild(document.createTextNode(' ' + caption));
-                                    el.appendChild(row);
+                                    row.appendChild(document.createTextNode(caption));
+                                    checks.appendChild(row);
                                 }(lines[i][0], lines[i][1]));
                             }
-                            label(el, AJS.I18n.getText('asset-tree.automation.mailExtra'));
-                            input(el, config, 'extra', AJS.I18n.getText('asset-tree.automation.mailExtraHint'));
+                            linesField.appendChild(checks);
+                            input(group(el, AJS.I18n.getText('asset-tree.automation.mailExtra')), config, 'extra', AJS.I18n.getText('asset-tree.automation.mailExtraHint'));
                         }
                         paint();
                     },
@@ -1145,11 +1186,11 @@
                     },
                     renderDetailed: function (config, context, el) {
                         clear(el);
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.issueCard'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.issueList'));
-                        var box = document.createElement('select');
+                        shell(el);
+                        help(el, AJS.I18n.getText('asset-tree.automation.issueCard'));
+                        var statusField = group(el, AJS.I18n.getText('asset-tree.automation.issueList'));
+                        var box = dress(document.createElement('select'));
                         box.disabled = !!readOnly();
-                        box.style.maxWidth = '100%';
                         function show(options) {
                             fillSelect(box, options, field(config, 'issueStatus'));
                         }
@@ -1164,7 +1205,7 @@
                             value.issueStatus = box.value;
                             save(config, value);
                         });
-                        el.appendChild(box);
+                        statusField.appendChild(box);
                     },
                     renderCard: function (el) {
                         clear(el);
@@ -1229,21 +1270,20 @@
                     },
                     renderDetailed: function (config, context, el) {
                         clear(el);
-                        paragraph(el, AJS.I18n.getText('asset-tree.automation.dayCard'));
-                        label(el, AJS.I18n.getText('asset-tree.automation.dayKind'));
+                        shell(el);
+                        help(el, AJS.I18n.getText('asset-tree.automation.dayCard'));
                         var current = field(config, 'kind');
-                        var box = pick(el, config, 'kind', dayKinds());
+                        var kindField = group(el, AJS.I18n.getText('asset-tree.automation.dayKind'));
+                        var box = pick(kindField, config, 'kind', dayKinds());
                         if (!knownKind(current)) {
                             fillSelect(box, dayKinds(), '');
                         }
-                        label(el, AJS.I18n.getText('asset-tree.automation.dayCustom'));
-                        var own = document.createElement('input');
+                        var customField = group(el, AJS.I18n.getText('asset-tree.automation.dayCustom'));
+                        var own = dress(document.createElement('input'));
                         own.type = 'text';
                         own.value = knownKind(current) ? '' : current;
                         own.placeholder = 'to';
                         own.disabled = !!readOnly();
-                        own.style.width = '100%';
-                        own.style.boxSizing = 'border-box';
                         own.addEventListener('input', function () {
                             var slug = own.value.trim().toLowerCase();
                             var value = config.value || {};
@@ -1253,7 +1293,7 @@
                         box.addEventListener('change', function () {
                             own.value = '';
                         });
-                        el.appendChild(own);
+                        customField.appendChild(own);
                     },
                     renderCard: function (el) {
                         clear(el);
