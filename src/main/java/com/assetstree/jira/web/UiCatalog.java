@@ -370,6 +370,7 @@ public final class UiCatalog {
             "bulkCopied",
             "bulkFailed",
             "bulkChoosePlace",
+            "placePickSearch",
             "bulkChooseUser",
             "bulkClearCustodian",
             "bulkApply",

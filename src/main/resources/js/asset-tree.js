@@ -7232,30 +7232,23 @@
             blocked[id] = true;
             descendantsOf(id).forEach(function (child) { blocked[child] = true; });
         });
-        var options = [{ value: 'root', label: t('root') }];
-        function walk(parentId, depth) {
-            childrenOf(parentId).forEach(function (asset) {
-                if (!isFolder(asset) || blocked[asset.id]) return;
-                var prefix = '';
-                for (var i = 0; i < depth; i++) prefix += '· ';
-                options.push({ value: String(asset.id), label: prefix + asset.name });
-                walk(asset.id, depth + 1);
-            });
-        }
-        walk(null, 0);
+        var options = placeFolderOptions(blocked, 'root', t('root'), true);
         openModal(function (dialog) {
             dialog.appendChild(el('h2', null, t('bulkMove')));
-            var select = selectBox('asset-tree-bulk-place', options, 'root', false);
-            dialog.appendChild(field(t('exchangePlace'), select, true));
+            var pick = placeTreePicker('asset-tree-bulk-place', options, 'root', false);
+            var block = el('div', 'asset-tree-field wide');
+            block.appendChild(el('span', null, t('exchangePlace')));
+            block.appendChild(pick);
+            dialog.appendChild(block);
             var actions = el('div', 'asset-tree-dialog-actions');
             actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', closeModal));
             actions.appendChild(button(t('bulkApply'), 'asset-tree-btn primary', function () {
-                if (!select.value) {
+                if (!pick.value) {
                     notify(t('bulkChoosePlace'));
                     return;
                 }
-                if (select.value === 'root') postBulk('move', { toRoot: true });
-                else postBulk('move', { parentId: parseInt(select.value, 10) });
+                if (pick.value === 'root') postBulk('move', { toRoot: true });
+                else postBulk('move', { parentId: parseInt(pick.value, 10) });
             }));
             dialog.appendChild(actions);
         });
@@ -10442,11 +10435,13 @@
             aside.appendChild(field(t('status'), selectBox('asset-field-status', statusChoices(), asset.status, !state.canEdit)));
         }
         var parentControl = parentSelect(asset);
-        var parentField = field(parentCaption(asset), parentControl);
+        var parentField = el('div', 'asset-tree-field wide');
+        var parentCaptionNode = el('span', null, parentCaption(asset));
+        parentField.appendChild(parentCaptionNode);
+        parentField.appendChild(parentControl);
         parentControl.addEventListener('change', function () {
-            var caption = parentField.querySelector('span');
             var nextId = parseInt(parentControl.value, 10);
-            if (caption) caption.textContent = parentCaption(nextId ? { parentId: nextId } : null);
+            parentCaptionNode.textContent = parentCaption(nextId ? { parentId: nextId } : null);
         });
         aside.appendChild(parentField);
         aside.appendChild(el('h3', null, t('dates')));
@@ -10534,27 +10529,121 @@
         return node;
     }
 
+    function placeFolderOptions(blocked, rootValue, rootLabel, foldersOnly) {
+        var options = [{
+            value: rootValue,
+            name: rootLabel,
+            depth: 0,
+            path: rootLabel,
+            parentPath: ''
+        }];
+        function walk(parentId, depth, ancestors) {
+            childrenOf(parentId).forEach(function (candidate) {
+                if (foldersOnly && !isFolder(candidate)) return;
+                if (blocked && blocked[candidate.id]) return;
+                var name = candidate.name || candidate.objectKey || '';
+                var pathParts = ancestors.concat([name]);
+                options.push({
+                    value: String(candidate.id),
+                    name: name,
+                    depth: depth,
+                    path: pathParts.join(' / '),
+                    parentPath: ancestors.join(' / ')
+                });
+                walk(candidate.id, depth + 1, pathParts);
+            });
+        }
+        walk(null, 0, []);
+        return options;
+    }
+
+    function placeOptionLabel(option) {
+        var pad = '';
+        var i;
+        for (i = 0; i < option.depth; i++) pad += '\u2003';
+        return pad + (option.name || '');
+    }
+
+    function placeTreePicker(id, options, selected, disabled) {
+        var wrap = el('div', 'asset-tree-place-pick' + (disabled ? ' is-disabled' : ''));
+        var hidden = el('input', 'asset-tree-field-value');
+        hidden.type = 'hidden';
+        if (id) hidden.id = id;
+        hidden.value = selected == null ? '' : String(selected);
+        var search = el('input', 'asset-tree-place-pick-search');
+        search.type = 'search';
+        search.placeholder = t('placePickSearch');
+        search.disabled = !!disabled;
+        var list = el('div', 'asset-tree-place-pick-list');
+        list.setAttribute('role', 'listbox');
+
+        function fireChange() {
+            var event;
+            try {
+                event = new Event('change', { bubbles: true });
+            } catch (err) {
+                event = document.createEvent('HTMLEvents');
+                event.initEvent('change', true, false);
+            }
+            wrap.dispatchEvent(event);
+        }
+
+        function paint() {
+            var q = (search.value || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+            list.innerHTML = '';
+            options.forEach(function (opt) {
+                if (q) {
+                    var hay = ((opt.name || '') + ' ' + (opt.path || '') + ' ' + (opt.parentPath || '')).toLowerCase();
+                    if (hay.indexOf(q) < 0) return;
+                }
+                var row = el('button', 'asset-tree-place-pick-row'
+                    + (String(opt.value) === String(hidden.value) ? ' is-selected' : '')
+                    + (opt.depth === 0 ? ' is-top' : ''));
+                row.type = 'button';
+                row.setAttribute('role', 'option');
+                row.setAttribute('data-depth', String(opt.depth || 0));
+                row.style.paddingLeft = (10 + (opt.depth || 0) * 16) + 'px';
+                if (disabled) row.disabled = true;
+                var body = el('span', 'asset-tree-place-pick-body');
+                body.appendChild(el('span', 'asset-tree-place-pick-name', opt.name || ''));
+                if (opt.parentPath) {
+                    body.appendChild(el('span', 'asset-tree-place-pick-path', opt.parentPath));
+                }
+                row.appendChild(body);
+                tipOn(row, opt.path || opt.name || '');
+                row.addEventListener('click', function () {
+                    if (disabled) return;
+                    if (String(hidden.value) === String(opt.value)) return;
+                    hidden.value = String(opt.value);
+                    paint();
+                    fireChange();
+                });
+                list.appendChild(row);
+            });
+        }
+
+        search.addEventListener('input', paint);
+        wrap.appendChild(hidden);
+        wrap.appendChild(search);
+        wrap.appendChild(list);
+        Object.defineProperty(wrap, 'value', {
+            get: function () { return hidden.value; },
+            set: function (next) {
+                hidden.value = next == null ? '' : String(next);
+                paint();
+            }
+        });
+        paint();
+        return wrap;
+    }
+
     function parentSelect(asset) {
         var blocked = {};
         blocked[asset.id] = true;
         descendantsOf(asset.id).forEach(function (id) { blocked[id] = true; });
-        var options = [{ value: '', label: t('root') }];
-        function walk(parentId, depth) {
-            childrenOf(parentId).forEach(function (candidate) {
-                if (blocked[candidate.id]) {
-                    return;
-                }
-                var prefix = '';
-                for (var i = 0; i < depth; i++) {
-                    prefix += '· ';
-                }
-                options.push({ value: String(candidate.id), label: prefix + candidate.name });
-                walk(candidate.id, depth + 1);
-            });
-        }
-        walk(null, 0);
+        var options = placeFolderOptions(blocked, '', t('root'), false);
         var selected = asset.parentId ? String(asset.parentId) : '';
-        return selectBox('asset-field-parent', options, selected, !state.canEdit);
+        return placeTreePicker('asset-field-parent', options, selected, !state.canEdit);
     }
 
     function attributeRow(attribute) {
@@ -31816,22 +31905,10 @@
         });
         var placeSelect = document.createElement('select');
         placeSelect.className = 'asset-tree-filter';
-        var allPlaces = document.createElement('option');
-        allPlaces.value = '';
-        allPlaces.textContent = t('exchangeAllPlaces');
-        placeSelect.appendChild(allPlaces);
-        (state.assets || []).filter(isFolder).forEach(function (place) {
+        placeFolderOptions(null, '', t('exchangeAllPlaces'), true).forEach(function (place) {
             var option = document.createElement('option');
-            option.value = String(place.id);
-            var depth = 0;
-            var cursor = place;
-            var guard = 0;
-            while (cursor && cursor.parentId && guard < 12) {
-                depth += 1;
-                cursor = byId()[cursor.parentId];
-                guard += 1;
-            }
-            option.textContent = new Array(depth + 1).join('\u00b7 ') + (place.name || place.objectKey || '');
+            option.value = place.value;
+            option.textContent = placeOptionLabel(place);
             placeSelect.appendChild(option);
         });
         var fields = el('div', 'asset-tree-exchange-fields');
