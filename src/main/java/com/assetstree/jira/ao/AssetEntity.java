@@ -131,6 +131,18 @@ public interface AssetEntity extends Entity {
 
     void setDeletedBy(String deletedBy);
 
+    /** Place icon key. Empty uses the type icon. */
+    @StringLength(64)
+    String getMarkIcon();
+
+    void setMarkIcon(String markIcon);
+
+    /** Place color in #RRGGBB. Empty uses the type color. */
+    @StringLength(16)
+    String getMarkColor();
+
+    void setMarkColor(String markColor);
+
     /**
      * The object whose delete put this row in the trash.
      * Restoring that object brings this row back with it.

@@ -921,6 +921,7 @@ public final class UiCatalog {
             "insideLabel",
             "icon",
             "iconHint",
+            "placeIconHint",
             "appearance",
             "iconBuilding",
             "iconWarehouse",

@@ -846,6 +846,19 @@
         };
     }
 
+    /* Place look: this site's icon/color when set, otherwise the type. */
+    function lookFor(asset) {
+        var type = typeFor(asset);
+        if (!asset) return type;
+        return {
+            typeKey: type.typeKey,
+            label: type.label,
+            location: type.location,
+            color: asset.color || type.color || '#5D6B82',
+            icon: iconShape(asset.icon) ? asset.icon : iconKeyOf(type)
+        };
+    }
+
     function builtinStatusLabel(status) {
         if (status === 'in_stock') return t('statusStock');
         if (status === 'in_use' || status === 'active') return t('statusInUse');
@@ -3743,7 +3756,7 @@
             row.classList.add('is-place');
             var name = el('span', 'asset-tree-name');
             name.title = asset.name;
-            if (treePlaceIconsOn()) name.appendChild(typeTile(typeFor(asset), 'sm'));
+            if (treePlaceIconsOn()) name.appendChild(typeTile(lookFor(asset), 'sm'));
             name.appendChild(document.createTextNode(asset.name));
             row.appendChild(chevron);
             row.appendChild(name);
@@ -5651,7 +5664,7 @@
 
         main.appendChild(issueCrumb(full));
         var heading = el('h1', 'asset-tree-issue-title');
-        if (treePlaceIconsOn()) heading.appendChild(typeTile(typeFor(asset), 'lg'));
+        if (treePlaceIconsOn()) heading.appendChild(typeTile(lookFor(asset), 'lg'));
         heading.appendChild(document.createTextNode(asset.name || ''));
         main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
@@ -5703,7 +5716,7 @@
                 places.appendChild(linkLine(place.name, place.typeLabel || typeOf(place.typeKey).label || '', function () {
                     state.pane = 'list';
                     selectAsset(place.id);
-                }, typeOf(place.typeKey).color, typeOf(place.typeKey)));
+                }, lookFor(place).color, lookFor(place)));
             });
             main.appendChild(moduleBlock(t('placeInside'), places, cardCollapsed('inside', false), null, 'inside'));
         }
@@ -10303,6 +10316,29 @@
         aside.appendChild(field(t('type'), selectBox('asset-field-type', placePage
             ? state.types.map(function (type) { return { value: type.typeKey, label: type.label }; })
             : equipmentTypeOptions(asset.typeKey), asset.typeKey, !state.canEdit)));
+        if (placePage) {
+            var look = lookFor(asset);
+            var iconHold = input('asset-field-icon', look.icon || '', !state.canEdit);
+            iconHold.type = 'hidden';
+            var colorHold = input('asset-field-color', look.color || '', !state.canEdit);
+            colorHold.type = 'hidden';
+            var lookBox = el('div', 'asset-tree-appearance');
+            if (state.canEdit) {
+                var placeIcons = iconPicker(look.icon, look.color, function (key) { iconHold.value = key; });
+                var placeColors = colorSwatches(look.color, function (color) {
+                    colorHold.value = color;
+                    placeIcons.paint(color);
+                });
+                lookBox.appendChild(field(t('color'), placeColors, true));
+                lookBox.appendChild(field(t('icon'), placeIcons, true));
+                lookBox.appendChild(tipText(t('placeIconHint')));
+                lookBox.appendChild(iconHold);
+                lookBox.appendChild(colorHold);
+            } else {
+                lookBox.appendChild(field(t('icon'), typeTile(look, 'lg')));
+            }
+            aside.appendChild(lookBox);
+        }
         if (!placePage) {
             aside.appendChild(field(t('status'), selectBox('asset-field-status', statusChoices(), asset.status, !state.canEdit)));
         }
@@ -10341,6 +10377,19 @@
         if (typeSelect) {
             typeSelect.addEventListener('change', function () {
                 paintAssetFields(attrList, typeSelect.value, collectAttributes());
+                if (!placePage) return;
+                var next = typeOf(typeSelect.value);
+                var iconHold = document.getElementById('asset-field-icon');
+                var colorHold = document.getElementById('asset-field-color');
+                if (iconHold) iconHold.value = iconKeyOf(next);
+                if (colorHold) colorHold.value = next.color || PALETTE[0];
+                var lookBox = iconHold && iconHold.parentNode;
+                if (!lookBox) return;
+                var grid = lookBox.querySelector('.asset-tree-icon-picker');
+                var swatches = lookBox.querySelector('.asset-tree-swatches');
+                if (grid && grid.set) grid.set(iconHold.value);
+                if (grid && grid.paint) grid.paint(colorHold.value);
+                if (swatches && swatches.set) swatches.set(colorHold.value);
             });
         }
         } catch (error) {
@@ -11673,6 +11722,10 @@
             }()),
             attributes: collectAttributes(document.getElementById('asset-detail-form'))
         };
+        var iconBox = document.getElementById('asset-field-icon');
+        var colorBox = document.getElementById('asset-field-color');
+        if (iconBox) saved.icon = iconBox.value;
+        if (colorBox) saved.color = colorBox.value;
         if (approverKey !== null) saved.approverKey = approverKey;
         function sendSaved() {
             setBusy(true);
@@ -12400,6 +12453,28 @@
             var typeControl = el('select');
             typeControl.id = 'create-type';
             form.appendChild(field(t('type'), typeControl, true));
+            var placeColor = PALETTE[0];
+            var placeIcon = '';
+            var placeIcons = iconPicker(DEFAULT_PLACE_ICON, placeColor, function (key) {
+                placeIcon = key;
+            });
+            var placeColors = colorSwatches(placeColor, function (color) {
+                placeColor = color;
+                placeIcons.paint(color);
+            });
+            var placeLook = el('div', 'asset-tree-appearance');
+            placeLook.appendChild(field(t('color'), placeColors, true));
+            placeLook.appendChild(field(t('icon'), placeIcons, true));
+            placeLook.appendChild(tipText(t('placeIconHint')));
+            form.appendChild(placeLook);
+            function fillPlaceLookFromType() {
+                var type = typeOf(typeControl.value);
+                placeColor = type.color || PALETTE[0];
+                placeIcon = iconKeyOf(type) || DEFAULT_PLACE_ICON;
+                placeIcons.set(placeIcon);
+                placeIcons.paint(placeColor);
+                placeColors.set(placeColor);
+            }
 
             var equipment = el('div');
             equipment.appendChild(field(t('status'), selectBox('create-status', statusChoices(), 'in_use', false), true));
@@ -12620,6 +12695,7 @@
                     modeHint.textContent = t('equipmentNodeHint');
                 }
                 paintSchema(creating ? [] : (values || []));
+                placeLook.hidden = kind !== 'place' || creating;
             }
 
             function draftValue(row) {
@@ -12743,7 +12819,7 @@
                     var placeBox = document.getElementById('create-place');
                     chosenParent = placeBox && placeBox.value ? parseInt(placeBox.value, 10) : null;
                 }
-                ajax('POST', '/assets', {
+                var body = {
                     name: document.getElementById('create-name').value,
                     projectKey: state.projectKey,
                     typeKey: typeKey,
@@ -12753,7 +12829,17 @@
                     issuedKey: place ? '' : (issued ? issued.value : ''),
                     parentId: chosenParent,
                     attributes: attributes
-                }, function (status, payload) {
+                };
+                if (place) {
+                    if (createdType) {
+                        body.icon = effectiveIcon();
+                        body.color = chosenColor;
+                    } else {
+                        body.icon = placeIcon || iconKeyOf(typeOf(typeKey));
+                        body.color = placeColor || typeOf(typeKey).color;
+                    }
+                }
+                ajax('POST', '/assets', body, function (status, payload) {
                     if (status < 200 || status >= 300) {
                         if (createdType) {
                             reloadTree(function () {
@@ -12892,6 +12978,7 @@
             typeControl.addEventListener('change', function () {
                 fieldForm.hidden = true;
                 sync();
+                if (kind === 'place' && !creatingNew()) fillPlaceLookFromType();
             });
             var initialType = '__new__';
             if (typeKey) {
@@ -12915,6 +13002,7 @@
             fillTypeControl(initialType);
             if (typeKey) typeControl.disabled = true;
             sync();
+            if (kind === 'place' && !creatingNew()) fillPlaceLookFromType();
             var actions = el('div', 'asset-tree-dialog-actions is-footer');
             actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', closeModal));
             actions.appendChild(button(t('create'), 'asset-tree-btn primary', createNode));

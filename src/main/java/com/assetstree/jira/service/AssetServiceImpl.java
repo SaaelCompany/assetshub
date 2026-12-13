@@ -298,6 +298,7 @@ import com.assetstree.jira.model.TniComputer;
 import com.assetstree.jira.model.TniAddress;
 import com.assetstree.jira.model.TniDirectory;
 import com.assetstree.jira.model.TniRange;
+import com.assetstree.jira.model.PlaceMarks;
 import com.assetstree.jira.model.PlaceMol;
 import com.assetstree.jira.model.TniSame;
 import com.assetstree.jira.model.TniSites;
@@ -1110,6 +1111,7 @@ public class AssetServiceImpl implements AssetService {
                 if (draft.getExternalId() != null && !draft.getExternalId().trim().isEmpty()) {
                     entity.setExternalKey(draft.getExternalId().trim());
                 }
+                writePlaceLook(entity, type, draft);
                 entity.save();
                 replaceAttributes(entity, draft.getAttributes());
                 AssetEntity[] rows = assetsIn(project.getKey());
@@ -1214,6 +1216,7 @@ public class AssetServiceImpl implements AssetService {
                 entity.setStatus(newStatus);
                 entity.setCustodianKey(newCustodian);
                 entity.setIssuedKey(newIssued);
+                writePlaceLook(entity, type, draft);
                 entity.setUpdated(new Date());
                 entity.setUpdatedBy(user.getKey());
                 entity.save();
@@ -11512,14 +11515,15 @@ public class AssetServiceImpl implements AssetService {
         dto.setIssued(profile(entity.getIssuedKey()));
         dto.setAuthor(profile(entity.getCreatedBy()));
         AssetTypeDto type = types.get(entity.getTypeKey());
+        boolean location = type != null && type.isLocation();
         if (type != null) {
             dto.setTypeLabel(type.getLabel());
-            dto.setColor(type.getColor());
-            dto.setIcon(type.getIcon());
+            dto.setColor(PlaceMarks.color(markColorOf(entity), type.getColor()));
+            dto.setIcon(PlaceMarks.icon(markIconOf(entity), type.getIcon(), location));
         } else {
             dto.setTypeLabel(entity.getTypeKey());
-            dto.setColor("#5D6B82");
-            dto.setIcon(TypeIcons.DEFAULT_OBJECT);
+            dto.setColor(PlaceMarks.color(markColorOf(entity), null));
+            dto.setIcon(PlaceMarks.icon(markIconOf(entity), null, false));
         }
         dto.setAttributes(attributeDtos(type, attributes));
         List<ServicePlanEntity> plans = plansOfSafe(entity.getID(), planIndex);
@@ -11543,6 +11547,36 @@ public class AssetServiceImpl implements AssetService {
             dto.setPingExempt(watch != null && watch.getExempt() != 0);
         }
         return dto;
+    }
+
+    private void writePlaceLook(AssetEntity entity, AssetTypeEntity type, AssetDraft draft) {
+        if (entity == null || type == null || !type.isLocation() || draft == null) {
+            return;
+        }
+        String icon = PlaceMarks.storeIcon(draft.getIcon());
+        if (icon != null) {
+            entity.setMarkIcon(icon);
+        }
+        String color = PlaceMarks.storeColor(draft.getColor());
+        if (color != null) {
+            entity.setMarkColor(color);
+        }
+    }
+
+    private String markIconOf(AssetEntity entity) {
+        try {
+            return entity.getMarkIcon();
+        } catch (RuntimeException error) {
+            return null;
+        }
+    }
+
+    private String markColorOf(AssetEntity entity) {
+        try {
+            return entity.getMarkColor();
+        } catch (RuntimeException error) {
+            return null;
+        }
     }
 
     private void logActivity(int assetId, String authorKey, String kind, String field, String oldValue, String newValue) {
