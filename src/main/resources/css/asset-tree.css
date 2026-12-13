@@ -4459,6 +4459,98 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
     text-align: left;
 }
 
+.asset-tree-place-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.asset-tree-place-pick.is-disabled {
+    opacity: 0.72;
+}
+
+.asset-tree-place-pick-search {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.asset-tree-place-pick-list {
+    max-height: 320px;
+    overflow: auto;
+    border: 1px solid #dfe1e6;
+    border-radius: 3px;
+    background: #fff;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row,
+.asset-tree-backdrop button.asset-tree-place-pick-row {
+    display: flex !important;
+    visibility: visible !important;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0;
+    padding: 7px 10px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #f4f5f7 !important;
+    border-radius: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #172b4d !important;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal !important;
+    cursor: pointer;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row:hover,
+.asset-tree-backdrop button.asset-tree-place-pick-row:hover {
+    background: #f4f5f7 !important;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row.is-selected,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-selected {
+    background: #deebff !important;
+    color: #0747a6 !important;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row.is-top .asset-tree-place-pick-name,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-top .asset-tree-place-pick-name {
+    font-weight: 600;
+}
+
+.asset-tree-place-pick-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.asset-tree-place-pick-name {
+    min-width: 0;
+    word-break: break-word;
+}
+
+.asset-tree-place-pick-path {
+    font-size: 12px;
+    color: #6b778c;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row.is-selected .asset-tree-place-pick-path,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-selected .asset-tree-place-pick-path {
+    color: #0747a6;
+    opacity: 0.8;
+}
+
 .asset-tree-import-summary {
     margin: 12px 0 0;
     padding: 10px 12px;
