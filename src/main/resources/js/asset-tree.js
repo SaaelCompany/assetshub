@@ -20243,6 +20243,7 @@
         if (extra && extra.typeKey) body.typeKey = extra.typeKey;
         if (extra && extra.placeId) body.placeId = extra.placeId;
         if (extra && extra.blank) body.blank = true;
+        if (extra && extra.list) body.list = true;
         ajax('POST', '/projects/' + encodeURIComponent(state.projectKey) + '/exports', body, function (status, payload) {
             if (status < 200 || status >= 300 || !payload || !payload.id) {
                 notify((payload && payload.message) || t('exportFailed'));
@@ -31565,6 +31566,21 @@
                 typeKey: typeSelect.value,
                 placeId: parseInt(placeSelect.value, 10) || 0,
                 blank: true
+            });
+        }));
+        downloads.appendChild(button(t('exchangeExportList'), 'asset-tree-btn', function () {
+            startWorkbook('equipment', {
+                typeKey: typeSelect.value,
+                placeId: parseInt(placeSelect.value, 10) || 0,
+                list: true
+            });
+        }));
+        downloads.appendChild(button(t('exchangeBlankList'), 'asset-tree-btn', function () {
+            startWorkbook('equipment', {
+                typeKey: typeSelect.value,
+                placeId: parseInt(placeSelect.value, 10) || 0,
+                blank: true,
+                list: true
             });
         }));
         block.appendChild(downloads);
