@@ -32,8 +32,8 @@
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    margin: 0 0 8px;
-    padding: 4px 4px 6px;
+    margin: 0 0 14px;
+    padding: 10px 4px 12px;
     border-bottom: 1px solid var(--line);
 }
 
@@ -2693,8 +2693,8 @@ a.asset-tree-url {
     display: flex;
     flex-direction: column;
     gap: 0;
-    margin: 0 0 8px;
-    padding: 0 4px 6px;
+    margin: 0 0 14px;
+    padding: 10px 4px 12px;
 }
 
 #asset-tree-app .asset-tree-top-row {
@@ -2704,7 +2704,8 @@ a.asset-tree-url {
 
 #asset-tree-app .asset-tree-heading h1 {
     margin: 0 !important;
-    padding: 2px 0 !important;
+    padding: 0 !important;
+    line-height: 1.3;
 }
 
 #asset-tree-app,
@@ -7587,17 +7588,17 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-settings {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 14px;
     min-height: 0;
 }
 
 #asset-tree-app .asset-tree-settings-shell {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 16px;
     align-items: stretch;
     flex: 1 1 auto;
-    min-height: calc(100vh - 148px);
+    min-height: calc(100vh - 168px);
 }
 
 #asset-tree-app .asset-tree-settings-nav {
@@ -7607,18 +7608,18 @@ a.asset-tree-preview-icon:focus {
     align-self: stretch;
     box-sizing: border-box;
     min-height: 100%;
-    padding: 10px 8px;
+    padding: 8px;
     background: #fff;
-    border: 1px solid #dfe1e6;
-    border-radius: 3px;
+    border: 0;
+    border-radius: 0;
 }
 
 #asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label {
-    margin: 10px 8px 4px;
+    margin: 16px 8px 6px;
 }
 
 #asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label:first-child {
-    margin-top: 0;
+    margin-top: 4px;
 }
 
 #asset-tree-app button.asset-tree-settings-link {
@@ -7630,40 +7631,49 @@ a.asset-tree-preview-icon:focus {
     height: auto;
     min-height: 32px;
     margin: 0;
-    padding: 6px 10px !important;
+    padding: 6px 8px !important;
     border: 0 !important;
     border-radius: 3px;
     background: transparent !important;
     color: #172b4d !important;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
     line-height: 1.3;
     text-align: left;
     cursor: pointer;
 }
 
-#asset-tree-app button.asset-tree-settings-link.is-current {
-    background: #deebff !important;
-    color: #0052cc !important;
-    font-weight: 600;
+#asset-tree-app button.asset-tree-settings-link:hover {
+    background: #f4f5f7 !important;
+    color: #172b4d !important;
+}
+
+#asset-tree-app button.asset-tree-settings-link.is-current,
+#asset-tree-app button.asset-tree-settings-link.is-current:hover {
+    background: #ebecf0 !important;
+    box-shadow: none;
+    color: #172b4d !important;
+    font-weight: 400;
 }
 
 #asset-tree-app button.asset-tree-settings-link .asset-tree-schema-count {
     flex: 0 0 auto;
-    min-width: 1.5em;
-    padding: 0 6px;
-    border-radius: 10px;
-    background: #f4f5f7;
+    min-width: 0;
+    margin-left: auto;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
     color: #6b778c;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 18px;
-    text-align: center;
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    text-align: right;
 }
 
 #asset-tree-app button.asset-tree-settings-link.is-current .asset-tree-schema-count {
-    background: #fff;
-    color: #0052cc;
+    background: transparent;
+    color: #6b778c;
 }
 
 #asset-tree-app .asset-tree-settings-main {
@@ -7674,25 +7684,29 @@ a.asset-tree-preview-icon:focus {
     box-sizing: border-box;
     min-width: 0;
     min-height: 100%;
-    padding: 16px;
-    background: #f4f5f7;
-    border: 1px solid #dfe1e6;
-    border-radius: 3px;
+    padding: 4px 0 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
 }
 
 #asset-tree-app .asset-tree-settings-head {
-    margin: 0 !important;
-    padding: 0 !important;
+    margin: 0 0 2px !important;
+    padding: 2px 2px 0 !important;
+    color: #172b4d;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 #asset-tree-app .asset-tree-settings-pane-title {
     flex: 0 0 auto;
-    margin: 0;
+    margin: 0 0 4px;
     padding: 0 2px;
-    color: var(--ink);
-    font-size: 16px;
+    color: #172b4d;
+    font-size: 15px;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.35;
 }
 
 /* Kill legacy top rules that made each tab start at a different offset */
@@ -7825,20 +7839,23 @@ a.asset-tree-preview-icon:focus {
         gap: 4px;
         min-height: 0;
         height: auto;
+        padding: 8px;
+        border-bottom: 1px solid #ebecf0;
     }
 
     #asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label {
         flex: 1 0 100%;
-        margin: 6px 4px 2px;
+        margin: 10px 8px 4px;
     }
 
     #asset-tree-app button.asset-tree-settings-link {
         width: auto;
-        min-height: 30px;
+        min-height: 32px;
     }
 
     #asset-tree-app .asset-tree-settings-main {
         min-height: 0;
+        padding: 12px 0 0;
     }
 }
 
@@ -8953,43 +8970,63 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-map-rail {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     padding: 8px;
     background: #fff;
-    border: 1px solid #dfe1e6;
-    border-radius: 3px;
+    border: 0;
+    border-radius: 0;
 }
 
 #asset-tree-app .asset-tree-nav-label {
-    margin-top: 8px;
+    display: block;
+    margin: 16px 8px 6px;
     color: #6b778c;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.04em;
+    line-height: 1.2;
     text-transform: uppercase;
+}
+
+#asset-tree-app .asset-tree-report-nav > .asset-tree-nav-label:first-child,
+#asset-tree-app .asset-tree-map-rail > .asset-tree-nav-label:first-child,
+#asset-tree-app .asset-tree-settings-nav > .asset-tree-nav-label:first-child {
+    margin-top: 4px;
 }
 
 #asset-tree-app button.asset-tree-report-link {
     display: block !important;
     width: 100%;
     height: auto;
-    min-height: 0;
+    min-height: 32px;
     margin: 0;
-    padding: 8px 10px !important;
+    padding: 6px 8px !important;
     border: 0 !important;
     border-radius: 3px;
     background: transparent !important;
     color: #172b4d !important;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.3;
     text-align: left;
     cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-#asset-tree-app button.asset-tree-report-link.is-current {
-    background: #deebff !important;
-    color: #0052cc !important;
-    font-weight: 600;
+#asset-tree-app button.asset-tree-report-link:hover {
+    background: #f4f5f7 !important;
+    color: #172b4d !important;
+}
+
+#asset-tree-app button.asset-tree-report-link.is-current,
+#asset-tree-app button.asset-tree-report-link.is-current:hover {
+    background: #ebecf0 !important;
+    box-shadow: none;
+    color: #172b4d !important;
+    font-weight: 400;
+    white-space: nowrap;
 }
 
 #asset-tree-app .asset-tree-report-main {
