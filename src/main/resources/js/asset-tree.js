@@ -18703,7 +18703,25 @@
     function scheduleScopeId() {
         var selected = state.selectedId ? byId()[state.selectedId] : null;
         if (!selected) return 0;
+        if (!isFolder(selected) && selected.parentId) return selected.parentId;
         return selected.id;
+    }
+
+    function scheduleEquipment() {
+        function byName(left, right) {
+            return String(left.name || '').localeCompare(String(right.name || ''));
+        }
+        var selected = state.selectedId ? byId()[state.selectedId] : null;
+        if (selected && !isFolder(selected)) return [selected];
+        if (state.typeGroup && state.typeGroup.placeId) {
+            var group = state.typeGroup;
+            var typed = group.scope === 'under'
+                ? equipmentUnder(group.placeId).filter(function (asset) { return asset.typeKey === group.typeKey; })
+                : equipmentIn(group.placeId, group.typeKey);
+            return typed.slice().sort(byName);
+        }
+        if (selected && isFolder(selected)) return equipmentUnder(selected.id).slice().sort(byName);
+        return equipmentAssets();
     }
 
     function scheduleScopeLabel() {
@@ -20344,7 +20362,7 @@
             function paintAssets() {
                 assets.innerHTML = '';
                 var needle = assetQuery.value.trim().toLowerCase();
-                equipmentAssets().forEach(function (asset) {
+                scheduleEquipment().forEach(function (asset) {
                     var place = assetPlaceName(asset);
                     var typeLabel = typeFor(asset).label || '';
                     var blob = (asset.name || '') + ' ' + (asset.objectKey || '') + ' ' + typeLabel + ' ' + place;
