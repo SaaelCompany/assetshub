@@ -2724,7 +2724,8 @@
 
     function stageMark(stage) {
         if (stage === 'alpha') return el('span', 'asset-tree-alpha', t('modulesAlpha'));
-        return el('span', 'asset-tree-beta', t('modulesBeta'));
+        if (stage === 'beta') return el('span', 'asset-tree-beta', t('modulesBeta'));
+        return null;
     }
 
     function mount() {
@@ -17762,8 +17763,8 @@
             ['reports', 'moduleReports', 'moduleReportsHint', 'reports', 'beta'],
             ['life', 'moduleLife', 'moduleLifeHint', '', 'beta'],
             ['portal', 'modulePortal', 'modulePortalHint', '', 'beta'],
-            ['card', 'moduleCard', 'moduleCardHint', '', 'beta'],
-            ['docs', 'moduleDocs', 'moduleDocsHint', '', 'beta'],
+            ['card', 'moduleCard', 'moduleCardHint', '', ''],
+            ['docs', 'moduleDocs', 'moduleDocsHint', '', ''],
             ['tni', 'moduleTni', 'moduleTniHint', '', 'beta']
         ].forEach(function (item) {
             if (item[0] === 'tni' && !state.canAdmin) return;
@@ -17798,7 +17799,8 @@
             var text = el('span');
             var title = el('strong');
             title.appendChild(document.createTextNode(t(item[1])));
-            title.appendChild(stageMark(item[4]));
+            var mark = stageMark(item[4]);
+            if (mark) title.appendChild(mark);
             text.appendChild(title);
             text.appendChild(el('p', 'asset-tree-hint', t(item[2])));
             label.appendChild(box);
@@ -18408,10 +18410,11 @@
         return '';
     }
 
-    function sheetHead(titleKey, hintKey) {
+    function sheetHead(titleKey, hintKey, stage) {
         var head = el('div', 'asset-tree-sheet-head');
         var title = el('h2', null, t(titleKey));
-        title.appendChild(stageMark('beta'));
+        var mark = stageMark(stage || '');
+        if (mark) title.appendChild(mark);
         head.appendChild(title);
         return head;
     }
@@ -32180,7 +32183,19 @@
     function renderFlowSettings(host) {
         var block = el('section', 'asset-tree-project-card');
         block.appendChild(el('h3', 'asset-tree-settings-title', t('flowSection')));
-        block.appendChild(tipText(t('flowGoneHint')));
+        block.appendChild(el('p', 'asset-tree-hint', t('flowGoneHint')));
+        var recipes = el('div', 'asset-tree-flow-recipes');
+        [
+            ['flowRecipeStatus', 'flowRecipeStatusSteps'],
+            ['flowRecipeMail', 'flowRecipeMailSteps'],
+            ['flowRecipeCalendar', 'flowRecipeCalendarSteps']
+        ].forEach(function (item) {
+            var card = el('div', 'asset-tree-flow-recipe');
+            card.appendChild(el('strong', null, t(item[0])));
+            card.appendChild(el('p', null, t(item[1])));
+            recipes.appendChild(card);
+        });
+        block.appendChild(recipes);
         block.appendChild(button(t('flowOpenAutomation'), 'asset-tree-btn primary', function () {
             window.location.href = contextPath() + '/secure/AutomationProjectAdminAction!default.jspa?projectKey=' + encodeURIComponent(state.projectKey || '');
         }));

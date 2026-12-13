@@ -356,7 +356,7 @@
             markSwatches();
             paintInkWell();
             if (custom) showCustom(color);
-            if (selectedObjects().length) paintSelection(color);
+            if (selectedObjects().length) paintSelection(color, session.inkTarget || 'both');
             else paint();
         }
         function showCustom(color) {
@@ -383,53 +383,56 @@
         });
         customChip.appendChild(customInk);
         swatches.appendChild(customChip);
-        var fillInk = el('label', 'asset-tree-scheme-ink');
-        var fillBox = el('input');
-        fillBox.type = 'checkbox';
-        fillBox.checked = !!session.inkFill;
-        fillBox.addEventListener('change', function () {
-            session.inkFill = fillBox.checked;
+        if (!session.inkTarget) session.inkTarget = 'both';
+        var aimRow = el('div', 'asset-tree-scheme-ink-aims');
+        var aimStroke = el('button', 'asset-tree-scheme-ink-aim', api.t('schemeStroke'));
+        var aimFill = el('button', 'asset-tree-scheme-ink-aim', api.t('schemeFill'));
+        var aimBoth = el('button', 'asset-tree-scheme-ink-aim', api.t('schemeColorBoth'));
+        aimStroke.type = 'button';
+        aimFill.type = 'button';
+        aimBoth.type = 'button';
+        function paintAims() {
+            aimStroke.classList.toggle('is-on', session.inkTarget === 'stroke');
+            aimFill.classList.toggle('is-on', session.inkTarget === 'fill');
+            aimBoth.classList.toggle('is-on', session.inkTarget === 'both');
+        }
+        function setAim(target) {
+            session.inkTarget = target;
+            if (target === 'fill' || target === 'both') session.inkFill = true;
+            if (target === 'stroke') session.inkFill = false;
             rememberInk();
+            paintAims();
             paintInkWell();
-        });
-        fillInk.appendChild(fillBox);
-        fillInk.appendChild(document.createTextNode(api.t('schemeFill')));
+        }
+        aimStroke.addEventListener('click', function () { setAim('stroke'); });
+        aimFill.addEventListener('click', function () { setAim('fill'); });
+        aimBoth.addEventListener('click', function () { setAim('both'); });
+        aimRow.appendChild(aimStroke);
+        aimRow.appendChild(aimFill);
+        aimRow.appendChild(aimBoth);
+        palette.appendChild(aimRow);
         palette.appendChild(swatches);
-        palette.appendChild(fillInk);
-        var inkWell = el('div', 'asset-tree-scheme-inkwell');
-        var strokeSq = el('button', 'asset-tree-scheme-ink-stroke');
-        var fillSq = el('button', 'asset-tree-scheme-ink-fill');
-        strokeSq.type = 'button';
-        fillSq.type = 'button';
-        strokeSq.title = api.t('schemeColor');
-        fillSq.title = api.t('schemeFill');
+        var colorWrap = el('div', 'asset-tree-scheme-color-field');
+        colorWrap.appendChild(el('span', null, api.t('schemeColor')));
+        var inkBtn = el('button', 'asset-tree-scheme-color-btn');
+        inkBtn.type = 'button';
+        inkBtn.title = api.t('schemeColorHint');
+        inkBtn.setAttribute('aria-label', api.t('schemeColor'));
+        inkBtn.disabled = !api.canEdit;
         function paintInkWell() {
             var color = session.ink || '#172b4d';
-            strokeSq.style.borderColor = color;
-            if (session.inkFill) {
-                fillSq.style.background = color;
-                fillSq.classList.remove('is-none');
-            } else {
-                fillSq.style.background = '#fff';
-                fillSq.classList.add('is-none');
-            }
+            inkBtn.style.background = color;
+            inkBtn.style.borderColor = color;
+            paintAims();
         }
-        function toggleInk() {
+        inkBtn.addEventListener('click', function (event) {
+            event.stopPropagation();
+            if (!api.canEdit) return;
             palette.classList.toggle('is-open');
-        }
-        strokeSq.addEventListener('click', function (event) {
-            event.stopPropagation();
-            toggleInk();
         });
-        fillSq.addEventListener('click', function (event) {
-            event.stopPropagation();
-            toggleInk();
-        });
-        inkWell.appendChild(strokeSq);
-        inkWell.appendChild(fillSq);
-        inkWell.appendChild(palette);
-        tools.appendChild(el('div', 'asset-tree-scheme-rail-spacer'));
-        tools.appendChild(inkWell);
+        colorWrap.appendChild(inkBtn);
+        colorWrap.appendChild(palette);
+        control.appendChild(colorWrap);
         paintInkWell();
         var thickWrap = el('label', 'asset-tree-scheme-tool-field', api.t('schemeThickness'));
         var thickInput = el('input');
@@ -1130,7 +1133,7 @@
             if (windowMenu.style.display === 'none') return;
             if (windowMenu.contains(event.target) || event.target === windowsBtn) return;
             windowMenu.style.display = 'none';
-            if (inkWell && !inkWell.contains(event.target)) palette.classList.remove('is-open');
+            if (colorWrap && !colorWrap.contains(event.target)) palette.classList.remove('is-open');
         });
         host.appendChild(windowMenu);
 
@@ -2135,20 +2138,28 @@
             return null;
         }
 
-        function paintSelection(color) {
+        function paintSelection(color, target) {
             var objects = selectedObjects().filter(function (obj) { return mutableObject(obj); });
             if (!objects.length || !/^#[0-9a-fA-F]{6}$/.test(color || '')) return;
+            var aim = target || session.inkTarget || 'both';
             remember();
             objects.forEach(function (obj) {
                 if (!obj.type && obj.points) {
-                    obj.color = color;
+                    if (aim !== 'fill') obj.color = color;
                     return;
                 }
-                obj.color = color;
-                if (obj.type === 'wall' || obj.type === 'symbol' || obj.type === 'asset') obj.fill = color;
-                else if (session.inkFill && (obj.type === 'rect' || obj.type === 'ellipse' || obj.type === 'polyline')) {
-                    obj.fill = color;
-                    if (obj.type === 'polyline') obj.closed = true;
+                if (aim === 'stroke' || aim === 'both') obj.color = color;
+                if (aim === 'fill' || aim === 'both') {
+                    if (obj.type === 'wall' || obj.type === 'symbol' || obj.type === 'asset' || obj.type === 'room') {
+                        obj.fill = color;
+                    } else if (obj.type === 'rect' || obj.type === 'ellipse' || obj.type === 'polyline') {
+                        obj.fill = color;
+                        if (obj.type === 'polyline') obj.closed = true;
+                    } else if (!obj.type) {
+                        obj.fill = color;
+                    }
+                } else if (aim === 'stroke' && (obj.type === 'wall' || obj.type === 'symbol' || obj.type === 'asset') && session.inkFill) {
+                    // stroke-only: leave fill as is
                 }
             });
             renderProps();
@@ -4140,14 +4151,26 @@
             var covered = coveredArea(outline);
             if (!(material > 0) || covered > material * 1.65 || covered < material * 0.2) return false;
             var base = ctx.globalAlpha == null ? 1 : ctx.globalAlpha;
-            for (i = 0; i < walls.length; i++) drawWall(ctx, wallPainted(walls[i], base), floor, 'body');
-            for (i = 0; i < walls.length; i++) drawWall(ctx, wallPainted(walls[i], base), floor, 'hatch');
+            for (i = 0; i < ready.length; i++) {
+                var packed = ready[i];
+                var group = packed.group;
+                var loops = packed.loops;
+                ctx.save();
+                ctx.globalAlpha = base * group.opacity;
+                ctx.fillStyle = group.fill || '#eef2f6';
+                ctx.beginPath();
+                var r;
+                for (r = 0; r < loops.length; r++) addRing(ctx, loops[r]);
+                if (ctx.fill) ctx.fill('evenodd');
+                if (group.hatch !== 'none') hatch(ctx, loops, group.hatch || 'diagonal', group.color || '#97a0af');
+                ctx.restore();
+            }
             ctx.save();
             ctx.globalAlpha = base * groups[0].opacity;
             ctx.strokeStyle = groups[0].color;
             ctx.lineWidth = 1.2;
             ctx.lineJoin = 'miter';
-            ctx.miterLimit = 2;
+            ctx.miterLimit = 4;
             ctx.lineCap = 'butt';
             ctx.beginPath();
             for (i = 0; i < outline.length; i++) addRing(ctx, outline[i]);
