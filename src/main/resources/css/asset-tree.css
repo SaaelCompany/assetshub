@@ -4487,14 +4487,14 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
 .asset-tree-backdrop button.asset-tree-place-pick-row {
     display: flex !important;
     visibility: visible !important;
-    align-items: flex-start;
+    align-items: stretch;
     justify-content: flex-start;
     gap: 0;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     margin: 0;
-    padding: 7px 10px !important;
+    padding: 6px 10px 6px 8px !important;
     border: 0 !important;
     border-bottom: 1px solid #f4f5f7 !important;
     border-radius: 0;
@@ -4520,16 +4520,47 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
     color: #0747a6 !important;
 }
 
+#asset-tree-app button.asset-tree-place-pick-row.is-top,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-top {
+    background: #fafbfc !important;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row.is-top:hover,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-top:hover {
+    background: #f4f5f7 !important;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row.is-top.is-selected,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-top.is-selected {
+    background: #deebff !important;
+}
+
 #asset-tree-app button.asset-tree-place-pick-row.is-top .asset-tree-place-pick-name,
 .asset-tree-backdrop button.asset-tree-place-pick-row.is-top .asset-tree-place-pick-name {
-    font-weight: 600;
+    font-weight: 700;
+}
+
+.asset-tree-place-pick-gap {
+    flex: 0 0 auto;
+    position: relative;
+    align-self: stretch;
+    margin-right: 8px;
+    box-sizing: border-box;
+    border-right: 2px solid #dfe1e6;
+}
+
+#asset-tree-app button.asset-tree-place-pick-row.is-selected .asset-tree-place-pick-gap,
+.asset-tree-backdrop button.asset-tree-place-pick-row.is-selected .asset-tree-place-pick-gap {
+    border-right-color: #4c9aff;
 }
 
 .asset-tree-place-pick-body {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    padding-top: 1px;
 }
 
 .asset-tree-place-pick-name {
@@ -4549,6 +4580,10 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
 .asset-tree-backdrop button.asset-tree-place-pick-row.is-selected .asset-tree-place-pick-path {
     color: #0747a6;
     opacity: 0.8;
+}
+
+.asset-tree-place-pick-list.is-filtered .asset-tree-place-pick-gap {
+    display: none;
 }
 
 .asset-tree-import-summary {

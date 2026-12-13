@@ -10590,23 +10590,32 @@
 
         function paint() {
             var q = (search.value || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+            var filtering = !!q;
             list.innerHTML = '';
+            list.className = 'asset-tree-place-pick-list' + (filtering ? ' is-filtered' : '');
             options.forEach(function (opt) {
                 if (q) {
                     var hay = ((opt.name || '') + ' ' + (opt.path || '') + ' ' + (opt.parentPath || '')).toLowerCase();
                     if (hay.indexOf(q) < 0) return;
                 }
+                var depth = opt.depth || 0;
                 var row = el('button', 'asset-tree-place-pick-row'
                     + (String(opt.value) === String(hidden.value) ? ' is-selected' : '')
-                    + (opt.depth === 0 ? ' is-top' : ''));
+                    + (depth === 0 ? ' is-top' : ''));
                 row.type = 'button';
                 row.setAttribute('role', 'option');
-                row.setAttribute('data-depth', String(opt.depth || 0));
-                row.style.paddingLeft = (10 + (opt.depth || 0) * 16) + 'px';
+                row.setAttribute('data-depth', String(depth));
                 if (disabled) row.disabled = true;
+                if (!filtering && depth > 0) {
+                    var gap = el('span', 'asset-tree-place-pick-gap');
+                    gap.style.width = (depth * 18) + 'px';
+                    gap.setAttribute('aria-hidden', 'true');
+                    row.appendChild(gap);
+                }
                 var body = el('span', 'asset-tree-place-pick-body');
                 body.appendChild(el('span', 'asset-tree-place-pick-name', opt.name || ''));
-                if (opt.parentPath) {
+                /* Path only while searching — nest indent already shows structure. */
+                if (filtering && opt.parentPath) {
                     body.appendChild(el('span', 'asset-tree-place-pick-path', opt.parentPath));
                 }
                 row.appendChild(body);
