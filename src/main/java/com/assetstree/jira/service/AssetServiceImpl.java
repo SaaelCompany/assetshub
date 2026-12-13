@@ -298,6 +298,7 @@ import com.assetstree.jira.model.TniComputer;
 import com.assetstree.jira.model.TniAddress;
 import com.assetstree.jira.model.TniDirectory;
 import com.assetstree.jira.model.TniRange;
+import com.assetstree.jira.model.PlaceMarks;
 import com.assetstree.jira.model.PlaceMol;
 import com.assetstree.jira.model.TniSame;
 import com.assetstree.jira.model.TniSites;
@@ -315,6 +316,7 @@ import com.assetstree.jira.web.PortalRequestForm;
 import com.assetstree.jira.model.StatusSummary;
 import com.assetstree.jira.model.TrashBin;
 import com.assetstree.jira.model.TreeLogic;
+import com.assetstree.jira.model.TreeMode;
 import com.assetstree.jira.model.TypeDraft;
 import com.assetstree.jira.model.TypeIcons;
 import com.assetstree.jira.web.UiCatalog;
@@ -1109,6 +1111,7 @@ public class AssetServiceImpl implements AssetService {
                 if (draft.getExternalId() != null && !draft.getExternalId().trim().isEmpty()) {
                     entity.setExternalKey(draft.getExternalId().trim());
                 }
+                writePlaceLook(entity, type, draft);
                 entity.save();
                 replaceAttributes(entity, draft.getAttributes());
                 AssetEntity[] rows = assetsIn(project.getKey());
@@ -1213,6 +1216,7 @@ public class AssetServiceImpl implements AssetService {
                 entity.setStatus(newStatus);
                 entity.setCustodianKey(newCustodian);
                 entity.setIssuedKey(newIssued);
+                writePlaceLook(entity, type, draft);
                 entity.setUpdated(new Date());
                 entity.setUpdatedBy(user.getKey());
                 entity.save();
@@ -6090,6 +6094,8 @@ public class AssetServiceImpl implements AssetService {
     public ProjectViewDto saveProjectView(ApplicationUser user, String projectKey, ProjectViewDto draft) {
         final Project project = requireArrangeProject(user, projectKey);
         final Boolean tree = draft == null ? null : draft.getTreeObjects();
+        final Boolean types = draft == null ? null : draft.getTreeTypes();
+        final Boolean placeIcons = draft == null ? null : draft.getTreePlaceIcons();
         final List<String> columns = draft == null || draft.getColumns() == null ? null : ViewColumns.clean(draft.getColumns());
         final List<String> modules = lockTni(user, project, draft == null ? null : draft.getModules());
         return ao().executeInTransaction(new TransactionCallback<ProjectViewDto>() {
@@ -6101,8 +6107,8 @@ public class AssetServiceImpl implements AssetService {
                             new DBParam("PROJECT_KEY", project.getKey()),
                             new DBParam("TREE_MODE", Integer.valueOf(0)));
                 }
-                if (tree != null) {
-                    row.setTreeMode(tree.booleanValue() ? 1 : 0);
+                if (tree != null || types != null || placeIcons != null) {
+                    row.setTreeMode(TreeMode.change(row.getTreeMode(), tree, types, placeIcons));
                 }
                 if (columns != null) {
                     row.setColumnList(ViewColumns.join(columns));
@@ -6122,7 +6128,9 @@ public class AssetServiceImpl implements AssetService {
 
     private ProjectViewDto viewDto(ProjectViewEntity row) {
         ProjectViewDto saved = new ProjectViewDto();
-        saved.setTreeObjects(Boolean.valueOf(row != null && row.getTreeMode() == 1));
+        saved.setTreeObjects(Boolean.valueOf(row != null && TreeMode.objectsOn(row.getTreeMode())));
+        saved.setTreeTypes(Boolean.valueOf(row == null || TreeMode.typesOn(row.getTreeMode())));
+        saved.setTreePlaceIcons(Boolean.valueOf(row == null || TreeMode.placeIconsOn(row.getTreeMode())));
         saved.setColumns(row == null ? new ArrayList<String>() : ViewColumns.split(row.getColumnList()));
         saved.setModules(row == null ? new ArrayList<String>() : ProjectModules.split(row.getModuleList()));
         saved.setSetup(namedAudience(ModuleSetup.read(row == null ? "" : row.getOptionList())));
@@ -6219,7 +6227,9 @@ public class AssetServiceImpl implements AssetService {
         }
         for (ProjectDto project : projects) {
             ProjectViewEntity row = stored.get(project.getKey());
-            project.setTreeObjects(row != null && row.getTreeMode() == 1);
+            project.setTreeObjects(row != null && TreeMode.objectsOn(row.getTreeMode()));
+            project.setTreeTypes(row == null || TreeMode.typesOn(row.getTreeMode()));
+            project.setTreePlaceIcons(row == null || TreeMode.placeIconsOn(row.getTreeMode()));
             project.setColumns(row == null ? new ArrayList<String>() : ViewColumns.split(row.getColumnList()));
             project.setModules(row == null ? new ArrayList<String>() : ProjectModules.split(row.getModuleList()));
             project.setSetup(namedAudience(ModuleSetup.read(row == null ? "" : row.getOptionList())));
@@ -11505,14 +11515,15 @@ public class AssetServiceImpl implements AssetService {
         dto.setIssued(profile(entity.getIssuedKey()));
         dto.setAuthor(profile(entity.getCreatedBy()));
         AssetTypeDto type = types.get(entity.getTypeKey());
+        boolean location = type != null && type.isLocation();
         if (type != null) {
             dto.setTypeLabel(type.getLabel());
-            dto.setColor(type.getColor());
-            dto.setIcon(type.getIcon());
+            dto.setColor(PlaceMarks.color(markColorOf(entity), type.getColor()));
+            dto.setIcon(PlaceMarks.icon(markIconOf(entity), type.getIcon(), location));
         } else {
             dto.setTypeLabel(entity.getTypeKey());
-            dto.setColor("#5D6B82");
-            dto.setIcon(TypeIcons.DEFAULT_OBJECT);
+            dto.setColor(PlaceMarks.color(markColorOf(entity), null));
+            dto.setIcon(PlaceMarks.icon(markIconOf(entity), null, false));
         }
         dto.setAttributes(attributeDtos(type, attributes));
         List<ServicePlanEntity> plans = plansOfSafe(entity.getID(), planIndex);
@@ -11536,6 +11547,36 @@ public class AssetServiceImpl implements AssetService {
             dto.setPingExempt(watch != null && watch.getExempt() != 0);
         }
         return dto;
+    }
+
+    private void writePlaceLook(AssetEntity entity, AssetTypeEntity type, AssetDraft draft) {
+        if (entity == null || type == null || !type.isLocation() || draft == null) {
+            return;
+        }
+        String icon = PlaceMarks.storeIcon(draft.getIcon());
+        if (icon != null) {
+            entity.setMarkIcon(icon);
+        }
+        String color = PlaceMarks.storeColor(draft.getColor());
+        if (color != null) {
+            entity.setMarkColor(color);
+        }
+    }
+
+    private String markIconOf(AssetEntity entity) {
+        try {
+            return entity.getMarkIcon();
+        } catch (RuntimeException error) {
+            return null;
+        }
+    }
+
+    private String markColorOf(AssetEntity entity) {
+        try {
+            return entity.getMarkColor();
+        } catch (RuntimeException error) {
+            return null;
+        }
     }
 
     private void logActivity(int assetId, String authorKey, String kind, String field, String oldValue, String newValue) {

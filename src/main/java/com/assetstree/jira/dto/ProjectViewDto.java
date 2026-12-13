@@ -7,6 +7,8 @@ import java.util.List;
 @XmlAccessorType(XmlAccessType.PROPERTY)
 public class ProjectViewDto {
     private Boolean treeObjects;
+    private Boolean treeTypes;
+    private Boolean treePlaceIcons;
     private List<String> columns;
     private List<String> modules;
     private ModuleSetupDto setup;
@@ -17,6 +19,22 @@ public class ProjectViewDto {
 
     public void setTreeObjects(Boolean treeObjects) {
         this.treeObjects = treeObjects;
+    }
+
+    public Boolean getTreeTypes() {
+        return treeTypes;
+    }
+
+    public void setTreeTypes(Boolean treeTypes) {
+        this.treeTypes = treeTypes;
+    }
+
+    public Boolean getTreePlaceIcons() {
+        return treePlaceIcons;
+    }
+
+    public void setTreePlaceIcons(Boolean treePlaceIcons) {
+        this.treePlaceIcons = treePlaceIcons;
     }
 
     public List<String> getColumns() {

@@ -815,13 +815,42 @@
         }
 
         function searchBlob(node) {
-            return ((node && node.search) || '') + ' ' + ((node && node.objectKey) || '');
+            return [optionText(node), node && node.name, node && node.search, node && node.objectKey].join(' ');
+        }
+
+        function foldSearch(value) {
+            return String(value || '').toUpperCase().replace(/Ё/g, 'Е');
+        }
+
+        function matcherTerm(term) {
+            if (term == null) return '';
+            if (typeof term === 'string') return term;
+            if (typeof term === 'object') return term.term || term.text || '';
+            return String(term);
+        }
+
+        function matcherLabel(text, option) {
+            if (typeof text === 'string') return text;
+            if (text && typeof text === 'object') return text.text || text.label || '';
+            if (option && option.text) return option.text;
+            if (option && option.textContent) return option.textContent;
+            return '';
+        }
+
+        function matcherExtra(option, text) {
+            var source = option;
+            if (source && source.jquery) source = source[0];
+            if (text && typeof text === 'object' && text.element) source = text.element;
+            if (source && source.jquery) source = source[0];
+            var extra = '';
+            if (source && source.getAttribute) extra = source.getAttribute('data-search') || '';
+            if (!extra && source && source.value && searchByValue[source.value]) extra = searchByValue[source.value];
+            return extra;
         }
 
         function nodeMatches(node, term) {
             if (!term) return true;
-            var hay = (optionText(node) + ' ' + searchBlob(node)).toLowerCase();
-            return hay.indexOf(term) !== -1;
+            return foldSearch(optionText(node) + ' ' + searchBlob(node)).indexOf(foldSearch(term)) !== -1;
         }
 
         function anchorId(id) {
@@ -895,22 +924,19 @@
             if (neighbour && AJS.$(neighbour.select).data) {
                 var api = AJS.$(neighbour.select).data('select2');
                 if (api && api.opts) {
-                    if (typeof api.opts.minimumResultsForSearch !== 'undefined') opts.minimumResultsForSearch = api.opts.minimumResultsForSearch;
-                    if (api.opts.dropdownCssClass) opts.dropdownCssClass = api.opts.dropdownCssClass;
                     if (api.opts.containerCssClass) opts.containerCssClass = api.opts.containerCssClass;
                 }
                 var width = neighbour.box.getBoundingClientRect().width;
                 if (width >= 8) opts.width = Math.round(width) + 'px';
             }
             opts.matcher = function (term, text, option) {
-                var extra = '';
-                var source = option;
-                if (source && source.jquery) source = source[0];
-                if (source && source.getAttribute) extra = source.getAttribute('data-search') || '';
-                if (!extra && source && source.value && searchByValue[source.value]) extra = searchByValue[source.value];
-                var hay = (text || '') + ' ' + extra;
-                if (!term) return true;
-                return hay.toUpperCase().indexOf(String(term).toUpperCase()) >= 0;
+                var needle = matcherTerm(term);
+                var hay = foldSearch(matcherLabel(text, option) + ' ' + matcherExtra(option, text));
+                var hit = !needle || hay.indexOf(foldSearch(needle)) >= 0;
+                if (term && typeof term === 'object' && text && typeof text === 'object') {
+                    return hit ? text : null;
+                }
+                return hit;
             };
             var $select = AJS.$(select);
             try {
@@ -926,11 +952,21 @@
             }
             function markDrop(dropdown, width) {
                 if (!dropdown || dropdown.nodeType !== 1) return;
-                if ((' ' + dropdown.className + ' ').indexOf(' asset-tree-portal-drop ') === -1) {
+                var cls = ' ' + dropdown.className + ' ';
+                if (cls.indexOf(' asset-tree-portal-drop ') === -1) {
                     dropdown.className += ' asset-tree-portal-drop';
+                }
+                dropdown.className = dropdown.className.replace(/\bselect2-search-hidden\b/g, '');
+                if ((' ' + dropdown.className + ' ').indexOf(' select2-with-searchbox ') === -1) {
+                    dropdown.className += ' select2-with-searchbox';
                 }
                 dropdown.setAttribute('data-asset-tree-drop', '1');
                 dropdown.style.setProperty('--asset-tree-drop-width', width + 'px');
+                var search = dropdown.querySelector('.select2-search input');
+                if (search) {
+                    search.removeAttribute('aria-hidden');
+                    if (!search.getAttribute('placeholder')) search.setAttribute('placeholder', phrase('find'));
+                }
             }
             function alignDropdown() {
                 var api = $select.data('select2');
@@ -1011,7 +1047,13 @@
                     hookPosition($select.data('select2'));
                     alignDropdown();
                     window.setTimeout(alignDropdown, 0);
-                    window.setTimeout(alignDropdown, 50);
+                    window.setTimeout(function () {
+                        alignDropdown();
+                        var api = $select.data('select2');
+                        var drop = nodeOf(api && api.dropdown);
+                        var search = drop && drop.querySelector('.select2-search input');
+                        if (search && typeof search.focus === 'function') search.focus();
+                    }, 50);
                 });
             }
             hookPosition($select.data('select2'));
@@ -1151,7 +1193,7 @@
                     var option = el('option', null, optionText(node));
                     option.value = String(node.id);
                     option.setAttribute('data-asset-id', String(node.id));
-                    if (blob) option.setAttribute('data-search', blob);
+                    option.setAttribute('data-search', blob);
                     if (chosen) option.selected = true;
                     select.appendChild(option);
                 });

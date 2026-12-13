@@ -35,6 +35,8 @@ public class ProjectDto {
     private String editPlaces;
     private String assetKey;
     private boolean treeObjects;
+    private boolean treeTypes = true;
+    private boolean treePlaceIcons = true;
     private List<String> columns = new ArrayList<String>();
     private List<String> modules = new ArrayList<String>();
     private ModuleSetupDto setup;
@@ -199,6 +201,22 @@ public class ProjectDto {
 
     public void setTreeObjects(boolean treeObjects) {
         this.treeObjects = treeObjects;
+    }
+
+    public boolean isTreeTypes() {
+        return treeTypes;
+    }
+
+    public void setTreeTypes(boolean treeTypes) {
+        this.treeTypes = treeTypes;
+    }
+
+    public boolean isTreePlaceIcons() {
+        return treePlaceIcons;
+    }
+
+    public void setTreePlaceIcons(boolean treePlaceIcons) {
+        this.treePlaceIcons = treePlaceIcons;
     }
 
     public List<String> getColumns() {

@@ -846,6 +846,19 @@
         };
     }
 
+    /* Place look: this site's icon/color when set, otherwise the type. */
+    function lookFor(asset) {
+        var type = typeFor(asset);
+        if (!asset) return type;
+        return {
+            typeKey: type.typeKey,
+            label: type.label,
+            location: type.location,
+            color: asset.color || type.color || '#5D6B82',
+            icon: iconShape(asset.icon) ? asset.icon : iconKeyOf(type)
+        };
+    }
+
     function builtinStatusLabel(status) {
         if (status === 'in_stock') return t('statusStock');
         if (status === 'in_use' || status === 'active') return t('statusInUse');
@@ -3713,9 +3726,10 @@
 
     function appendLevel(container, parentId, visible, matches) {
         hierarchySorted(treeChildren(parentId, visible), 'asset').forEach(function (asset) {
-            var groups = isFolder(asset) ? typeGroupsFor(asset.id) : [];
+            var groups = isFolder(asset) && treeTypesOn() ? typeGroupsFor(asset.id) : [];
             var kids = treeChildren(asset.id, visible);
-            var expandable = !!(kids.length || groups.length);
+            var loose = isFolder(asset) && !treeTypesOn() ? placeTreeObjects(asset.id, visible) : [];
+            var expandable = !!(kids.length || groups.length || loose.length);
             var branch = el('div', 'asset-tree-branch');
             var row = el('div', 'asset-tree-row');
             row.setAttribute('role', 'treeitem');
@@ -3739,8 +3753,11 @@
                 rememberExpanded();
                 renderNodes();
             });
-            var name = el('span', 'asset-tree-name', asset.name);
+            row.classList.add('is-place');
+            var name = el('span', 'asset-tree-name');
             name.title = asset.name;
+            if (treePlaceIconsOn()) name.appendChild(typeTile(lookFor(asset), 'sm'));
+            name.appendChild(document.createTextNode(asset.name));
             row.appendChild(chevron);
             row.appendChild(name);
             if (asset.secret) row.appendChild(el('span', 'asset-tree-secret', t('secretBadge')));
@@ -3786,9 +3803,15 @@
             });
         }
         if (parentId && byId()[parentId] && isFolder(byId()[parentId])) {
-            hierarchySorted(typeGroupsFor(parentId), 'type').forEach(function (type) {
-                container.appendChild(typeGroupRow(parentId, type));
-            });
+            if (treeTypesOn()) {
+                hierarchySorted(typeGroupsFor(parentId), 'type').forEach(function (type) {
+                    container.appendChild(typeGroupRow(parentId, type));
+                });
+            } else {
+                hierarchySorted(placeTreeObjects(parentId, visible), 'asset').forEach(function (asset) {
+                    container.appendChild(objectTreeRow(asset));
+                });
+            }
         }
     }
 
@@ -4133,6 +4156,61 @@
     function treeObjectsOn() {
         var project = currentProject();
         return !!(project && project.treeObjects);
+    }
+
+    function treeTypesOn() {
+        var project = currentProject();
+        return !project || project.treeTypes !== false;
+    }
+
+    function treePlaceIconsOn() {
+        var project = currentProject();
+        return !project || project.treePlaceIcons !== false;
+    }
+
+    function placeTreeObjects(placeId, visible) {
+        if (!treeObjectsOn()) return [];
+        var objects = childrenOf(placeId).filter(function (asset) {
+            if (isFolder(asset)) return false;
+            if (visible && !visible[asset.id]) return false;
+            return true;
+        });
+        if (objects.length && projectFiltering()) {
+            objects = objects.filter(function (asset) { return assetMatches(asset); });
+        }
+        return objects;
+    }
+
+    function treeCheckRow(labelKey, hintKey, checked, allowed, onChange) {
+        var row = el('label', 'asset-tree-check-row');
+        var box = el('input');
+        box.type = 'checkbox';
+        box.checked = !!checked;
+        box.disabled = !allowed;
+        if (!allowed) box.setAttribute('data-disabled', '1');
+        box.setAttribute('aria-label', t(labelKey));
+        box.addEventListener('change', function () {
+            onChange(box);
+        });
+        row.appendChild(box);
+        var text = el('span');
+        text.appendChild(el('strong', null, t(labelKey)));
+        text.appendChild(tipText(t(hintKey)));
+        row.appendChild(text);
+        return row;
+    }
+
+    function applyTreeView(payload) {
+        var project = currentProject();
+        if (!project || !payload) return;
+        if (payload.treeObjects != null) project.treeObjects = !!payload.treeObjects;
+        if (payload.treeTypes != null) project.treeTypes = payload.treeTypes !== false;
+        if (payload.treePlaceIcons != null) project.treePlaceIcons = payload.treePlaceIcons !== false;
+        if (!treeTypesOn() && state.typeGroup) {
+            state.selectedId = state.typeGroup.placeId;
+            state.typeGroup = null;
+            state.pane = 'list';
+        }
     }
 
     function objectTreeRow(asset) {
@@ -5328,6 +5406,88 @@
         return picker;
     }
 
+    function openLookModal(look, onApply) {
+        var icon = (look && look.icon) || DEFAULT_PLACE_ICON;
+        var color = (look && look.color) || PALETTE[0];
+        openModal(function (dialog) {
+            dialog.classList.add('is-wide');
+            dialog.appendChild(el('h2', null, t('placeIconTitle')));
+            dialog.appendChild(tipText(t('placeIconHint')));
+            var icons = iconPicker(icon, color, function (key) { icon = key; });
+            var colors = colorSwatches(color, function (next) {
+                color = next;
+                icons.paint(next);
+            });
+            var body = el('div', 'asset-tree-appearance');
+            body.appendChild(field(t('color'), colors, true));
+            body.appendChild(field(t('icon'), icons, true));
+            dialog.appendChild(body);
+            var actions = el('div', 'asset-tree-dialog-actions is-footer');
+            actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', function () { closeModal(); }));
+            actions.appendChild(button(t('save'), 'asset-tree-btn primary', function () {
+                if (onApply) onApply({ icon: icon, color: color });
+                closeModal();
+            }));
+            dialog.appendChild(actions);
+        });
+    }
+
+    function lookPreview(look, onChange, disabled) {
+        var stateLook = {
+            icon: (look && look.icon) || DEFAULT_PLACE_ICON,
+            color: (look && look.color) || PALETTE[0],
+            label: look && look.label
+        };
+        var box = el('div', 'asset-tree-look-preview');
+        var tileHold = el('span');
+        function paint() {
+            tileHold.innerHTML = '';
+            tileHold.appendChild(typeTile(stateLook, 'lg'));
+        }
+        paint();
+        box.appendChild(tileHold);
+        if (!disabled) {
+            box.appendChild(button(t('placeIconChange'), 'asset-tree-btn', function () {
+                openLookModal(stateLook, function (next) {
+                    stateLook.icon = next.icon;
+                    stateLook.color = next.color;
+                    paint();
+                    if (onChange) onChange(stateLook);
+                });
+            }));
+        }
+        box.set = function (icon, color) {
+            stateLook.icon = icon || DEFAULT_PLACE_ICON;
+            stateLook.color = color || PALETTE[0];
+            paint();
+        };
+        return box;
+    }
+
+    function savePlaceLook(asset, look) {
+        if (!asset || !look) return;
+        ajax('PUT', '/assets/' + asset.id, {
+            name: asset.name,
+            projectKey: state.projectKey || asset.projectKey,
+            typeKey: asset.typeKey,
+            status: asset.status || 'in_stock',
+            description: asset.description || '',
+            custodianKey: asset.custodian && asset.custodian.userKey ? asset.custodian.userKey : '',
+            issuedKey: asset.issued && asset.issued.userKey ? asset.issued.userKey : '',
+            icon: look.icon,
+            color: look.color
+        }, function (status, payload) {
+            if (status < 200 || status >= 300) {
+                notify((payload && payload.message) || t('errorTitle'));
+                return;
+            }
+            reloadTree(function () {
+                selectAsset(asset.id, true);
+                notify(t('saved'));
+            });
+        });
+    }
+
     function toolButton(label, icon, onClick) {
         var node = button('', 'asset-tree-tool', onClick);
         node.appendChild(toolIcon(icon));
@@ -5585,7 +5745,24 @@
         var aside = el('aside', 'asset-tree-request-aside');
 
         main.appendChild(issueCrumb(full));
-        main.appendChild(el('h1', 'asset-tree-issue-title', asset.name || ''));
+        var heading = el('h1', 'asset-tree-issue-title');
+        if (treePlaceIconsOn()) {
+            if (mayEdit(asset)) {
+                var lookBtn = el('button', 'asset-tree-look-open');
+                lookBtn.type = 'button';
+                lookBtn.title = t('placeIconChange');
+                lookBtn.setAttribute('aria-label', t('placeIconChange'));
+                lookBtn.appendChild(typeTile(lookFor(asset), 'lg'));
+                lookBtn.addEventListener('click', function () {
+                    openLookModal(lookFor(full), function (next) { savePlaceLook(full, next); });
+                });
+                heading.appendChild(lookBtn);
+            } else {
+                heading.appendChild(typeTile(lookFor(asset), 'lg'));
+            }
+        }
+        heading.appendChild(document.createTextNode(asset.name || ''));
+        main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
         if (mayEdit(asset)) {
             ops.appendChild(toolButton(t('edit'), 'edit', function () {
@@ -5605,9 +5782,17 @@
             ops.appendChild(toolButton(t('addHere'), 'plus', function () {
                 openCreate(asset.id);
             }));
+            var more = [{
+                icon: 'image',
+                label: t('icon'),
+                onClick: function () {
+                    openLookModal(lookFor(full), function (next) { savePlaceLook(full, next); });
+                }
+            }];
             if (mayRemove(full)) {
-                ops.appendChild(moreMenu([{ icon: 'trash', label: t('trashMove'), danger: true, onClick: function () { openDelete(full); } }]));
+                more.push({ icon: 'trash', label: t('trashMove'), danger: true, onClick: function () { openDelete(full); } });
             }
+            ops.appendChild(moreMenu(more));
         }
         if (state.acts.secret) {
             ops.appendChild(toolButton(full.secret ? t('secretPlaceOff') : t('secretPlace'), full.secret ? 'eye' : 'lock', function () {
@@ -5635,7 +5820,7 @@
                 places.appendChild(linkLine(place.name, place.typeLabel || typeOf(place.typeKey).label || '', function () {
                     state.pane = 'list';
                     selectAsset(place.id);
-                }, typeOf(place.typeKey).color, typeOf(place.typeKey)));
+                }, lookFor(place).color, lookFor(place)));
             });
             main.appendChild(moduleBlock(t('placeInside'), places, cardCollapsed('inside', false), null, 'inside'));
         }
@@ -5713,7 +5898,8 @@
 
     function linkLine(label, summary, onClick, color, type) {
         var row = el('div', 'asset-tree-issue');
-        row.appendChild(type && type.typeKey ? typeTile(type, 'sm') : issueMark(color));
+        var showTile = type && type.typeKey && (!type.location || treePlaceIconsOn());
+        row.appendChild(showTile ? typeTile(type, 'sm') : issueMark(color));
         var title = button(label, 'asset-tree-linkish', onClick);
         row.appendChild(title);
         if (summary) row.appendChild(el('span', 'asset-tree-issuelink-summary', summary));
@@ -7220,6 +7406,10 @@
     function revealEquipmentType(asset) {
         if (!asset || isFolder(asset) || !asset.parentId || !asset.typeKey) return;
         state.expanded[asset.parentId] = true;
+        if (!treeTypesOn()) {
+            rememberExpanded();
+            return;
+        }
         var type = typeOf(asset.typeKey);
         var rootKey = parentKeyOf(type) || asset.typeKey;
         state.expanded[typeExpandKey(asset.parentId, rootKey)] = true;
@@ -10230,6 +10420,24 @@
         aside.appendChild(field(t('type'), selectBox('asset-field-type', placePage
             ? state.types.map(function (type) { return { value: type.typeKey, label: type.label }; })
             : equipmentTypeOptions(asset.typeKey), asset.typeKey, !state.canEdit)));
+        if (placePage) {
+            var look = lookFor(asset);
+            var iconHold = input('asset-field-icon', look.icon || '', !state.canEdit);
+            iconHold.type = 'hidden';
+            var colorHold = input('asset-field-color', look.color || '', !state.canEdit);
+            colorHold.type = 'hidden';
+            var lookBox = el('div', 'asset-tree-appearance');
+            var placeLookPreview = lookPreview(look, function (next) {
+                iconHold.value = next.icon;
+                colorHold.value = next.color;
+                state.dirty = true;
+            }, !state.canEdit);
+            lookBox.appendChild(field(t('icon'), placeLookPreview, true));
+            lookBox.appendChild(tipText(t('placeIconHint')));
+            lookBox.appendChild(iconHold);
+            lookBox.appendChild(colorHold);
+            aside.appendChild(lookBox);
+        }
         if (!placePage) {
             aside.appendChild(field(t('status'), selectBox('asset-field-status', statusChoices(), asset.status, !state.canEdit)));
         }
@@ -10268,6 +10476,15 @@
         if (typeSelect) {
             typeSelect.addEventListener('change', function () {
                 paintAssetFields(attrList, typeSelect.value, collectAttributes());
+                if (!placePage) return;
+                var next = typeOf(typeSelect.value);
+                var iconHold = document.getElementById('asset-field-icon');
+                var colorHold = document.getElementById('asset-field-color');
+                if (iconHold) iconHold.value = iconKeyOf(next);
+                if (colorHold) colorHold.value = next.color || PALETTE[0];
+                if (placeLookPreview && placeLookPreview.set) {
+                    placeLookPreview.set(iconHold.value, colorHold.value);
+                }
             });
         }
         } catch (error) {
@@ -11600,6 +11817,10 @@
             }()),
             attributes: collectAttributes(document.getElementById('asset-detail-form'))
         };
+        var iconBox = document.getElementById('asset-field-icon');
+        var colorBox = document.getElementById('asset-field-color');
+        if (iconBox) saved.icon = iconBox.value;
+        if (colorBox) saved.color = colorBox.value;
         if (approverKey !== null) saved.approverKey = approverKey;
         function sendSaved() {
             setBusy(true);
@@ -12327,6 +12548,22 @@
             var typeControl = el('select');
             typeControl.id = 'create-type';
             form.appendChild(field(t('type'), typeControl, true));
+            var placeColor = PALETTE[0];
+            var placeIcon = DEFAULT_PLACE_ICON;
+            var placeLookPreview = lookPreview({ icon: placeIcon, color: placeColor }, function (next) {
+                placeIcon = next.icon;
+                placeColor = next.color;
+            }, false);
+            var placeLook = el('div', 'asset-tree-appearance');
+            placeLook.appendChild(field(t('icon'), placeLookPreview, true));
+            placeLook.appendChild(tipText(t('placeIconHint')));
+            form.appendChild(placeLook);
+            function fillPlaceLookFromType() {
+                var type = typeOf(typeControl.value);
+                placeColor = type.color || PALETTE[0];
+                placeIcon = iconKeyOf(type) || DEFAULT_PLACE_ICON;
+                placeLookPreview.set(placeIcon, placeColor);
+            }
 
             var equipment = el('div');
             equipment.appendChild(field(t('status'), selectBox('create-status', statusChoices(), 'in_use', false), true));
@@ -12547,6 +12784,7 @@
                     modeHint.textContent = t('equipmentNodeHint');
                 }
                 paintSchema(creating ? [] : (values || []));
+                placeLook.hidden = kind !== 'place' || creating;
             }
 
             function draftValue(row) {
@@ -12670,7 +12908,7 @@
                     var placeBox = document.getElementById('create-place');
                     chosenParent = placeBox && placeBox.value ? parseInt(placeBox.value, 10) : null;
                 }
-                ajax('POST', '/assets', {
+                var body = {
                     name: document.getElementById('create-name').value,
                     projectKey: state.projectKey,
                     typeKey: typeKey,
@@ -12680,7 +12918,17 @@
                     issuedKey: place ? '' : (issued ? issued.value : ''),
                     parentId: chosenParent,
                     attributes: attributes
-                }, function (status, payload) {
+                };
+                if (place) {
+                    if (createdType) {
+                        body.icon = effectiveIcon();
+                        body.color = chosenColor;
+                    } else {
+                        body.icon = placeIcon || iconKeyOf(typeOf(typeKey));
+                        body.color = placeColor || typeOf(typeKey).color;
+                    }
+                }
+                ajax('POST', '/assets', body, function (status, payload) {
                     if (status < 200 || status >= 300) {
                         if (createdType) {
                             reloadTree(function () {
@@ -12819,6 +13067,7 @@
             typeControl.addEventListener('change', function () {
                 fieldForm.hidden = true;
                 sync();
+                if (kind === 'place' && !creatingNew()) fillPlaceLookFromType();
             });
             var initialType = '__new__';
             if (typeKey) {
@@ -12842,6 +13091,7 @@
             fillTypeControl(initialType);
             if (typeKey) typeControl.disabled = true;
             sync();
+            if (kind === 'place' && !creatingNew()) fillPlaceLookFromType();
             var actions = el('div', 'asset-tree-dialog-actions is-footer');
             actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', closeModal));
             actions.appendChild(button(t('create'), 'asset-tree-btn primary', createNode));
@@ -16617,29 +16867,58 @@
             });
             refreshExample();
             form.appendChild(example);
-            var treeWas = treeObjectsOn();
-            var treeRow = el('label', 'asset-tree-check-row asset-tree-tree-objects');
-            var tree = el('input');
-            tree.type = 'checkbox';
-            tree.id = 'asset-tree-tree-objects';
-            tree.checked = treeWas;
-            treeRow.appendChild(tree);
-            var treeText = el('span');
-            treeText.appendChild(el('strong', null, t('treeObjects')));
-            treeText.appendChild(tipText(t('treeObjectsHint')));
-            treeRow.appendChild(treeText);
-            form.appendChild(treeRow);
+            var objectsWas = treeObjectsOn();
+            var typesWas = treeTypesOn();
+            var placeIconsWas = treePlaceIconsOn();
+            var objectsRow = el('label', 'asset-tree-check-row asset-tree-tree-objects');
+            var objects = el('input');
+            objects.type = 'checkbox';
+            objects.id = 'asset-tree-tree-objects';
+            objects.checked = objectsWas;
+            objectsRow.appendChild(objects);
+            var objectsText = el('span');
+            objectsText.appendChild(el('strong', null, t('treeObjects')));
+            objectsText.appendChild(tipText(t('treeObjectsHint')));
+            objectsRow.appendChild(objectsText);
+            form.appendChild(objectsRow);
+            var typesRow = el('label', 'asset-tree-check-row asset-tree-tree-types');
+            var types = el('input');
+            types.type = 'checkbox';
+            types.id = 'asset-tree-tree-types';
+            types.checked = typesWas;
+            typesRow.appendChild(types);
+            var typesText = el('span');
+            typesText.appendChild(el('strong', null, t('treeTypes')));
+            typesText.appendChild(tipText(t('treeTypesHint')));
+            typesRow.appendChild(typesText);
+            form.appendChild(typesRow);
+            var placeIconsRow = el('label', 'asset-tree-check-row asset-tree-tree-place-icons');
+            var placeIcons = el('input');
+            placeIcons.type = 'checkbox';
+            placeIcons.id = 'asset-tree-tree-place-icons';
+            placeIcons.checked = placeIconsWas;
+            placeIconsRow.appendChild(placeIcons);
+            var placeIconsText = el('span');
+            placeIconsText.appendChild(el('strong', null, t('treePlaceIcons')));
+            placeIconsText.appendChild(tipText(t('treePlaceIconsHint')));
+            placeIconsRow.appendChild(placeIconsText);
+            form.appendChild(placeIconsRow);
             var actions = el('div', 'asset-tree-dialog-actions');
             var save = button(t('save'), 'asset-tree-btn primary', function () {
                 var keyChanged = assetKeyPreview(input.value) !== current;
-                var treeChanged = tree.checked !== treeWas;
+                var treeChanged = objects.checked !== objectsWas || types.checked !== typesWas
+                    || placeIcons.checked !== placeIconsWas;
                 function saveTree() {
                     if (!treeChanged) {
                         closeModal();
                         mount();
                         return;
                     }
-                    saveProjectView({ treeObjects: tree.checked }, function (ok) {
+                    saveProjectView({
+                        treeObjects: objects.checked,
+                        treeTypes: types.checked,
+                        treePlaceIcons: placeIcons.checked
+                    }, function (ok) {
                         if (ok === false) return;
                         closeModal();
                         mount();
@@ -17337,7 +17616,7 @@
             }
             var project = currentProject();
             if (project && payload) {
-                if (payload.treeObjects != null) project.treeObjects = !!payload.treeObjects;
+                applyTreeView(payload);
                 if (payload.columns) project.columns = payload.columns;
                 if (payload.modules) project.modules = payload.modules;
                 if (payload.setup) project.setup = payload.setup;
@@ -17660,25 +17939,27 @@
         }
         var treeCard = el('section', 'asset-tree-project-card');
         treeCard.appendChild(el('h3', 'asset-tree-settings-title', t('projectTreeTitle')));
-        var treeRow = el('label', 'asset-tree-check-row');
-        var tree = el('input');
-        tree.type = 'checkbox';
-        tree.checked = treeObjectsOn();
-        tree.disabled = !allowed;
-        if (!allowed) tree.setAttribute('data-disabled', '1');
-        tree.setAttribute('aria-label', t('treeObjects'));
-        tree.addEventListener('change', function () {
-            var want = tree.checked;
+        treeCard.appendChild(treeCheckRow('treeObjects', 'treeObjectsHint', treeObjectsOn(), allowed, function (box) {
+            var want = box.checked;
             saveProjectView({ treeObjects: want }, function (ok) {
-                if (ok === false) tree.checked = !want;
+                if (ok === false) box.checked = !want;
+                else renderNodes(true);
             });
-        });
-        treeRow.appendChild(tree);
-        var treeText = el('span');
-        treeText.appendChild(el('strong', null, t('treeObjects')));
-        treeText.appendChild(tipText(t('treeObjectsHint')));
-        treeRow.appendChild(treeText);
-        treeCard.appendChild(treeRow);
+        }));
+        treeCard.appendChild(treeCheckRow('treeTypes', 'treeTypesHint', treeTypesOn(), allowed, function (box) {
+            var want = box.checked;
+            saveProjectView({ treeTypes: want }, function (ok) {
+                if (ok === false) box.checked = !want;
+                else renderNodes(true);
+            });
+        }));
+        treeCard.appendChild(treeCheckRow('treePlaceIcons', 'treePlaceIconsHint', treePlaceIconsOn(), allowed, function (box) {
+            var want = box.checked;
+            saveProjectView({ treePlaceIcons: want }, function (ok) {
+                if (ok === false) box.checked = !want;
+                else renderNodes(true);
+            });
+        }));
 
         var photoCard = el('section', 'asset-tree-project-card');
         photoCard.appendChild(el('h3', 'asset-tree-settings-title', t('photoTitle')));
@@ -18422,7 +18703,25 @@
     function scheduleScopeId() {
         var selected = state.selectedId ? byId()[state.selectedId] : null;
         if (!selected) return 0;
+        if (!isFolder(selected) && selected.parentId) return selected.parentId;
         return selected.id;
+    }
+
+    function scheduleEquipment() {
+        function byName(left, right) {
+            return String(left.name || '').localeCompare(String(right.name || ''));
+        }
+        var selected = state.selectedId ? byId()[state.selectedId] : null;
+        if (selected && !isFolder(selected)) return [selected];
+        if (state.typeGroup && state.typeGroup.placeId) {
+            var group = state.typeGroup;
+            var typed = group.scope === 'under'
+                ? equipmentUnder(group.placeId).filter(function (asset) { return asset.typeKey === group.typeKey; })
+                : equipmentIn(group.placeId, group.typeKey);
+            return typed.slice().sort(byName);
+        }
+        if (selected && isFolder(selected)) return equipmentUnder(selected.id).slice().sort(byName);
+        return equipmentAssets();
     }
 
     function scheduleScopeLabel() {
@@ -20063,7 +20362,7 @@
             function paintAssets() {
                 assets.innerHTML = '';
                 var needle = assetQuery.value.trim().toLowerCase();
-                equipmentAssets().forEach(function (asset) {
+                scheduleEquipment().forEach(function (asset) {
                     var place = assetPlaceName(asset);
                     var typeLabel = typeFor(asset).label || '';
                     var blob = (asset.name || '') + ' ' + (asset.objectKey || '') + ' ' + typeLabel + ' ' + place;
