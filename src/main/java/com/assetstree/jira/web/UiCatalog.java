@@ -1324,6 +1324,8 @@ public final class UiCatalog {
             "treeObjectsHint",
             "treeTypes",
             "treeTypesHint",
+            "treePlaceIcons",
+            "treePlaceIconsHint",
             "photoTitle",
             "photoHint",
             "photoShow",

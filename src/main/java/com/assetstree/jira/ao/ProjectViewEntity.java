@@ -20,7 +20,7 @@ public interface ProjectViewEntity extends Entity {
 
     /**
      * Bit 0 lists objects. Bit 1 hides type folders (Site → Object).
-     * 0 — Site → Type, 1 — Site → Type → Object.
+     * Bit 2 hides place icons. 0 — Site → Type, 1 — Site → Type → Object.
      */
     int getTreeMode();
 

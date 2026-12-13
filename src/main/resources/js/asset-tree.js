@@ -3740,8 +3740,11 @@
                 rememberExpanded();
                 renderNodes();
             });
-            var name = el('span', 'asset-tree-name', asset.name);
+            row.classList.add('is-place');
+            var name = el('span', 'asset-tree-name');
             name.title = asset.name;
+            if (treePlaceIconsOn()) name.appendChild(typeTile(typeFor(asset), 'sm'));
+            name.appendChild(document.createTextNode(asset.name));
             row.appendChild(chevron);
             row.appendChild(name);
             if (asset.secret) row.appendChild(el('span', 'asset-tree-secret', t('secretBadge')));
@@ -4147,6 +4150,11 @@
         return !project || project.treeTypes !== false;
     }
 
+    function treePlaceIconsOn() {
+        var project = currentProject();
+        return !project || project.treePlaceIcons !== false;
+    }
+
     function placeTreeObjects(placeId, visible) {
         if (!treeObjectsOn()) return [];
         var objects = childrenOf(placeId).filter(function (asset) {
@@ -4184,6 +4192,7 @@
         if (!project || !payload) return;
         if (payload.treeObjects != null) project.treeObjects = !!payload.treeObjects;
         if (payload.treeTypes != null) project.treeTypes = payload.treeTypes !== false;
+        if (payload.treePlaceIcons != null) project.treePlaceIcons = payload.treePlaceIcons !== false;
         if (!treeTypesOn() && state.typeGroup) {
             state.selectedId = state.typeGroup.placeId;
             state.typeGroup = null;
@@ -5641,7 +5650,10 @@
         var aside = el('aside', 'asset-tree-request-aside');
 
         main.appendChild(issueCrumb(full));
-        main.appendChild(el('h1', 'asset-tree-issue-title', asset.name || ''));
+        var heading = el('h1', 'asset-tree-issue-title');
+        if (treePlaceIconsOn()) heading.appendChild(typeTile(typeFor(asset), 'lg'));
+        heading.appendChild(document.createTextNode(asset.name || ''));
+        main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
         if (mayEdit(asset)) {
             ops.appendChild(toolButton(t('edit'), 'edit', function () {
@@ -5769,7 +5781,8 @@
 
     function linkLine(label, summary, onClick, color, type) {
         var row = el('div', 'asset-tree-issue');
-        row.appendChild(type && type.typeKey ? typeTile(type, 'sm') : issueMark(color));
+        var showTile = type && type.typeKey && (!type.location || treePlaceIconsOn());
+        row.appendChild(showTile ? typeTile(type, 'sm') : issueMark(color));
         var title = button(label, 'asset-tree-linkish', onClick);
         row.appendChild(title);
         if (summary) row.appendChild(el('span', 'asset-tree-issuelink-summary', summary));
@@ -16679,6 +16692,7 @@
             form.appendChild(example);
             var objectsWas = treeObjectsOn();
             var typesWas = treeTypesOn();
+            var placeIconsWas = treePlaceIconsOn();
             var objectsRow = el('label', 'asset-tree-check-row asset-tree-tree-objects');
             var objects = el('input');
             objects.type = 'checkbox';
@@ -16701,17 +16715,33 @@
             typesText.appendChild(tipText(t('treeTypesHint')));
             typesRow.appendChild(typesText);
             form.appendChild(typesRow);
+            var placeIconsRow = el('label', 'asset-tree-check-row asset-tree-tree-place-icons');
+            var placeIcons = el('input');
+            placeIcons.type = 'checkbox';
+            placeIcons.id = 'asset-tree-tree-place-icons';
+            placeIcons.checked = placeIconsWas;
+            placeIconsRow.appendChild(placeIcons);
+            var placeIconsText = el('span');
+            placeIconsText.appendChild(el('strong', null, t('treePlaceIcons')));
+            placeIconsText.appendChild(tipText(t('treePlaceIconsHint')));
+            placeIconsRow.appendChild(placeIconsText);
+            form.appendChild(placeIconsRow);
             var actions = el('div', 'asset-tree-dialog-actions');
             var save = button(t('save'), 'asset-tree-btn primary', function () {
                 var keyChanged = assetKeyPreview(input.value) !== current;
-                var treeChanged = objects.checked !== objectsWas || types.checked !== typesWas;
+                var treeChanged = objects.checked !== objectsWas || types.checked !== typesWas
+                    || placeIcons.checked !== placeIconsWas;
                 function saveTree() {
                     if (!treeChanged) {
                         closeModal();
                         mount();
                         return;
                     }
-                    saveProjectView({ treeObjects: objects.checked, treeTypes: types.checked }, function (ok) {
+                    saveProjectView({
+                        treeObjects: objects.checked,
+                        treeTypes: types.checked,
+                        treePlaceIcons: placeIcons.checked
+                    }, function (ok) {
                         if (ok === false) return;
                         closeModal();
                         mount();
@@ -17742,6 +17772,13 @@
         treeCard.appendChild(treeCheckRow('treeTypes', 'treeTypesHint', treeTypesOn(), allowed, function (box) {
             var want = box.checked;
             saveProjectView({ treeTypes: want }, function (ok) {
+                if (ok === false) box.checked = !want;
+                else renderNodes(true);
+            });
+        }));
+        treeCard.appendChild(treeCheckRow('treePlaceIcons', 'treePlaceIconsHint', treePlaceIconsOn(), allowed, function (box) {
+            var want = box.checked;
+            saveProjectView({ treePlaceIcons: want }, function (ok) {
                 if (ok === false) box.checked = !want;
                 else renderNodes(true);
             });

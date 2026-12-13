@@ -6092,6 +6092,7 @@ public class AssetServiceImpl implements AssetService {
         final Project project = requireArrangeProject(user, projectKey);
         final Boolean tree = draft == null ? null : draft.getTreeObjects();
         final Boolean types = draft == null ? null : draft.getTreeTypes();
+        final Boolean placeIcons = draft == null ? null : draft.getTreePlaceIcons();
         final List<String> columns = draft == null || draft.getColumns() == null ? null : ViewColumns.clean(draft.getColumns());
         final List<String> modules = lockTni(user, project, draft == null ? null : draft.getModules());
         return ao().executeInTransaction(new TransactionCallback<ProjectViewDto>() {
@@ -6103,8 +6104,8 @@ public class AssetServiceImpl implements AssetService {
                             new DBParam("PROJECT_KEY", project.getKey()),
                             new DBParam("TREE_MODE", Integer.valueOf(0)));
                 }
-                if (tree != null || types != null) {
-                    row.setTreeMode(TreeMode.change(row.getTreeMode(), tree, types));
+                if (tree != null || types != null || placeIcons != null) {
+                    row.setTreeMode(TreeMode.change(row.getTreeMode(), tree, types, placeIcons));
                 }
                 if (columns != null) {
                     row.setColumnList(ViewColumns.join(columns));
@@ -6126,6 +6127,7 @@ public class AssetServiceImpl implements AssetService {
         ProjectViewDto saved = new ProjectViewDto();
         saved.setTreeObjects(Boolean.valueOf(row != null && TreeMode.objectsOn(row.getTreeMode())));
         saved.setTreeTypes(Boolean.valueOf(row == null || TreeMode.typesOn(row.getTreeMode())));
+        saved.setTreePlaceIcons(Boolean.valueOf(row == null || TreeMode.placeIconsOn(row.getTreeMode())));
         saved.setColumns(row == null ? new ArrayList<String>() : ViewColumns.split(row.getColumnList()));
         saved.setModules(row == null ? new ArrayList<String>() : ProjectModules.split(row.getModuleList()));
         saved.setSetup(namedAudience(ModuleSetup.read(row == null ? "" : row.getOptionList())));
@@ -6224,6 +6226,7 @@ public class AssetServiceImpl implements AssetService {
             ProjectViewEntity row = stored.get(project.getKey());
             project.setTreeObjects(row != null && TreeMode.objectsOn(row.getTreeMode()));
             project.setTreeTypes(row == null || TreeMode.typesOn(row.getTreeMode()));
+            project.setTreePlaceIcons(row == null || TreeMode.placeIconsOn(row.getTreeMode()));
             project.setColumns(row == null ? new ArrayList<String>() : ViewColumns.split(row.getColumnList()));
             project.setModules(row == null ? new ArrayList<String>() : ProjectModules.split(row.getModuleList()));
             project.setSetup(namedAudience(ModuleSetup.read(row == null ? "" : row.getOptionList())));

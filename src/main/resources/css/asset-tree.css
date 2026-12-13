@@ -1880,14 +1880,16 @@ a.asset-tree-url {
     font-weight: 600;
 }
 
-#asset-tree-app .asset-tree-row.is-type .asset-tree-name {
+#asset-tree-app .asset-tree-row.is-type .asset-tree-name,
+#asset-tree-app .asset-tree-row.is-place .asset-tree-name {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
 }
 
-#asset-tree-app .asset-tree-row.is-type .asset-tree-type-icon {
+#asset-tree-app .asset-tree-row.is-type .asset-tree-type-icon,
+#asset-tree-app .asset-tree-row.is-place .asset-tree-type-icon {
     margin-right: 0;
 }
 
@@ -5248,11 +5250,18 @@ a.asset-tree-url {
 }
 
 #asset-tree-app h1.asset-tree-issue-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin: 0 0 8px;
     font-size: 24px;
     font-weight: 500;
     line-height: 1.25;
     color: #172b4d;
+}
+
+#asset-tree-app h1.asset-tree-issue-title .asset-tree-type-icon {
+    flex: 0 0 auto;
 }
 
 #asset-tree-app .is-view .asset-tree-ops {

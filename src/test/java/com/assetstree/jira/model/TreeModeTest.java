@@ -30,4 +30,18 @@ public class TreeModeTest {
         assertEquals(2, TreeMode.change(3, Boolean.FALSE, null));
         assertEquals(1, TreeMode.change(3, null, Boolean.TRUE));
     }
+
+    @Test
+    public void placeIconsStayOnUntilTurnedOff() {
+        assertTrue(TreeMode.placeIconsOn(0));
+        assertTrue(TreeMode.placeIconsOn(1));
+        assertTrue(TreeMode.placeIconsOn(3));
+        int hidden = TreeMode.pack(true, true, false);
+        assertEquals(5, hidden);
+        assertFalse(TreeMode.placeIconsOn(hidden));
+        assertTrue(TreeMode.objectsOn(hidden));
+        assertTrue(TreeMode.typesOn(hidden));
+        assertEquals(1, TreeMode.change(5, null, null, Boolean.TRUE));
+        assertEquals(7, TreeMode.change(3, null, null, Boolean.FALSE));
+    }
 }
