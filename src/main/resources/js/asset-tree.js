@@ -10590,23 +10590,32 @@
 
         function paint() {
             var q = (search.value || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+            var filtering = !!q;
             list.innerHTML = '';
+            list.className = 'asset-tree-place-pick-list' + (filtering ? ' is-filtered' : '');
             options.forEach(function (opt) {
                 if (q) {
                     var hay = ((opt.name || '') + ' ' + (opt.path || '') + ' ' + (opt.parentPath || '')).toLowerCase();
                     if (hay.indexOf(q) < 0) return;
                 }
+                var depth = opt.depth || 0;
                 var row = el('button', 'asset-tree-place-pick-row'
                     + (String(opt.value) === String(hidden.value) ? ' is-selected' : '')
-                    + (opt.depth === 0 ? ' is-top' : ''));
+                    + (depth === 0 ? ' is-top' : ''));
                 row.type = 'button';
                 row.setAttribute('role', 'option');
-                row.setAttribute('data-depth', String(opt.depth || 0));
-                row.style.paddingLeft = (10 + (opt.depth || 0) * 16) + 'px';
+                row.setAttribute('data-depth', String(depth));
                 if (disabled) row.disabled = true;
+                if (!filtering && depth > 0) {
+                    var gap = el('span', 'asset-tree-place-pick-gap');
+                    gap.style.width = (depth * 18) + 'px';
+                    gap.setAttribute('aria-hidden', 'true');
+                    row.appendChild(gap);
+                }
                 var body = el('span', 'asset-tree-place-pick-body');
                 body.appendChild(el('span', 'asset-tree-place-pick-name', opt.name || ''));
-                if (opt.parentPath) {
+                /* Path only while searching — nest indent already shows structure. */
+                if (filtering && opt.parentPath) {
                     body.appendChild(el('span', 'asset-tree-place-pick-path', opt.parentPath));
                 }
                 row.appendChild(body);
@@ -32427,7 +32436,7 @@
         return null;
     }
 
-    /** Top place of the branch, so rules for nested rooms sit under one филиал. */
+    /** Absolute root of the place tree (e.g. Регионы). */
     function portalRuleRootPlace(place) {
         if (!place) return null;
         var index = byId();
@@ -32440,14 +32449,75 @@
         return cursor;
     }
 
+    /**
+     * Group key for portal rules: the филиал under the tree root.
+     * Регионы / Усть-Лабинск / ОЛД → Усть-Лабинск (not the whole Регионы bucket).
+     */
+    function portalRuleBranchPlace(place) {
+        if (!place) return null;
+        var root = portalRuleRootPlace(place);
+        if (!root || place.id === root.id) return place;
+        var index = byId();
+        var cursor = place;
+        var guard = 0;
+        while (cursor && cursor.parentId && guard < 40) {
+            if (cursor.parentId === root.id) return cursor;
+            cursor = index[cursor.parentId] || null;
+            guard++;
+        }
+        return place;
+    }
+
     function portalRuleGroupOf(rule) {
-        var root = portalRuleRootPlace(portalRulePlace(rule));
-        if (root) {
-            return { id: 'place:' + root.id, title: root.name || assetPath(root), sort: assetPath(root).toLowerCase() };
+        var branch = portalRuleBranchPlace(portalRulePlace(rule));
+        if (branch) {
+            return {
+                id: 'place:' + branch.id,
+                title: branch.name || assetPath(branch),
+                sort: assetPath(branch).toLowerCase(),
+                path: assetPath(branch)
+            };
         }
         var path = String((rule && (rule.assetPath || rule.assetName)) || '').trim();
-        var title = path ? path.split(' / ')[0] : t('portalRulesOther');
-        return { id: 'path:' + title.toLowerCase(), title: title || t('portalRulesOther'), sort: (title || '').toLowerCase() };
+        var parts = path ? path.split(' / ') : [];
+        var title = parts.length > 1 ? parts[1] : (parts[0] || t('portalRulesOther'));
+        var sortPath = parts.length > 1 ? parts.slice(0, 2).join(' / ') : (parts[0] || '');
+        return {
+            id: 'path:' + sortPath.toLowerCase(),
+            title: title || t('portalRulesOther'),
+            sort: sortPath.toLowerCase(),
+            path: sortPath
+        };
+    }
+
+    function portalRuleSharedConditions(rules) {
+        if (!rules || !rules.length) return [];
+        var first = rules[0].conditions || [];
+        return first.filter(function (condition) {
+            var field = condition.field || '';
+            var option = condition.option || '';
+            if (!field && !option) return false;
+            return rules.every(function (rule) {
+                return (rule.conditions || []).some(function (other) {
+                    return (other.field || '') === field && (other.option || '') === option;
+                });
+            });
+        });
+    }
+
+    function portalRuleConditionKey(condition) {
+        return (condition.field || '') + '\n' + (condition.option || '');
+    }
+
+    function portalRuleTargetLabel(rule, groupPath) {
+        var full = String((rule && (rule.assetPath || rule.assetName)) || '').trim();
+        if (!full) return '';
+        var prefix = String(groupPath || '').trim();
+        if (prefix && full === prefix) return full.split(' / ').pop() || full;
+        if (prefix && full.indexOf(prefix + ' / ') === 0) {
+            return full.slice(prefix.length + 3);
+        }
+        return full;
     }
 
     function portalRuleHay(rule) {
@@ -32481,17 +32551,27 @@
         }
     }
 
-    function renderPortalRuleCard(rule) {
+    function renderPortalRuleCard(rule, sharedKeys, groupPath) {
         var card = el('div', 'asset-tree-portal-rule');
         card.setAttribute('data-name', portalRuleHay(rule));
-        var when = el('div', 'asset-tree-portal-when');
-        (rule.conditions || []).forEach(function (condition, index) {
-            var line = el('p', null, (index ? t('portalAddCondition') + ' ' : t('portalIf') + ' ')
-                + (condition.field || '') + ' ' + t('portalEquals') + ' ' + (condition.option || ''));
-            when.appendChild(line);
+        var skip = {};
+        (sharedKeys || []).forEach(function (key) { skip[key] = true; });
+        var extras = (rule.conditions || []).filter(function (condition) {
+            return !skip[portalRuleConditionKey(condition)];
         });
+        var when = el('div', 'asset-tree-portal-when');
+        if (!extras.length && !(rule.conditions || []).length) {
+            when.appendChild(el('p', 'asset-tree-portal-rule-empty', t('portalIf') + ' —'));
+        } else if (!extras.length) {
+            when.appendChild(el('p', 'asset-tree-portal-rule-shared', t('portalRuleOnlyShared')));
+        } else {
+            extras.forEach(function (condition, index) {
+                when.appendChild(el('p', null, (index ? t('portalAddCondition') + ' ' : t('portalIf') + ' ')
+                    + (condition.field || '') + ' ' + t('portalEquals') + ' ' + (condition.option || '')));
+            });
+        }
         card.appendChild(when);
-        card.appendChild(el('p', 'asset-tree-portal-target', t('portalThen') + ' ' + (rule.assetPath || rule.assetName || '')));
+        card.appendChild(el('p', 'asset-tree-portal-target', t('portalThen') + ' ' + portalRuleTargetLabel(rule, groupPath)));
         var actions = el('div', 'asset-tree-portal-rule-actions');
         actions.appendChild(button(t('portalEditRule'), 'asset-tree-btn', function () {
             state.portalDraft = {
@@ -32547,10 +32627,21 @@
             bucket.rules.sort(function (left, right) {
                 return String(left.assetPath || left.assetName || '').localeCompare(String(right.assetPath || right.assetName || ''), 'ru');
             });
+            var shared = portalRuleSharedConditions(bucket.rules);
+            var sharedKeys = shared.map(portalRuleConditionKey);
             var openForEdit = !!editingId && bucket.rules.some(function (rule) { return rule.id === editingId; });
             var collapsed = openForEdit ? false : !!folds[id];
             var body = el('div', 'asset-tree-portal-rule-group-body');
-            bucket.rules.forEach(function (rule) { body.appendChild(renderPortalRuleCard(rule)); });
+            if (shared.length) {
+                var note = el('p', 'asset-tree-portal-rule-group-shared');
+                note.textContent = shared.map(function (condition) {
+                    return (condition.field || '') + ' ' + t('portalEquals') + ' ' + (condition.option || '');
+                }).join(' · ');
+                body.appendChild(note);
+            }
+            bucket.rules.forEach(function (rule) {
+                body.appendChild(renderPortalRuleCard(rule, sharedKeys, bucket.group.path || bucket.group.title));
+            });
             var block = el('div', 'asset-tree-portal-rule-group' + (collapsed ? ' is-collapsed' : ''));
             var head = el('button', 'asset-tree-portal-rule-group-head');
             head.type = 'button';

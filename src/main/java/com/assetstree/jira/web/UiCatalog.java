@@ -255,6 +255,7 @@ public final class UiCatalog {
             "portalFieldsHint",
             "portalRulesTitle",
             "portalRulesGroupHint",
+            "portalRuleOnlyShared",
             "portalRulesSearch",
             "portalRulesOther",
             "portalNewRule",
