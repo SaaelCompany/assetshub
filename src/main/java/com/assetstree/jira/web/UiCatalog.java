@@ -922,6 +922,8 @@ public final class UiCatalog {
             "icon",
             "iconHint",
             "placeIconHint",
+            "placeIconChange",
+            "placeIconTitle",
             "appearance",
             "iconBuilding",
             "iconWarehouse",

@@ -1931,6 +1931,28 @@ a.asset-tree-url {
     margin: 8px 0;
 }
 
+.asset-tree-look-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+button.asset-tree-look-open {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+button.asset-tree-look-open:hover .asset-tree-type-icon,
+button.asset-tree-look-open:focus .asset-tree-type-icon {
+    box-shadow: 0 0 0 2px #4c9aff;
+}
+
 .asset-tree-appearance .asset-tree-hint {
     margin: 4px 0 0;
 }

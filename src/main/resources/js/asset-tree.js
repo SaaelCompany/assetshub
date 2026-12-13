@@ -5406,6 +5406,88 @@
         return picker;
     }
 
+    function openLookModal(look, onApply) {
+        var icon = (look && look.icon) || DEFAULT_PLACE_ICON;
+        var color = (look && look.color) || PALETTE[0];
+        openModal(function (dialog) {
+            dialog.classList.add('is-wide');
+            dialog.appendChild(el('h2', null, t('placeIconTitle')));
+            dialog.appendChild(tipText(t('placeIconHint')));
+            var icons = iconPicker(icon, color, function (key) { icon = key; });
+            var colors = colorSwatches(color, function (next) {
+                color = next;
+                icons.paint(next);
+            });
+            var body = el('div', 'asset-tree-appearance');
+            body.appendChild(field(t('color'), colors, true));
+            body.appendChild(field(t('icon'), icons, true));
+            dialog.appendChild(body);
+            var actions = el('div', 'asset-tree-dialog-actions is-footer');
+            actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', function () { closeModal(); }));
+            actions.appendChild(button(t('save'), 'asset-tree-btn primary', function () {
+                if (onApply) onApply({ icon: icon, color: color });
+                closeModal();
+            }));
+            dialog.appendChild(actions);
+        });
+    }
+
+    function lookPreview(look, onChange, disabled) {
+        var stateLook = {
+            icon: (look && look.icon) || DEFAULT_PLACE_ICON,
+            color: (look && look.color) || PALETTE[0],
+            label: look && look.label
+        };
+        var box = el('div', 'asset-tree-look-preview');
+        var tileHold = el('span');
+        function paint() {
+            tileHold.innerHTML = '';
+            tileHold.appendChild(typeTile(stateLook, 'lg'));
+        }
+        paint();
+        box.appendChild(tileHold);
+        if (!disabled) {
+            box.appendChild(button(t('placeIconChange'), 'asset-tree-btn', function () {
+                openLookModal(stateLook, function (next) {
+                    stateLook.icon = next.icon;
+                    stateLook.color = next.color;
+                    paint();
+                    if (onChange) onChange(stateLook);
+                });
+            }));
+        }
+        box.set = function (icon, color) {
+            stateLook.icon = icon || DEFAULT_PLACE_ICON;
+            stateLook.color = color || PALETTE[0];
+            paint();
+        };
+        return box;
+    }
+
+    function savePlaceLook(asset, look) {
+        if (!asset || !look) return;
+        ajax('PUT', '/assets/' + asset.id, {
+            name: asset.name,
+            projectKey: state.projectKey || asset.projectKey,
+            typeKey: asset.typeKey,
+            status: asset.status || 'in_stock',
+            description: asset.description || '',
+            custodianKey: asset.custodian && asset.custodian.userKey ? asset.custodian.userKey : '',
+            issuedKey: asset.issued && asset.issued.userKey ? asset.issued.userKey : '',
+            icon: look.icon,
+            color: look.color
+        }, function (status, payload) {
+            if (status < 200 || status >= 300) {
+                notify((payload && payload.message) || t('errorTitle'));
+                return;
+            }
+            reloadTree(function () {
+                selectAsset(asset.id, true);
+                notify(t('saved'));
+            });
+        });
+    }
+
     function toolButton(label, icon, onClick) {
         var node = button('', 'asset-tree-tool', onClick);
         node.appendChild(toolIcon(icon));
@@ -5664,11 +5746,28 @@
 
         main.appendChild(issueCrumb(full));
         var heading = el('h1', 'asset-tree-issue-title');
-        if (treePlaceIconsOn()) heading.appendChild(typeTile(lookFor(asset), 'lg'));
+        if (treePlaceIconsOn()) {
+            if (mayEdit(asset)) {
+                var lookBtn = el('button', 'asset-tree-look-open');
+                lookBtn.type = 'button';
+                lookBtn.title = t('placeIconChange');
+                lookBtn.setAttribute('aria-label', t('placeIconChange'));
+                lookBtn.appendChild(typeTile(lookFor(asset), 'lg'));
+                lookBtn.addEventListener('click', function () {
+                    openLookModal(lookFor(full), function (next) { savePlaceLook(full, next); });
+                });
+                heading.appendChild(lookBtn);
+            } else {
+                heading.appendChild(typeTile(lookFor(asset), 'lg'));
+            }
+        }
         heading.appendChild(document.createTextNode(asset.name || ''));
         main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
         if (mayEdit(asset)) {
+            ops.appendChild(toolButton(t('placeIconChange'), 'image', function () {
+                openLookModal(lookFor(full), function (next) { savePlaceLook(full, next); });
+            }));
             ops.appendChild(toolButton(t('edit'), 'edit', function () {
                 state.editing = true;
                 state.detail = full;
@@ -10323,20 +10422,15 @@
             var colorHold = input('asset-field-color', look.color || '', !state.canEdit);
             colorHold.type = 'hidden';
             var lookBox = el('div', 'asset-tree-appearance');
-            if (state.canEdit) {
-                var placeIcons = iconPicker(look.icon, look.color, function (key) { iconHold.value = key; });
-                var placeColors = colorSwatches(look.color, function (color) {
-                    colorHold.value = color;
-                    placeIcons.paint(color);
-                });
-                lookBox.appendChild(field(t('color'), placeColors, true));
-                lookBox.appendChild(field(t('icon'), placeIcons, true));
-                lookBox.appendChild(tipText(t('placeIconHint')));
-                lookBox.appendChild(iconHold);
-                lookBox.appendChild(colorHold);
-            } else {
-                lookBox.appendChild(field(t('icon'), typeTile(look, 'lg')));
-            }
+            var placeLookPreview = lookPreview(look, function (next) {
+                iconHold.value = next.icon;
+                colorHold.value = next.color;
+                state.dirty = true;
+            }, !state.canEdit);
+            lookBox.appendChild(field(t('icon'), placeLookPreview, true));
+            lookBox.appendChild(tipText(t('placeIconHint')));
+            lookBox.appendChild(iconHold);
+            lookBox.appendChild(colorHold);
             aside.appendChild(lookBox);
         }
         if (!placePage) {
@@ -10383,13 +10477,9 @@
                 var colorHold = document.getElementById('asset-field-color');
                 if (iconHold) iconHold.value = iconKeyOf(next);
                 if (colorHold) colorHold.value = next.color || PALETTE[0];
-                var lookBox = iconHold && iconHold.parentNode;
-                if (!lookBox) return;
-                var grid = lookBox.querySelector('.asset-tree-icon-picker');
-                var swatches = lookBox.querySelector('.asset-tree-swatches');
-                if (grid && grid.set) grid.set(iconHold.value);
-                if (grid && grid.paint) grid.paint(colorHold.value);
-                if (swatches && swatches.set) swatches.set(colorHold.value);
+                if (placeLookPreview && placeLookPreview.set) {
+                    placeLookPreview.set(iconHold.value, colorHold.value);
+                }
             });
         }
         } catch (error) {
@@ -12454,26 +12544,20 @@
             typeControl.id = 'create-type';
             form.appendChild(field(t('type'), typeControl, true));
             var placeColor = PALETTE[0];
-            var placeIcon = '';
-            var placeIcons = iconPicker(DEFAULT_PLACE_ICON, placeColor, function (key) {
-                placeIcon = key;
-            });
-            var placeColors = colorSwatches(placeColor, function (color) {
-                placeColor = color;
-                placeIcons.paint(color);
-            });
+            var placeIcon = DEFAULT_PLACE_ICON;
+            var placeLookPreview = lookPreview({ icon: placeIcon, color: placeColor }, function (next) {
+                placeIcon = next.icon;
+                placeColor = next.color;
+            }, false);
             var placeLook = el('div', 'asset-tree-appearance');
-            placeLook.appendChild(field(t('color'), placeColors, true));
-            placeLook.appendChild(field(t('icon'), placeIcons, true));
+            placeLook.appendChild(field(t('icon'), placeLookPreview, true));
             placeLook.appendChild(tipText(t('placeIconHint')));
             form.appendChild(placeLook);
             function fillPlaceLookFromType() {
                 var type = typeOf(typeControl.value);
                 placeColor = type.color || PALETTE[0];
                 placeIcon = iconKeyOf(type) || DEFAULT_PLACE_ICON;
-                placeIcons.set(placeIcon);
-                placeIcons.paint(placeColor);
-                placeColors.set(placeColor);
+                placeLookPreview.set(placeIcon, placeColor);
             }
 
             var equipment = el('div');
