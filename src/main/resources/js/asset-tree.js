@@ -5765,9 +5765,6 @@
         main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
         if (mayEdit(asset)) {
-            ops.appendChild(toolButton(t('placeIconChange'), 'image', function () {
-                openLookModal(lookFor(full), function (next) { savePlaceLook(full, next); });
-            }));
             ops.appendChild(toolButton(t('edit'), 'edit', function () {
                 state.editing = true;
                 state.detail = full;
@@ -5785,9 +5782,17 @@
             ops.appendChild(toolButton(t('addHere'), 'plus', function () {
                 openCreate(asset.id);
             }));
+            var more = [{
+                icon: 'image',
+                label: t('icon'),
+                onClick: function () {
+                    openLookModal(lookFor(full), function (next) { savePlaceLook(full, next); });
+                }
+            }];
             if (mayRemove(full)) {
-                ops.appendChild(moreMenu([{ icon: 'trash', label: t('trashMove'), danger: true, onClick: function () { openDelete(full); } }]));
+                more.push({ icon: 'trash', label: t('trashMove'), danger: true, onClick: function () { openDelete(full); } });
             }
+            ops.appendChild(moreMenu(more));
         }
         if (state.acts.secret) {
             ops.appendChild(toolButton(full.secret ? t('secretPlaceOff') : t('secretPlace'), full.secret ? 'eye' : 'lock', function () {
