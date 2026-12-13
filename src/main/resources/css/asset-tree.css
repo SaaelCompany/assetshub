@@ -15256,10 +15256,11 @@ button.asset-tree-attach-remove {
     gap: 2px;
     width: 40px;
     box-sizing: border-box;
-    padding: 4px 0;
+    padding: 4px 0 10px;
     background: #f4f5f7;
     border-right: 1px solid #dfe1e6;
-    overflow: hidden;
+    overflow-x: visible;
+    overflow-y: auto;
 }
 
 .asset-tree-scheme-rail-gap {
@@ -15279,8 +15280,9 @@ button.asset-tree-attach-remove {
     position: relative;
     width: 28px;
     height: 28px;
-    margin: 8px 0 4px;
+    margin: 8px 0 6px;
     flex: 0 0 auto;
+    flex-shrink: 0;
 }
 
 .asset-tree-scheme-ink-stroke,
@@ -15290,19 +15292,22 @@ button.asset-tree-attach-remove {
     height: 16px;
     box-sizing: border-box;
     padding: 0;
-    border: 2px solid #e8e8e8;
+    border: 2px solid #97a0af;
+    border-radius: 2px;
     cursor: pointer;
 }
 
 .asset-tree-scheme-ink-stroke {
     right: 0;
     bottom: 0;
-    background: transparent;
+    z-index: 1;
+    background: #fff;
 }
 
 .asset-tree-scheme-ink-fill {
     left: 0;
     top: 0;
+    z-index: 2;
     background: #172b4d;
 }
 
