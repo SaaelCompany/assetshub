@@ -6733,6 +6733,26 @@ a.asset-tree-preview-icon:focus {
     padding: 0 10px 10px;
 }
 
+#asset-tree-app .asset-tree-portal-rule-group-shared {
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border-radius: 3px;
+    background: #ebecf0;
+    color: #42526e;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+#asset-tree-app .asset-tree-portal-rule-shared,
+#asset-tree-app .asset-tree-portal-rule-empty {
+    color: #6b778c;
+}
+
+#asset-tree-app .asset-tree-portal-target {
+    font-weight: 600;
+    color: #172b4d;
+}
+
 #asset-tree-app .asset-tree-portal-rule-group-body .asset-tree-portal-rule {
     margin-bottom: 8px;
 }
