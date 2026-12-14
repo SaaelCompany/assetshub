@@ -1562,6 +1562,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setLines(summary.getLines());
         dto.setDescription(asset.getDescription() == null ? "" : asset.getDescription());
         dto.setLocation(location(asset, index));
+        dto.setTypeName(summary.getTypeName() == null ? "" : summary.getTypeName());
         dto.setCustodian(profile(asset.getCustodianKey()));
         dto.setIssued(profile(asset.getIssuedKey()));
         dto.setCreatedBy(displayName(asset.getCreatedBy()));

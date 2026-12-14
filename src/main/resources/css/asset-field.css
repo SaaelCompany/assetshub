@@ -160,7 +160,7 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 .asset-tree-picker-preview {
     display: block;
     width: 100%;
-    max-width: 420px;
+    max-width: 520px;
     margin: 8px 0 0;
     padding: 0;
     border: 0;
@@ -169,9 +169,8 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     cursor: pointer;
 }
 
-.asset-tree-picker-preview.is-tiles,
 .asset-tree-picker-preview.is-cards {
-    max-width: 280px;
+    max-width: 560px;
 }
 
 .asset-tree-picker-preview:focus {
@@ -181,7 +180,9 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 
 .asset-tree-picker-preview-card {
     display: grid;
-    gap: 12px;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 10px 12px;
+    align-items: start;
     box-sizing: border-box;
     width: 100%;
     padding: 12px;
@@ -191,29 +192,16 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     box-shadow: 0 4px 12px rgba(9, 30, 66, 0.12);
 }
 
-.asset-tree-picker-preview.is-list .asset-tree-picker-preview-card {
-    grid-template-columns: 36px minmax(0, 1fr);
-    align-items: center;
+.asset-tree-picker-preview-card.has-photo {
+    grid-template-columns: 36px minmax(0, 1fr) 88px;
 }
 
-.asset-tree-picker-preview.is-list .asset-tree-picker-preview-card.has-photo {
-    grid-template-columns: 36px minmax(0, 1fr) 96px;
+.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card.has-photo {
+    grid-template-columns: 36px minmax(0, 1fr) 104px;
 }
 
-.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card,
-.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-card {
-    grid-template-columns: 36px minmax(0, 1fr);
-    align-items: start;
-}
-
-.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card.has-photo,
 .asset-tree-picker-preview.is-cards .asset-tree-picker-preview-card.has-photo {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card.has-photo .asset-tree-portal-mine-icon,
-.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-card.has-photo .asset-tree-portal-mine-icon {
-    display: none;
+    grid-template-columns: 36px minmax(0, 1fr) 120px;
 }
 
 .asset-tree-picker-preview-copy {
@@ -225,7 +213,7 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     flex-wrap: wrap;
     gap: 6px 8px;
     align-items: center;
-    margin: 0 0 2px;
+    margin: 0 0 4px;
 }
 
 .asset-tree-picker-preview-title strong {
@@ -236,51 +224,78 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 }
 
 .asset-tree-picker-preview-key,
-.asset-tree-picker-preview-meta,
+.asset-tree-picker-preview-role,
+.asset-tree-picker-preview-line,
+.asset-tree-picker-preview-note,
 .asset-tree-picker-preview-hint {
-    margin: 0;
+    margin: 0 0 2px;
     color: #6b778c;
     font-size: 12px;
     line-height: 16px;
 }
 
-.asset-tree-picker-preview-meta {
+.asset-tree-picker-preview-role {
+    color: #42526e;
+}
+
+.asset-tree-picker-preview-line {
+    display: grid;
+    grid-template-columns: minmax(72px, 110px) minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+}
+
+.asset-tree-picker-preview-line > span {
+    color: #6b778c;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.asset-tree-picker-preview-hint {
+.asset-tree-picker-preview-line {
+    color: #172b4d;
+}
+
+.asset-tree-picker-preview.is-list .asset-tree-picker-preview-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.asset-tree-picker-preview-note {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
     margin-top: 4px;
+    color: #42526e;
+    white-space: normal;
+}
+
+.asset-tree-picker-preview-hint {
+    margin-top: 6px;
+    color: #6b778c;
 }
 
 .asset-tree-picker-preview-photo {
+    width: 88px;
+    height: 72px;
     object-fit: contain;
     object-position: center;
+    justify-self: end;
+    align-self: start;
     border-radius: 4px;
     background: #f4f5f7;
 }
 
-.asset-tree-picker-preview.is-list .asset-tree-picker-preview-photo {
-    width: 96px;
-    height: 64px;
-    justify-self: end;
-}
-
 .asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-photo {
-    width: 100%;
-    height: 120px;
-    order: -1;
+    width: 104px;
+    height: 84px;
 }
 
 .asset-tree-picker-preview.is-cards .asset-tree-picker-preview-photo {
-    width: 100%;
-    height: 160px;
-    order: -1;
-}
-
-.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-meta {
-    white-space: normal;
+    width: 120px;
+    height: 96px;
 }
 
 .select2-container.asset-tree-portal-select.select2-container > input.select2-focusser,

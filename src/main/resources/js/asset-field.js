@@ -1262,6 +1262,19 @@
             };
         }
 
+        function personName(who) {
+            if (!who) return '';
+            return who.displayName || who.name || who.userKey || '';
+        }
+
+        function addPreviewLine(host, label, value) {
+            if (!value) return;
+            var field = el('p', 'asset-tree-picker-preview-line');
+            if (label) field.appendChild(el('span', null, label));
+            field.appendChild(document.createTextNode(value));
+            host.appendChild(field);
+        }
+
         function paintPickPreview(card) {
             if (!picker.portalPreview) return;
             var host = picker.portalPreview;
@@ -1271,20 +1284,6 @@
             host.setAttribute('data-asset-id', String(card.id || ''));
             var shell = el('div', 'asset-tree-picker-preview-card');
             if (card.photo) shell.classList.add('has-photo');
-            var picture = null;
-            if (card.photo) {
-                picture = el('img', 'asset-tree-picker-preview-photo');
-                picture.alt = '';
-                picture.addEventListener('error', function () {
-                    shell.classList.remove('has-photo');
-                    if (picture.parentNode) picture.parentNode.removeChild(picture);
-                });
-                showPortalPhoto(picture, card, function () {
-                    shell.classList.remove('has-photo');
-                    if (picture.parentNode) picture.parentNode.removeChild(picture);
-                });
-            }
-            if (layout !== 'list' && picture) shell.appendChild(picture);
             shell.appendChild(portalIcon(card));
             var body = el('div', 'asset-tree-picker-preview-copy');
             var row = el('div', 'asset-tree-picker-preview-title');
@@ -1295,19 +1294,45 @@
                 row.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
             }
             body.appendChild(row);
+            if (card.role) body.appendChild(el('p', 'asset-tree-picker-preview-role', card.role));
             var place = card.location || card.place || '';
-            if (place) body.appendChild(el('p', 'asset-tree-picker-preview-meta', place));
-            if (card.typeName) body.appendChild(el('p', 'asset-tree-picker-preview-meta', card.typeName));
-            var lineLimit = layout === 'list' ? 2 : (layout === 'tiles' ? 1 : 3);
-            (card.lines || []).slice(0, lineLimit).forEach(function (line) {
-                if (!line || !line.value) return;
-                var field = el('p', 'asset-tree-picker-preview-meta');
-                field.textContent = (line.label ? line.label + ': ' : '') + line.value;
-                body.appendChild(field);
+            addPreviewLine(body, phrase('previewPlace'), place);
+            addPreviewLine(body, phrase('previewType'), card.typeName || '');
+            addPreviewLine(body, phrase('previewCustodian'), personName(card.custodian));
+            addPreviewLine(body, phrase('previewIssued'), personName(card.issued));
+            var lineLimit = layout === 'list' ? 4 : (layout === 'tiles' ? 5 : 8);
+            var extra = 0;
+            var seen = {};
+            (card.lines || []).forEach(function (line) {
+                if (!line || !line.value || extra >= lineLimit) return;
+                var key = String(line.label || '') + '\u0001' + String(line.value);
+                if (seen[key]) return;
+                if (place && line.value === place) return;
+                if (card.typeName && line.value === card.typeName) return;
+                if (card.description && line.value === card.description) return;
+                seen[key] = true;
+                addPreviewLine(body, line.label || '', line.value);
+                extra += 1;
             });
+            if (layout === 'cards' && card.description) {
+                var note = el('p', 'asset-tree-picker-preview-note', card.description);
+                body.appendChild(note);
+            }
             body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
             shell.appendChild(body);
-            if (layout === 'list' && picture) shell.appendChild(picture);
+            if (card.photo) {
+                var picture = el('img', 'asset-tree-picker-preview-photo');
+                picture.alt = '';
+                picture.addEventListener('error', function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                });
+                showPortalPhoto(picture, card, function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                });
+                shell.appendChild(picture);
+            }
             host.appendChild(shell);
         }
 
@@ -1516,6 +1541,10 @@
         if (kind === 'empty') return ru ? 'В этом месте нет активов' : 'No assets in this place';
         if (kind === 'find') return ru ? 'Имя, ключ или поле' : 'Name, key, or field';
         if (kind === 'previewOpen') return ru ? 'Нажмите, чтобы открыть карточку' : 'Click to open the card';
+        if (kind === 'previewPlace') return ru ? 'Расположение' : 'Location';
+        if (kind === 'previewType') return ru ? 'Тип' : 'Type';
+        if (kind === 'previewCustodian') return ru ? 'МОЛ' : 'Custodian';
+        if (kind === 'previewIssued') return ru ? 'Кому выдано' : 'Issued to';
         return ru
             ? 'Заполните поля выше. Список активов откроется на подходящей площадке.'
             : 'Fill in the fields above. The asset list will open at the matching place.';
