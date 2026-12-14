@@ -2815,10 +2815,12 @@
         visual.contentEditable = 'true';
         visual.setAttribute('role', 'textbox');
         visual.setAttribute('aria-multiline', 'true');
-        visual.setAttribute('data-placeholder', placeholder || 'Добавьте комментарий…');
+        var hint = el('div', 'asset-tree-portal-note-hint', placeholder || 'Напишите комментарий…');
         function markEmpty() {
-            if (portalPlain(visual)) visual.classList.remove('is-empty');
-            else visual.classList.add('is-empty');
+            var empty = !portalPlain(visual);
+            if (empty) visual.classList.add('is-empty');
+            else visual.classList.remove('is-empty');
+            hint.hidden = !empty;
         }
         function command(name, value) {
             visual.focus();
@@ -2838,10 +2840,25 @@
             bar.appendChild(node);
             return node;
         }
+        function iconTool(path, title, action) {
+            var node = el('button', 'asset-tree-portal-note-tool is-icon');
+            node.type = 'button';
+            node.title = title;
+            node.setAttribute('aria-label', title);
+            node.appendChild(portalGlyph(path));
+            node.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            node.addEventListener('click', function (event) {
+                event.preventDefault();
+                action();
+            });
+            bar.appendChild(node);
+            return node;
+        }
         var style = document.createElement('select');
-        style.className = 'asset-tree-portal-note-select';
-        style.title = 'Стиль';
-        [['p', 'Обычный'], ['h2', 'Заголовок'], ['h3', 'Подзаголовок']].forEach(function (pair) {
+        style.className = 'asset-tree-portal-note-select is-style';
+        style.title = 'Стиль абзаца';
+        style.setAttribute('aria-label', 'Стиль абзаца');
+        [['p', 'Обычный текст'], ['h2', 'Крупный заголовок'], ['h3', 'Подзаголовок']].forEach(function (pair) {
             var option = document.createElement('option');
             option.value = pair[0];
             option.textContent = pair[1];
@@ -2854,9 +2871,17 @@
         });
         bar.appendChild(style);
         var font = document.createElement('select');
-        font.className = 'asset-tree-portal-note-select';
-        font.title = 'Шрифт';
-        [['', 'Шрифт'], ['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times'], ['Courier New', 'Courier'], ['Verdana', 'Verdana']].forEach(function (pair) {
+        font.className = 'asset-tree-portal-note-select is-font';
+        font.title = 'Шрифт текста';
+        font.setAttribute('aria-label', 'Шрифт текста');
+        [
+            ['', 'Шрифт текста'],
+            ['Arial', 'Arial — без засечек'],
+            ['Verdana', 'Verdana — экранный'],
+            ['Georgia', 'Georgia — с засечками'],
+            ['Times New Roman', 'Times — книжный'],
+            ['Courier New', 'Courier — моноширинный']
+        ].forEach(function (pair) {
             var option = document.createElement('option');
             option.value = pair[0];
             option.textContent = pair[1];
@@ -2865,7 +2890,7 @@
         font.addEventListener('mousedown', function (event) { event.stopPropagation(); });
         font.addEventListener('change', function () {
             if (font.value) command('fontName', font.value);
-            font.value = '';
+            font.selectedIndex = 0;
         });
         bar.appendChild(font);
         tool('B', 'Жирный', function () { command('bold'); });
@@ -2876,17 +2901,18 @@
         color.className = 'asset-tree-portal-note-color';
         color.value = '#172b4d';
         color.title = 'Цвет текста';
+        color.setAttribute('aria-label', 'Цвет текста');
         color.addEventListener('mousedown', function (event) { event.stopPropagation(); });
         color.addEventListener('change', function () { command('foreColor', color.value); });
         bar.appendChild(color);
-        tool('•', 'Список', function () { command('insertUnorderedList'); });
-        tool('1.', 'Нумерованный список', function () { command('insertOrderedList'); });
-        tool('URL', 'Ссылка', function () {
-            var href = window.prompt('Ссылка', 'https://');
+        iconTool('M8 6h8M8 12h8M8 18h5', 'Маркированный список', function () { command('insertUnorderedList'); });
+        iconTool('M10 6h10M10 12h10M10 18h10M4 6h1M4 12h1M4 18h1', 'Нумерованный список', function () { command('insertOrderedList'); });
+        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', 'Вставить ссылку', function () {
+            var href = window.prompt('Адрес ссылки', 'https://');
             if (!href || !/^(https?:|mailto:)/i.test(href)) return;
             command('createLink', href);
         });
-        tool('TBL', 'Таблица', function () {
+        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', 'Вставить таблицу', function () {
             command('insertHTML', '<table><tbody><tr><td> </td><td> </td></tr><tr><td> </td><td> </td></tr></tbody></table><p></p>');
         });
         if (options.assetId) {
@@ -2919,11 +2945,14 @@
                 uploadImage(file);
             });
             box.appendChild(pick);
-            tool('IMG', 'Картинка', function () { pick.click(); });
+            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15M9 10.5a1 1 0 1 0 0.01 0', 'Вставить картинку', function () { pick.click(); });
             options._uploadImage = uploadImage;
         }
+        var editor = el('div', 'asset-tree-portal-note-editor');
         visual.addEventListener('input', markEmpty);
         visual.addEventListener('keyup', markEmpty);
+        visual.addEventListener('focus', markEmpty);
+        visual.addEventListener('blur', markEmpty);
         visual.addEventListener('paste', function (event) {
             var items = event.clipboardData && event.clipboardData.items;
             if (!items || !options._uploadImage) return;
@@ -2938,9 +2967,11 @@
             }
         });
         markEmpty();
+        editor.appendChild(hint);
+        editor.appendChild(visual);
         var field = el('div', 'asset-tree-portal-note-field');
         field.appendChild(bar);
-        field.appendChild(visual);
+        field.appendChild(editor);
         var actions = el('div', 'asset-tree-portal-note-actions');
         box.appendChild(field);
         box.appendChild(actions);
