@@ -869,6 +869,12 @@ html.asset-tree-dragging * {
     cursor: grabbing;
 }
 
+#asset-tree-app .asset-tree-grip.is-slot {
+    visibility: hidden;
+    pointer-events: none;
+    cursor: default;
+}
+
 .asset-tree-charts {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
