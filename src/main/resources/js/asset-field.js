@@ -805,7 +805,9 @@
         function applyPortal(force) {
             if (!nodesReady || !rulesReady || !pickLayoutReady) return;
             var pinned = presetAssetId();
-            if (pinned && byId[parseInt(pinned, 10)] && !hidden.value) commitValue(pinned);
+            // Always apply card/deep-link pin to the field value, even if the node is not
+            // yet in the picker list (permissions/rules); form + intake still need the id.
+            if (pinned && !hidden.value) commitValue(pinned);
             var locked = rules.length > 0;
             var rule = locked ? chooseRule(rules, readAnswers(picker), byId) : null;
             var rootId = rule ? rule.assetId : null;
@@ -3394,7 +3396,9 @@
                 id: id,
                 projectKey: card.projectKey || '',
                 name: card.name || '',
-                objectKey: card.objectKey || ''
+                objectKey: card.objectKey || '',
+                intent: true,
+                at: Date.now()
             }));
         } catch (error) {}
         document.cookie = 'assethub-portal-asset=' + encodeURIComponent(id) + '; path=/; max-age=7200; SameSite=Lax';
@@ -3457,18 +3461,39 @@
         });
     }
 
+    function intentAssetId() {
+        try {
+            var raw = sessionStorage.getItem('asset-tree-portal-asset');
+            if (!raw) return '';
+            var stored = JSON.parse(raw);
+            if (!stored || !stored.intent || !stored.id || !/^\d+$/.test(String(stored.id))) return '';
+            var age = Date.now() - (stored.at || 0);
+            // Keep card→request intent for two hours (same as cookie max-age).
+            if (stored.at && age > 7200000) return '';
+            return String(stored.id);
+        } catch (error) {
+            return '';
+        }
+    }
+
     function presetAssetId() {
-        // Only honor an explicit ?asset= deep link. Do not restore the last pick after
-        // refresh or when opening another request type.
+        // Prefer ?asset= deep link. Also keep an explicit intent from "Create request"
+        // on a portal card — JSM often drops the query string when picking a request type.
         if (/\/portal\/\d+\/[A-Z][A-Z0-9_]*-\d+/.test(location.pathname || '')) return '';
         var urlMatch = /(?:\?|&)asset=(\d+)/.exec(location.search || '');
         var urlId = urlMatch ? urlMatch[1] : '';
-        if (!urlId || !/^\d+$/.test(urlId)) return '';
-        return urlId;
+        if (urlId && /^\d+$/.test(urlId)) return urlId;
+        return intentAssetId();
     }
 
     function forgetStickyAsset() {
         if (/(?:\?|&)asset=\d+/.test(location.search || '')) return;
+        if (intentAssetId()) {
+            // Keep cookie in sync with the card intent while the create form is open.
+            var keep = intentAssetId();
+            document.cookie = 'assethub-portal-asset=' + encodeURIComponent(keep) + '; path=/; max-age=7200; SameSite=Lax';
+            return;
+        }
         document.cookie = 'assethub-portal-asset=; path=/; max-age=0';
         try { sessionStorage.removeItem('asset-tree-portal-asset'); } catch (error) {}
         if (holdPortalChoice.sent) holdPortalChoice.sent = '';
