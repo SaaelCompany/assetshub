@@ -110,11 +110,7 @@
     position: relative !important;
     width: 100% !important;
     max-width: none !important;
-    min-height: 40px !important;
-    height: auto !important;
     box-sizing: border-box !important;
-    padding-top: 6px !important;
-    padding-bottom: 6px !important;
 }
 
 .select2-container.asset-tree-portal-select.select2-container:not(.select2-dropdown-open) .select2-choice {
@@ -125,11 +121,10 @@
     width: auto !important;
     max-width: none !important;
     background: transparent !important;
-    white-space: normal !important;
-    line-height: 1.25 !important;
 }
 
-.asset-tree-portal-opt {
+/* Two-line rows only inside the open dropdown — closed field stays one line. */
+div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -138,7 +133,7 @@
     max-width: 100%;
 }
 
-.asset-tree-portal-opt-name {
+div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-name {
     display: block;
     max-width: 100%;
     overflow: hidden;
@@ -150,7 +145,7 @@
     line-height: 18px;
 }
 
-.asset-tree-portal-opt-path {
+div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     display: block;
     max-width: 100%;
     overflow: hidden;
@@ -160,6 +155,89 @@
     font-weight: 400;
     font-size: 12px;
     line-height: 16px;
+}
+
+.asset-tree-picker-preview {
+    display: block;
+    width: 100%;
+    max-width: 420px;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.asset-tree-picker-preview:focus {
+    outline: 2px solid #4c9aff;
+    outline-offset: 2px;
+}
+
+.asset-tree-picker-preview-card {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #dfe1e6;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(9, 30, 66, 0.12);
+}
+
+.asset-tree-picker-preview-card.has-photo {
+    grid-template-columns: 36px minmax(0, 1fr) 96px;
+}
+
+.asset-tree-picker-preview-copy {
+    min-width: 0;
+}
+
+.asset-tree-picker-preview-title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    align-items: center;
+    margin: 0 0 2px;
+}
+
+.asset-tree-picker-preview-title strong {
+    color: #172b4d;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.asset-tree-picker-preview-key,
+.asset-tree-picker-preview-meta,
+.asset-tree-picker-preview-hint {
+    margin: 0;
+    color: #6b778c;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.asset-tree-picker-preview-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.asset-tree-picker-preview-hint {
+    margin-top: 4px;
+}
+
+.asset-tree-picker-preview-photo {
+    width: 96px;
+    height: 64px;
+    object-fit: contain;
+    object-position: center;
+    justify-self: end;
+    border-radius: 4px;
+    background: #f4f5f7;
 }
 
 .select2-container.asset-tree-portal-select.select2-container > input.select2-focusser,

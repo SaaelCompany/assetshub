@@ -995,10 +995,11 @@
                 if (!node || node.group) return escapeHtml(item && item.text ? item.text : '');
                 return optionMarkup(node, false);
             };
+            /* Closed field stays one line like other portal selects. */
             opts.formatSelection = function (item) {
                 var node = nodeFromSelect2(item);
                 if (!node || node.group) return escapeHtml(item && item.text ? item.text : '');
-                return optionMarkup(node, true);
+                return escapeHtml(optionText(node));
             };
             var $select = AJS.$(select);
             try {
@@ -1193,6 +1194,14 @@
             picker.portalHint = null;
         }
 
+        function clearPickPreview() {
+            if (picker.portalPreview && picker.portalPreview.parentNode) {
+                picker.portalPreview.parentNode.removeChild(picker.portalPreview);
+            }
+            picker.portalPreview = null;
+            picker.portalPreviewId = null;
+        }
+
         function hintAnchor() {
             var select = picker.portalSelect;
             if (!select || !select.parentNode) return null;
@@ -1206,23 +1215,121 @@
             return select;
         }
 
+        function insertAfterAnchor(node) {
+            var anchor = hintAnchor();
+            if (anchor && anchor.parentNode) {
+                if (anchor.nextSibling) anchor.parentNode.insertBefore(node, anchor.nextSibling);
+                else anchor.parentNode.appendChild(node);
+                return;
+            }
+            levels.appendChild(node);
+        }
+
         function showHint(text) {
             clearHint();
             if (!text) return;
             var hint = el('p', 'asset-tree-picker-wait asset-tree-picker-portal-hint', text);
-            var anchor = hintAnchor();
-            if (anchor && anchor.parentNode) {
-                if (anchor.nextSibling) anchor.parentNode.insertBefore(hint, anchor.nextSibling);
-                else anchor.parentNode.appendChild(hint);
-            } else {
-                levels.appendChild(hint);
-            }
+            insertAfterAnchor(hint);
             picker.portalHint = hint;
+        }
+
+        function previewCardFromNode(node) {
+            return {
+                id: node.id,
+                name: node.name || '',
+                objectKey: node.objectKey || '',
+                typeName: node.typeLabel || '',
+                status: node.status || '',
+                statusLabel: '',
+                location: fullPlacePath(placeNames(node)),
+                place: shortPlacePath(placeNames(node)),
+                showKey: !!(node.objectKey),
+                showStatus: false,
+                lines: [],
+                photo: false
+            };
+        }
+
+        function paintPickPreview(card) {
+            if (!picker.portalPreview) return;
+            var host = picker.portalPreview;
+            host.innerHTML = '';
+            host.setAttribute('data-asset-id', String(card.id || ''));
+            var shell = el('div', 'asset-tree-picker-preview-card');
+            shell.appendChild(portalIcon(card));
+            var body = el('div', 'asset-tree-picker-preview-copy');
+            var row = el('div', 'asset-tree-picker-preview-title');
+            row.appendChild(el('strong', null, card.name || ''));
+            if (card.objectKey) row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
+            if (card.statusLabel) {
+                var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
+                row.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
+            }
+            body.appendChild(row);
+            var place = card.location || card.place || '';
+            if (place) body.appendChild(el('p', 'asset-tree-picker-preview-meta', place));
+            if (card.typeName) body.appendChild(el('p', 'asset-tree-picker-preview-meta', card.typeName));
+            (card.lines || []).slice(0, 2).forEach(function (line) {
+                if (!line || !line.value) return;
+                var field = el('p', 'asset-tree-picker-preview-meta');
+                field.textContent = (line.label ? line.label + ': ' : '') + line.value;
+                body.appendChild(field);
+            });
+            body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+            shell.appendChild(body);
+            if (card.photo) {
+                shell.classList.add('has-photo');
+                var picture = el('img', 'asset-tree-picker-preview-photo');
+                picture.alt = '';
+                picture.addEventListener('error', function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                });
+                showPortalPhoto(picture, card, function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                });
+                shell.appendChild(picture);
+            }
+            host.appendChild(shell);
+        }
+
+        function showPickPreview(value) {
+            var id = value ? parseInt(value, 10) : 0;
+            var node = id ? byId[id] : null;
+            if (!node || node.group) {
+                clearPickPreview();
+                return;
+            }
+            if (picker.portalPreviewId === id && picker.portalPreview) {
+                return;
+            }
+            clearPickPreview();
+            var button = el('button', 'asset-tree-picker-preview');
+            button.type = 'button';
+            button.setAttribute('aria-label', phrase('previewOpen'));
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                openPortalCard(id);
+            });
+            insertAfterAnchor(button);
+            if (picker.portalHint && picker.portalHint.parentNode === button.parentNode) {
+                button.parentNode.insertBefore(button, picker.portalHint);
+            }
+            picker.portalPreview = button;
+            picker.portalPreviewId = id;
+            paintPickPreview(previewCardFromNode(node));
+            ajax('/portal/assets/' + id, function (status, payload) {
+                if (picker.portalPreviewId !== id || !picker.portalPreview) return;
+                if (status !== 200 || !payload) return;
+                paintPickPreview(payload);
+            });
         }
 
         function drawList(rootId, waiting) {
             levels.innerHTML = '';
             clearHint();
+            clearPickPreview();
             if (picker.portalFind && picker.portalFind.parentNode) {
                 picker.portalFind.parentNode.removeChild(picker.portalFind);
             }
@@ -1276,11 +1383,14 @@
             attachSelect(select);
             bindAssetSelect(select, function () {
                 commitValue(selectedAssetId(select));
-                show(hidden.value ? parseInt(hidden.value, 10) : null);
+                var picked = hidden.value ? parseInt(hidden.value, 10) : null;
+                show(picked);
+                showPickPreview(picked);
             });
             if (!select2Ready(select)) mountFind(select, paintOptions, function (value) { query = value; });
             if (!options.length) showHint(emptyText);
             show(hidden.value ? parseInt(hidden.value, 10) : null);
+            showPickPreview(hidden.value ? parseInt(hidden.value, 10) : null);
         }
 
         function select2Ready(select) {
@@ -1385,6 +1495,7 @@
         if (kind === 'choose') return ru ? 'Выберите актив' : 'Choose an asset';
         if (kind === 'empty') return ru ? 'В этом месте нет активов' : 'No assets in this place';
         if (kind === 'find') return ru ? 'Имя, ключ или поле' : 'Name, key, or field';
+        if (kind === 'previewOpen') return ru ? 'Нажмите, чтобы открыть карточку' : 'Click to open the card';
         return ru
             ? 'Заполните поля выше. Список активов откроется на подходящей площадке.'
             : 'Fill in the fields above. The asset list will open at the matching place.';
