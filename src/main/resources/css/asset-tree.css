@@ -6581,6 +6581,7 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-layout-choices {
     display: grid;
     gap: 10px;
+    align-items: start;
 }
 
 #asset-tree-app .asset-tree-layout-choices.is-mine {
@@ -6607,13 +6608,18 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-layout-choice-face {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    height: 100%;
-    padding: 8px;
+    gap: 8px;
+    align-items: stretch;
+    height: auto;
+    padding: 10px;
     border: 1px solid #dfe1e6;
     border-radius: 6px;
     background: #fafbfc;
     transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+#asset-tree-app .asset-tree-layout-choices.is-mine .asset-tree-layout-choice-face {
+    align-items: center;
 }
 
 #asset-tree-app .asset-tree-layout-choice:hover .asset-tree-layout-choice-face {
@@ -6716,36 +6722,62 @@ a.asset-tree-preview-icon:focus {
     margin-top: 2px;
 }
 
-/* Mine: tiles — photo on top, like profile tiles */
+/* Mine: tiles — narrow card like real portal tile */
 #asset-tree-app .asset-tree-layout-mock.is-tiles,
 #asset-tree-app .asset-tree-layout-mock.is-tile {
     flex-direction: column;
-    min-height: 108px;
+    width: 148px;
+    max-width: 100%;
+    min-height: 0;
+    margin: 0 auto;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-media,
 #asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-media {
     width: 100%;
-    height: 48px;
-    aspect-ratio: 3 / 2;
+    height: auto;
+    aspect-ratio: 4 / 3;
 }
 
-/* Mine: cards — wide side photo */
+#asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-lines.is-grid,
+#asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-lines.is-grid {
+    grid-template-columns: 1fr;
+}
+
+/* Mine: cards — side photo + copy, capped width like real cards */
 #asset-tree-app .asset-tree-layout-mock.is-cards {
-    align-items: stretch;
-    min-height: 78px;
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: start;
+    width: 100%;
+    max-width: 280px;
+    min-height: 0;
+    margin: 0 auto;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media {
-    width: 56px;
-    min-height: 78px;
+    width: 72px;
+    height: 54px;
+    min-height: 0;
+    border-radius: 0;
 }
 
-/* Mine: list — icon left, optional photo right */
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-copy {
+    padding: 6px 8px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-lines.is-grid {
+    grid-template-columns: 1fr;
+}
+
+/* Mine: list — compact row */
 #asset-tree-app .asset-tree-layout-mock.is-list,
 #asset-tree-app .asset-tree-layout-mock.is-row {
     align-items: center;
-    min-height: 48px;
+    width: 100%;
+    max-width: 280px;
+    min-height: 44px;
+    margin: 0 auto;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-media,
@@ -6756,29 +6788,42 @@ a.asset-tree-preview-icon:focus {
     border-radius: 4px;
 }
 
+#asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-side {
+    width: 48px;
+    height: 36px;
+    margin: 4px 6px 4px 0;
+}
+
 #asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-loz {
     display: none;
 }
 
-/* Pick: horizontal / side / fold */
+/* Pick: horizontal / side — 4:3 thumbs like live preview */
 #asset-tree-app .asset-tree-layout-mock.is-horizontal {
-    align-items: stretch;
-    min-height: 64px;
+    align-items: start;
+    gap: 8px;
+    min-height: 0;
+    padding: 6px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-media {
-    width: 44px;
-    margin: 6px 0 6px 6px;
+    width: 56px;
+    height: 42px;
+    margin: 0;
     border-radius: 3px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-side {
-    align-items: stretch;
-    min-height: 78px;
+    align-items: start;
+    gap: 8px;
+    min-height: 0;
+    padding: 6px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-side .asset-tree-layout-mock-media {
-    width: 52px;
+    width: 64px;
+    height: 48px;
+    border-radius: 3px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-fold {

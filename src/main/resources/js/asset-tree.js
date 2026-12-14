@@ -33179,7 +33179,7 @@
             tileLines.appendChild(el('span', null, 'Место · Хирургия'));
             copy.appendChild(tileLines);
         } else if (kind === 'cards' || kind === 'side' || kind === 'horizontal') {
-            var grid = el('span', 'asset-tree-layout-mock-lines is-grid');
+            var grid = el('span', 'asset-tree-layout-mock-lines is-stack');
             grid.appendChild(el('span', null, 'МОЛ · Иванова'));
             grid.appendChild(el('span', null, 'Тип · Стерилизатор'));
             grid.appendChild(el('span', null, 'Место · Хирургия'));
