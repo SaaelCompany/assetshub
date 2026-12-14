@@ -209,7 +209,7 @@ public final class ModuleSetup {
     }
 
     private static final List<String> PORTAL_FIELDS = Arrays.asList(
-            "key", "type", "status", "location", "description", "created", "updated");
+            "key", "type", "status", "location", "description", "created", "updated", "custodian", "issued");
     private static final List<String> PORTAL_DEFAULT = Arrays.asList("key", "type", "status", "location");
     private static final List<String> PICK_FIELDS = Arrays.asList(
             "key", "type", "status", "location", "description", "created", "updated", "custodian", "issued");

@@ -243,6 +243,8 @@ public final class UiCatalog {
             "portalPickLayoutFold",
             "portalPickFieldsTitle",
             "portalPickFieldsHint",
+            "portalCardFieldsTitle",
+            "portalCardFieldsHint",
             "portalPickFieldCustodian",
             "portalPickFieldIssued",
             "portalMineHeading",

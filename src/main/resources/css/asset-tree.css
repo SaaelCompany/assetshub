@@ -6557,6 +6557,186 @@ a.asset-tree-preview-icon:focus {
     margin: 0;
 }
 
+#asset-tree-app .asset-tree-layout-choices {
+    display: grid;
+    gap: 10px;
+}
+
+#asset-tree-app .asset-tree-layout-choices.is-mine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#asset-tree-app .asset-tree-layout-choices.is-pick {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+#asset-tree-app .asset-tree-layout-choice {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+#asset-tree-app .asset-tree-layout-choice > input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#asset-tree-app .asset-tree-layout-choice-face {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    height: 100%;
+    padding: 8px;
+    border: 1px solid #dfe1e6;
+    border-radius: 6px;
+    background: #fafbfc;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+#asset-tree-app .asset-tree-layout-choice:hover .asset-tree-layout-choice-face {
+    border-color: #4c9aff;
+}
+
+#asset-tree-app .asset-tree-layout-choice.is-active .asset-tree-layout-choice-face,
+#asset-tree-app .asset-tree-layout-choice > input:checked + .asset-tree-layout-choice-face {
+    border-color: #0052cc;
+    background: #fff;
+    box-shadow: 0 0 0 1px #0052cc;
+}
+
+#asset-tree-app .asset-tree-layout-choice-name {
+    color: #172b4d;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+}
+
+#asset-tree-app .asset-tree-layout-mock {
+    display: flex;
+    overflow: hidden;
+    box-sizing: border-box;
+    min-height: 72px;
+    border: 1px solid #dfe1e6;
+    border-radius: 4px;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-layout-mock-media {
+    flex: 0 0 auto;
+    background: #deebff;
+}
+
+#asset-tree-app .asset-tree-layout-mock-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px 8px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-name {
+    color: #172b4d;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-meta,
+#asset-tree-app .asset-tree-layout-mock-more,
+#asset-tree-app .asset-tree-layout-mock-lines > span {
+    color: #6b778c;
+    font-size: 9px;
+    line-height: 12px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-lines {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 6px;
+    margin-top: 2px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-tiles,
+#asset-tree-app .asset-tree-layout-mock.is-cards,
+#asset-tree-app .asset-tree-layout-mock.is-tile {
+    flex-direction: column;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-media,
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media,
+#asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-media {
+    width: 100%;
+    height: 36px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media {
+    height: 44px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-list,
+#asset-tree-app .asset-tree-layout-mock.is-row {
+    align-items: center;
+    min-height: 44px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-media,
+#asset-tree-app .asset-tree-layout-mock.is-row .asset-tree-layout-mock-media {
+    width: 28px;
+    height: 28px;
+    margin: 0 0 0 8px;
+    border-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-horizontal {
+    align-items: stretch;
+    min-height: 58px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-media {
+    width: 40px;
+    margin: 6px 0 6px 6px;
+    border-radius: 3px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-side {
+    align-items: stretch;
+    min-height: 64px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-side .asset-tree-layout-mock-media {
+    width: 48px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold {
+    align-items: center;
+    min-height: 48px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-media {
+    width: 28px;
+    height: 28px;
+    margin: 0 0 0 8px;
+    border-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-more {
+    flex: 0 0 auto;
+    margin: 0 8px 0 auto;
+    color: #0052cc;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+@media (max-width: 720px) {
+    #asset-tree-app .asset-tree-layout-choices.is-mine {
+        grid-template-columns: 1fr;
+    }
+}
+
 #asset-tree-app .asset-tree-portal-mine-fields {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
