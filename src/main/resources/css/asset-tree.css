@@ -6744,7 +6744,6 @@ a.asset-tree-preview-icon:focus {
     width: 100%;
     height: auto;
     aspect-ratio: 3 / 2;
-    background: #fff;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-lines.is-grid,
@@ -6768,7 +6767,6 @@ a.asset-tree-preview-icon:focus {
     height: 48px;
     min-height: 0;
     border-radius: 0;
-    background: #fff;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-copy {
@@ -6824,7 +6822,6 @@ a.asset-tree-preview-icon:focus {
     aspect-ratio: 3 / 2;
     margin: 0;
     border-radius: 0;
-    background: #fff;
     box-shadow: inset 0 0 0 1px #dfe1e6;
 }
 
@@ -6851,7 +6848,6 @@ a.asset-tree-preview-icon:focus {
     width: 52px;
     height: 70px;
     border-radius: 3px;
-    background: #fff;
     box-shadow: inset 0 0 0 1px #dfe1e6;
 }
 
@@ -15274,14 +15270,16 @@ button.asset-tree-jira-tool:hover,
 .asset-tree-jira-source {
     box-sizing: border-box;
     width: 100%;
-    min-height: 96px;
+    min-height: 140px;
+    max-height: 360px;
     margin: 0;
-    padding: 8px 12px;
+    padding: 10px 12px;
     border: 0;
     background: #fff;
     color: #172b4d;
-    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     outline: none;
+    overflow: auto;
     white-space: pre-wrap;
     resize: vertical;
 }
@@ -15410,9 +15408,19 @@ button.asset-tree-jira-quiet:hover {
 
 .asset-tree-attach-drop {
     display: block;
-    margin: 0;
-    padding: 8px 12px 12px;
+    box-sizing: border-box;
+    margin: 0 0 12px;
+    padding: 16px;
+    border: 2px dashed #b3bac5;
+    border-radius: 6px;
+    background: #fafbfc;
     cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.asset-tree-attach-drop.is-over {
+    border-color: #4c9aff;
+    background: #deebff;
 }
 
 .asset-tree-attach-drop input {
@@ -15424,15 +15432,16 @@ button.asset-tree-jira-quiet:hover {
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
-    min-height: 88px;
+    min-height: 72px;
 }
 
 .asset-tree-attach-hint {
-    flex: 1 1 180px;
-    margin: 8px 0;
+    flex: 1 1 220px;
+    margin: 0;
     color: #6b778c;
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.45;
+    text-align: center;
 }
 
 .asset-tree-attach-card {

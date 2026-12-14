@@ -1426,6 +1426,30 @@ img.asset-tree-portal-avatar {
     padding: 6px 0;
 }
 
+button.asset-tree-portal-file-remove {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 22px !important;
+    height: 22px !important;
+    min-height: 0 !important;
+    margin: 0 0 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 3px !important;
+    background: transparent !important;
+    color: #6b778c !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+button.asset-tree-portal-file-remove:hover {
+    background: #ffebe6 !important;
+    color: #de350b !important;
+}
+
 button.asset-tree-portal-file-icon {
     display: inline-flex !important;
     align-items: center;
@@ -1822,14 +1846,17 @@ a.asset-tree-preview-icon:hover {
 }
 
 .asset-tree-jira-editor {
+    margin-top: 12px;
     border: 1px solid #dfe1e6;
     border-radius: 3px;
+    overflow: hidden;
     background: #fff;
     color: #172b4d;
 }
 
 .asset-tree-jira-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
     min-height: 40px;
@@ -1880,14 +1907,16 @@ button.asset-tree-jira-tool:hover,
 .asset-tree-jira-source {
     box-sizing: border-box;
     width: 100%;
-    min-height: 96px;
+    min-height: 140px;
+    max-height: 360px;
     margin: 0;
-    padding: 8px 12px;
+    padding: 10px 12px;
     border: 0;
     background: #fff;
     color: #172b4d;
-    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     outline: none;
+    overflow: auto;
     white-space: pre-wrap;
     resize: vertical;
 }
@@ -1900,9 +1929,10 @@ button.asset-tree-jira-tool:hover,
 
 .asset-tree-jira-foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
     padding: 8px;
     border-top: 1px solid #dfe1e6;
 }
@@ -1910,6 +1940,7 @@ button.asset-tree-jira-tool:hover,
 .asset-tree-jira-tabs,
 .asset-tree-jira-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
@@ -2016,9 +2047,19 @@ button.asset-tree-jira-quiet:hover {
 
 .asset-tree-attach-drop {
     display: block;
-    margin: 0;
-    padding: 8px 12px 12px;
+    box-sizing: border-box;
+    margin: 0 0 12px;
+    padding: 16px;
+    border: 2px dashed #b3bac5;
+    border-radius: 6px;
+    background: #fafbfc;
     cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.asset-tree-attach-drop.is-over {
+    border-color: #4c9aff;
+    background: #deebff;
 }
 
 .asset-tree-attach-drop input {
@@ -2030,15 +2071,16 @@ button.asset-tree-jira-quiet:hover {
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
-    min-height: 88px;
+    min-height: 72px;
 }
 
 .asset-tree-attach-hint {
-    flex: 1 1 180px;
-    margin: 8px 0;
+    flex: 1 1 220px;
+    margin: 0;
     color: #6b778c;
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.45;
+    text-align: center;
 }
 
 .asset-tree-attach-card {
