@@ -292,7 +292,7 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     box-sizing: border-box;
     object-fit: contain;
     object-position: center;
-    background: #f4f5f7;
+    background: #fff;
 }
 
 /* A — horizontal: fixed 4:3 thumb, full photo visible */
@@ -912,7 +912,7 @@ button.asset-tree-portal-mine-fold:hover {
     object-fit: contain;
     object-position: center;
     justify-self: end;
-    background: #f4f5f7;
+    background: #fff;
 }
 
 .asset-tree-portal-mine.is-tiles .asset-tree-portal-mine-grid, .asset-tree-portal-mine-group.is-tiles .asset-tree-portal-mine-grid {
@@ -936,7 +936,7 @@ button.asset-tree-portal-mine-fold:hover {
     border-radius: 0;
     object-fit: contain;
     object-position: center;
-    background: #f4f5f7;
+    background: #fff;
 }
 
 .asset-tree-portal-mine.is-tiles .asset-tree-portal-mine-icon svg, .asset-tree-portal-mine-group.is-tiles .asset-tree-portal-mine-icon svg {
@@ -976,7 +976,7 @@ button.asset-tree-portal-mine-fold:hover {
     border-radius: 0;
     object-fit: contain;
     object-position: center;
-    background: #f4f5f7;
+    background: #fff;
 }
 
 .asset-tree-portal-mine.is-cards .asset-tree-portal-mine-copy, .asset-tree-portal-mine-group.is-cards .asset-tree-portal-mine-copy {

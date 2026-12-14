@@ -6805,32 +6805,47 @@ a.asset-tree-preview-icon:focus {
     display: none;
 }
 
-/* Pick: horizontal / side — 4:3 thumbs like live preview */
+/* Pick: horizontal — wide 4:3 thumb + two-column facts */
 #asset-tree-app .asset-tree-layout-mock.is-horizontal {
     align-items: start;
     gap: 8px;
+    width: 100%;
+    max-width: 260px;
     min-height: 0;
+    margin: 0 auto;
     padding: 6px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-media {
-    width: 56px;
-    height: 42px;
+    width: 64px;
+    height: 48px;
     margin: 0;
     border-radius: 3px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #dfe1e6;
 }
 
+#asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-lines.is-grid {
+    grid-template-columns: 1fr 1fr;
+}
+
+/* Pick: side — taller side photo, stacked facts */
 #asset-tree-app .asset-tree-layout-mock.is-side {
     align-items: start;
     gap: 8px;
+    width: 100%;
+    max-width: 240px;
     min-height: 0;
+    margin: 0 auto;
     padding: 6px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-side .asset-tree-layout-mock-media {
-    width: 64px;
-    height: 48px;
+    width: 52px;
+    height: 70px;
     border-radius: 3px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #dfe1e6;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-fold {

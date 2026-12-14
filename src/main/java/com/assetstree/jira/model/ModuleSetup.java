@@ -143,13 +143,13 @@ public final class ModuleSetup {
         append(stored, "syms", glyphs(value.getGlyphs()));
         append(stored, "pmine", Boolean.TRUE.equals(value.getPortalMine()) ? "1" : "0");
         append(stored, "pcols", normalizePortalColumns(value.getPortalColumns()));
-        if (value.getPortalLayout() != null) {
+        if (hasText(value.getPortalLayout())) {
             append(stored, "playout", PortalLayouts.canonical(value.getPortalLayout()));
         }
-        if (value.getPortalPickLayout() != null) {
+        if (hasText(value.getPortalPickLayout())) {
             append(stored, "ppick", PortalPickLayouts.canonical(value.getPortalPickLayout()));
         }
-        if (value.getPortalPickColumns() != null) {
+        if (value.getPortalPickColumns() != null && !value.getPortalPickColumns().trim().isEmpty()) {
             append(stored, "ppcols", normalizePickColumns(value.getPortalPickColumns()));
         }
         append(stored, "preps", PortalShowcase.reports(value.getPortalReports()));
@@ -344,6 +344,10 @@ public final class ModuleSetup {
         return text.charAt(0) == '0' ? "" : text;
     }
 
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
     private static void append(StringBuilder stored, String key, String value) {
         if (stored.length() > 0) {
             stored.append(';');
@@ -509,9 +513,13 @@ public final class ModuleSetup {
         merged.setGlyphs(incoming.getGlyphs() != null ? incoming.getGlyphs() : base.getGlyphs());
         merged.setPortalMine(incoming.getPortalMine() != null ? incoming.getPortalMine() : base.getPortalMine());
         merged.setPortalColumns(incoming.getPortalColumns() != null ? incoming.getPortalColumns() : base.getPortalColumns());
-        merged.setPortalLayout(incoming.getPortalLayout() != null ? PortalLayouts.canonical(incoming.getPortalLayout()) : base.getPortalLayout());
-        merged.setPortalPickLayout(incoming.getPortalPickLayout() != null ? PortalPickLayouts.canonical(incoming.getPortalPickLayout()) : base.getPortalPickLayout());
-        merged.setPortalPickColumns(incoming.getPortalPickColumns() != null ? normalizePickColumns(incoming.getPortalPickColumns()) : base.getPortalPickColumns());
+        merged.setPortalLayout(hasText(incoming.getPortalLayout())
+                ? PortalLayouts.canonical(incoming.getPortalLayout()) : base.getPortalLayout());
+        // Empty string must not reset the pick layout to the default tile.
+        merged.setPortalPickLayout(hasText(incoming.getPortalPickLayout())
+                ? PortalPickLayouts.canonical(incoming.getPortalPickLayout()) : base.getPortalPickLayout());
+        merged.setPortalPickColumns(incoming.getPortalPickColumns() != null && !incoming.getPortalPickColumns().trim().isEmpty()
+                ? normalizePickColumns(incoming.getPortalPickColumns()) : base.getPortalPickColumns());
         merged.setPortalReports(incoming.getPortalReports() != null ? PortalShowcase.reports(incoming.getPortalReports()) : base.getPortalReports());
         merged.setPortalBoards(incoming.getPortalBoards() != null ? PortalShowcase.boards(incoming.getPortalBoards()) : base.getPortalBoards());
         merged.setPortalAudience(incoming.getPortalAudience() != null ? PortalShowcase.people(incoming.getPortalAudience()) : base.getPortalAudience());

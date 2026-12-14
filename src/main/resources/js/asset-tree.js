@@ -33179,10 +33179,10 @@
             tileLines.appendChild(el('span', null, 'Место · Хирургия'));
             copy.appendChild(tileLines);
         } else if (kind === 'cards' || kind === 'side' || kind === 'horizontal') {
-            var grid = el('span', 'asset-tree-layout-mock-lines is-stack');
+            var grid = el('span', 'asset-tree-layout-mock-lines ' + (kind === 'horizontal' ? 'is-grid' : 'is-stack'));
             grid.appendChild(el('span', null, 'МОЛ · Иванова'));
             grid.appendChild(el('span', null, 'Тип · Стерилизатор'));
-            grid.appendChild(el('span', null, 'Место · Хирургия'));
+            if (kind !== 'horizontal') grid.appendChild(el('span', null, 'Место · Хирургия'));
             copy.appendChild(grid);
         } else if (kind === 'list' || kind === 'row') {
             copy.appendChild(el('span', 'asset-tree-layout-mock-meta', 'Хирургия · Стерилизатор'));
@@ -33245,8 +33245,10 @@
                     project.setup = project.setup || {};
                     project.setup.portalLayout = want;
                 }
-                ajax('PUT', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-layout', { layout: want }, function (status, payload) {
-                    if (status >= 200 && status < 300 && payload && knownPortalLayout(payload.layout) === payload.layout) {
+                var path = '/projects/' + encodeURIComponent(state.projectKey)
+                    + '/portal-layout?layout=' + encodeURIComponent(want);
+                ajax('PUT', path, { layout: want }, function (status, payload) {
+                    if (status >= 200 && status < 300 && payload && knownPortalLayout(payload.layout) === want) {
                         if (project) {
                             project.setup = project.setup || {};
                             project.setup.portalLayout = payload.layout;
@@ -33286,6 +33288,11 @@
                 savePortalPickSettings(want, null, function (ok, payload) {
                     if (ok) {
                         var got = knownPortalPickLayout((payload && payload.layout) || want);
+                        if (got !== want) {
+                            markLayoutChoice(choices, projectPortalPickLayout());
+                            notify(t('errorTitle'));
+                            return;
+                        }
                         if (project) {
                             project.setup = project.setup || {};
                             project.setup.portalPickLayout = got;
@@ -33300,6 +33307,20 @@
             }));
         });
         box.appendChild(choices);
+        // Sync highlight with what the portal form actually reads.
+        ajax('GET', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-pick-layout', null, function (status, payload) {
+            if (status !== 200 || !payload) return;
+            var got = knownPortalPickLayout(payload.layout);
+            var project = currentProject();
+            if (project) {
+                project.setup = project.setup || {};
+                project.setup.portalPickLayout = got;
+                if (payload.columns != null && String(payload.columns) !== '') {
+                    project.setup.portalPickColumns = payload.columns;
+                }
+            }
+            markLayoutChoice(choices, got);
+        });
         return box;
     }
 
@@ -33307,7 +33328,9 @@
         var body = {};
         if (layout) body.layout = String(layout);
         if (columns != null) body.columns = String(columns);
-        ajax('PUT', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-pick-layout', body, function (status, payload) {
+        var path = '/projects/' + encodeURIComponent(state.projectKey) + '/portal-pick-layout';
+        if (layout) path += '?layout=' + encodeURIComponent(String(layout));
+        ajax('PUT', path, body, function (status, payload) {
             if (status >= 200 && status < 300 && payload) {
                 var project = currentProject();
                 if (project) {
