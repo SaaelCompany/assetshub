@@ -1294,8 +1294,8 @@
         function addPreviewLine(host, label, value, keepEmpty) {
             if (!value && !keepEmpty) return;
             var field = el('p', 'asset-tree-picker-preview-line');
-            if (label) field.appendChild(el('span', null, label));
-            if (value) field.appendChild(document.createTextNode(value));
+            if (label) field.appendChild(el('span', 'asset-tree-picker-preview-label', label));
+            field.appendChild(el('span', 'asset-tree-picker-preview-value', value || '—'));
             host.appendChild(field);
         }
 
