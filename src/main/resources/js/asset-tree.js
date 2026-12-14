@@ -584,6 +584,10 @@
     var childIndex = null;
     var countIndex = null;
     var fieldCache = null;
+    var slotCache = null;
+    var typeIndex = null;
+    var treePaintGen = 0;
+    var treeDomGen = -1;
     var treeToken = 0;
     var noticeTimer = null;
 
@@ -723,6 +727,9 @@
         childIndex = null;
         countIndex = null;
         fieldCache = null;
+        slotCache = null;
+        typeIndex = null;
+        treePaintGen += 1;
     }
 
     function compareAssets(left, right) {
@@ -826,20 +833,16 @@
     }
 
     function typeOf(typeKey) {
-        for (var i = 0; i < state.types.length; i++) {
-            if (state.types[i].typeKey === typeKey) {
-                return state.types[i];
-            }
-        }
+        var found = typeByKey(typeKey);
+        if (found) return found;
         return { typeKey: typeKey, label: typeKey || '', color: '#5D6B82', systemType: false, assetCount: 0 };
     }
 
     /* Type of an asset; falls back to what the server sent with the asset when the type is not loaded (other projects). */
     function typeFor(asset) {
         if (!asset) return typeOf('');
-        for (var i = 0; i < state.types.length; i++) {
-            if (state.types[i].typeKey === asset.typeKey) return state.types[i];
-        }
+        var typed = typeByKey(asset.typeKey);
+        if (typed) return typed;
         return {
             typeKey: asset.typeKey, label: asset.typeLabel || asset.typeKey || '',
             color: asset.color || '#5D6B82', icon: asset.icon, systemType: false, assetCount: 0
@@ -2004,6 +2007,7 @@
             changed = true;
         }
         if (changed) rememberExpanded();
+        return changed;
     }
 
     function equipmentIn(placeId, typeKey) {
@@ -2083,8 +2087,14 @@
     }
 
     function placeSlots(placeId) {
+        if (!slotCache) slotCache = {};
+        var cacheKey = String(placeId);
+        if (Object.prototype.hasOwnProperty.call(slotCache, cacheKey)) return slotCache[cacheKey];
         var place = byId()[placeId];
-        if (!place || !isFolder(place)) return [];
+        if (!place || !isFolder(place)) {
+            slotCache[cacheKey] = [];
+            return slotCache[cacheKey];
+        }
         var facts = placeFacts();
         var known = {};
         var schemaKeys = [];
@@ -2190,6 +2200,7 @@
                 slots.push({ typeKey: child, parentKey: root });
             });
         });
+        slotCache[cacheKey] = slots;
         return slots;
     }
 
@@ -2287,8 +2298,9 @@
         if (restoreExpanded()) {
             return;
         }
-        state.assets.forEach(function (asset) {
-            if (showsInTree(asset)) state.expanded[asset.id] = true;
+        /* Only top places start open — expanding every folder made large trees lag on each click. */
+        rootPlaces().forEach(function (asset) {
+            state.expanded[asset.id] = true;
         });
         state.expansionReady = true;
         rememberExpanded();
@@ -3327,6 +3339,7 @@
         nodes.innerHTML = '';
         var visible = visibleSet();
         var matches = visible ? visible.__matches : null;
+        var fragment = document.createDocumentFragment();
         var branch = el('div', 'asset-tree-branch');
         branch.appendChild(rootRow());
         var children = el('div', 'asset-tree-children');
@@ -3341,7 +3354,44 @@
             appendLevel(children, null, visible, matches);
         }
         branch.appendChild(children);
-        nodes.appendChild(branch);
+        fragment.appendChild(branch);
+        nodes.appendChild(fragment);
+        treeDomGen = treePaintGen;
+    }
+
+    /** Update selection marks without rebuilding the whole tree DOM. */
+    function paintTreeSelection() {
+        var nodes = document.getElementById('asset-tree-nodes');
+        if (!nodes || treeDomGen !== treePaintGen) return false;
+        var selectedId = state.selectedId != null ? String(state.selectedId) : '';
+        var anchorId = treeAnchorId();
+        var anchor = anchorId != null ? String(anchorId) : '';
+        var typePlace = state.typeGroup ? String(state.typeGroup.placeId) : '';
+        var typeKey = state.typeGroup ? String(state.typeGroup.typeKey || '') : '';
+        var picked = state.treePicked || {};
+        var rows = nodes.querySelectorAll('.asset-tree-row');
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            var id = row.getAttribute('data-id') || '';
+            var assetId = row.getAttribute('data-asset-id') || '';
+            var rowPlace = row.getAttribute('data-place-id') || '';
+            var rowType = row.getAttribute('data-type-key') || '';
+            var on = false;
+            if (selectedId && (id === selectedId || assetId === selectedId)) on = true;
+            else if (!selectedId && typePlace && rowPlace === typePlace && rowType === typeKey) on = true;
+            else if (!selectedId && !typeKey && anchor && id === anchor && !state.trashOpen) on = true;
+            else if (row.classList.contains('is-root') && !selectedId && !typeKey && !anchor && !state.trashOpen) on = true;
+            if (on) row.classList.add('is-selected');
+            else row.classList.remove('is-selected');
+            if (assetId && picked[parseInt(assetId, 10)]) row.classList.add('is-picked');
+            else row.classList.remove('is-picked');
+        }
+        paintTrashRow();
+        return true;
+    }
+
+    function refreshTreeSelection(forceRebuild) {
+        if (forceRebuild || !paintTreeSelection()) renderNodes();
     }
 
     function trashRow() {
@@ -4269,7 +4319,7 @@
                 if (!state.treePicked) state.treePicked = {};
                 if (state.treePicked[asset.id]) delete state.treePicked[asset.id];
                 else state.treePicked[asset.id] = true;
-                renderNodes();
+                refreshTreeSelection(false);
                 return;
             }
             state.treePicked = {};
@@ -4497,9 +4547,10 @@
         state.editing = false;
         state.dirty = false;
         state.pane = 'list';
+        var opened = !state.expanded[placeId];
         state.expanded[placeId] = true;
-        rememberExpanded();
-        renderNodes();
+        if (opened) rememberExpanded();
+        refreshTreeSelection(opened);
         replaceDetail();
     }
 
@@ -5088,7 +5139,7 @@
         state.trashOpen = false;
         state.selectedId = id;
         state.dirty = false;
-        expandPath(id);
+        var opened = expandPath(id);
         var asset = byId()[id];
         var folder = asset && (childrenOf(id).length || isFolder(asset));
         state.assetFetch = (state.assetFetch || 0) + 1;
@@ -5096,7 +5147,7 @@
         if (folder) {
             state.pane = 'list';
             state.detail = asset;
-            renderNodes();
+            refreshTreeSelection(opened);
             replaceDetail();
             ajax('GET', '/assets/' + id, null, function (status, payload) {
                 if (fetchId !== state.assetFetch || state.selectedId !== id || state.dirty || state.editing) {
@@ -5111,7 +5162,7 @@
             return;
         }
         state.pane = 'card';
-        renderNodes();
+        refreshTreeSelection(opened);
         showDetail(asset, true);
         ajax('GET', '/assets/' + id, null, function (status, payload) {
             if (fetchId !== state.assetFetch || state.selectedId !== id || state.dirty) {
@@ -13466,10 +13517,14 @@
     }
 
     function typeByKey(key) {
-        for (var i = 0; i < state.types.length; i++) {
-            if (state.types[i].typeKey === key) return state.types[i];
+        if (!key) return null;
+        if (!typeIndex) {
+            typeIndex = {};
+            (state.types || []).forEach(function (type) {
+                if (type && type.typeKey) typeIndex[type.typeKey] = type;
+            });
         }
-        return null;
+        return typeIndex[key] || null;
     }
 
     function sortedTypes() {
