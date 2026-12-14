@@ -804,18 +804,61 @@
             return items.filter(function (node) { return !node.group; });
         }
 
-        function optionText(node) {
+        function placeNames(node) {
             var chain = pathTo(byId, node.id);
             var names = [];
             chain.forEach(function (item) {
-                if (item.group) names.push(item.name);
+                if (item && item.group && item.name) names.push(item.name);
             });
-            names.push(node.name || '');
-            return names.join(' / ');
+            return names;
+        }
+
+        function shortPlacePath(names) {
+            if (!names || !names.length) return '';
+            if (names.length <= 3) return names.join(' / ');
+            return names[0] + ' / … / ' + names[names.length - 2] + ' / ' + names[names.length - 1];
+        }
+
+        function fullPlacePath(names) {
+            return (names || []).join(' / ');
+        }
+
+        /* Name first so a truncated select still shows the asset, not only the path. */
+        function optionText(node) {
+            var name = (node && node.name) || '';
+            var places = placeNames(node);
+            if (!places.length) return name;
+            return name + ' · ' + shortPlacePath(places);
+        }
+
+        function optionTitle(node) {
+            var name = (node && node.name) || '';
+            var places = placeNames(node);
+            if (!places.length) return name;
+            return name + ' · ' + fullPlacePath(places);
+        }
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function optionMarkup(node, selected) {
+            var name = (node && node.name) || '';
+            var places = placeNames(node);
+            var path = selected ? shortPlacePath(places) : fullPlacePath(places);
+            var html = '<span class="asset-tree-portal-opt">';
+            html += '<span class="asset-tree-portal-opt-name">' + escapeHtml(name) + '</span>';
+            if (path) html += '<span class="asset-tree-portal-opt-path">' + escapeHtml(path) + '</span>';
+            html += '</span>';
+            return html;
         }
 
         function searchBlob(node) {
-            return [optionText(node), node && node.name, node && node.search, node && node.objectKey].join(' ');
+            return [optionTitle(node), node && node.name, node && node.search, node && node.objectKey].join(' ');
         }
 
         function foldSearch(value) {
@@ -937,6 +980,25 @@
                     return hit ? text : null;
                 }
                 return hit;
+            };
+            opts.escapeMarkup = function (markup) { return markup; };
+            function nodeFromSelect2(item) {
+                var option = item && (item.element ? (item.element[0] || item.element) : null);
+                var raw = (item && item.id) || (option && option.getAttribute
+                    ? (option.getAttribute('data-asset-id') || option.value)
+                    : '') || '';
+                var id = parseInt(raw, 10);
+                return id ? byId[id] : null;
+            }
+            opts.formatResult = function (item) {
+                var node = nodeFromSelect2(item);
+                if (!node || node.group) return escapeHtml(item && item.text ? item.text : '');
+                return optionMarkup(node, false);
+            };
+            opts.formatSelection = function (item) {
+                var node = nodeFromSelect2(item);
+                if (!node || node.group) return escapeHtml(item && item.text ? item.text : '');
+                return optionMarkup(node, true);
             };
             var $select = AJS.$(select);
             try {
@@ -1194,6 +1256,7 @@
                     option.value = String(node.id);
                     option.setAttribute('data-asset-id', String(node.id));
                     option.setAttribute('data-search', blob);
+                    option.title = optionTitle(node);
                     if (chosen) option.selected = true;
                     select.appendChild(option);
                 });
@@ -1203,6 +1266,7 @@
                         var kept = el('option', null, optionText(extra));
                         kept.value = String(extra.id);
                         kept.setAttribute('data-asset-id', String(extra.id));
+                        kept.title = optionTitle(extra);
                         kept.selected = true;
                         select.appendChild(kept);
                     }
@@ -1303,8 +1367,13 @@
                 current.textContent = '';
                 return;
             }
-            var chain = value ? pathTo(byId, value) : [];
-            current.textContent = chain.map(function (node) { return node.name; }).join('  /  ');
+            var node = value ? byId[value] : null;
+            if (!node || node.group) {
+                current.textContent = '';
+                return;
+            }
+            current.textContent = optionTitle(node);
+            current.title = optionTitle(node);
         }
 
         picker.applyPortal = function () { applyPortal(false); };

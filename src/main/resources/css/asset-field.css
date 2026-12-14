@@ -110,7 +110,11 @@
     position: relative !important;
     width: 100% !important;
     max-width: none !important;
+    min-height: 40px !important;
+    height: auto !important;
     box-sizing: border-box !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
 }
 
 .select2-container.asset-tree-portal-select.select2-container:not(.select2-dropdown-open) .select2-choice {
@@ -121,6 +125,41 @@
     width: auto !important;
     max-width: none !important;
     background: transparent !important;
+    white-space: normal !important;
+    line-height: 1.25 !important;
+}
+
+.asset-tree-portal-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.asset-tree-portal-opt-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #172b4d;
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 18px;
+}
+
+.asset-tree-portal-opt-path {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #6b778c;
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 16px;
 }
 
 .select2-container.asset-tree-portal-select.select2-container > input.select2-focusser,
@@ -190,8 +229,12 @@ div.select2-drop.asset-tree-portal-drop .select2-result-label {
 div.select2-drop.asset-tree-portal-drop .select2-results li,
 div.select2-drop.asset-tree-portal-drop .select2-result-label {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+}
+
+div.select2-drop.asset-tree-portal-drop .select2-result-label {
+    padding-top: 6px;
+    padding-bottom: 6px;
 }
 
 .asset-tree-picker-current,
