@@ -2868,6 +2868,7 @@
             paint();
         });
         var composer = portalComposer('Комментарий к вложениям (необязательно)');
+        composer.root.classList.add('asset-tree-portal-composer');
         function close() {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
@@ -2952,19 +2953,55 @@
         return (size / 1048576).toFixed(1) + ' MB';
     }
 
+    function portalWhen(raw) {
+        var text = String(raw || '').trim();
+        if (!text) return '';
+        var stamp = Date.parse(text);
+        if (!isFinite(stamp)) return text;
+        var then = new Date(stamp);
+        var now = new Date();
+        var sec = Math.max(0, Math.floor((now.getTime() - then.getTime()) / 1000));
+        if (sec < 60) return 'только что';
+        if (sec < 3600) return Math.floor(sec / 60) + ' мин назад';
+        if (sec < 86400) return Math.floor(sec / 3600) + ' ч назад';
+        if (sec < 604800) return Math.floor(sec / 86400) + ' дн назад';
+        var day = then.getDate();
+        var month = then.getMonth() + 1;
+        var year = then.getFullYear();
+        return (day < 10 ? '0' : '') + day + '.' + (month < 10 ? '0' : '') + month + '.' + year;
+    }
+
     function portalComments(card) {
         var section = portalSection('Комментарии');
-        (card.comments || []).forEach(function (comment) {
-            var note = el('div', 'asset-tree-portal-comment');
+        section.classList.add('is-comments');
+        var feed = el('div', 'asset-tree-portal-comment-feed');
+        var list = card.comments || [];
+        if (!list.length) {
+            feed.appendChild(el('p', 'asset-tree-portal-comment-empty', 'Пока нет комментариев — напишите первый ниже.'));
+        }
+        list.forEach(function (comment) {
+            var note = el('article', 'asset-tree-portal-comment');
             note.appendChild(portalAvatar(comment.author));
-            var text = el('div');
-            var author = comment.author && comment.author.displayName ? comment.author.displayName : '';
-            text.appendChild(el('strong', null, author));
-            text.appendChild(el('p', null, comment.body || ''));
-            note.appendChild(text);
-            section.appendChild(note);
+            var main = el('div', 'asset-tree-portal-comment-main');
+            var head = el('header', 'asset-tree-portal-comment-head');
+            var author = comment.author && comment.author.displayName ? comment.author.displayName : 'Участник';
+            head.appendChild(el('span', 'asset-tree-portal-comment-author', author));
+            var when = portalWhen(comment.created);
+            if (when) head.appendChild(el('time', 'asset-tree-portal-comment-time', when));
+            main.appendChild(head);
+            var body = el('div', 'asset-tree-portal-comment-body');
+            String(comment.body || '').split(/\n/).forEach(function (line, index) {
+                if (index) body.appendChild(document.createElement('br'));
+                body.appendChild(document.createTextNode(line));
+            });
+            if (!(comment.body || '').trim()) body.appendChild(document.createTextNode('—'));
+            main.appendChild(body);
+            note.appendChild(main);
+            feed.appendChild(note);
         });
+        section.appendChild(feed);
         var composer = portalComposer('Напишите комментарий…');
+        composer.root.classList.add('asset-tree-portal-composer');
         var submit = el('button', 'asset-tree-btn primary', 'Отправить');
         submit.type = 'button';
         submit.addEventListener('click', function () {

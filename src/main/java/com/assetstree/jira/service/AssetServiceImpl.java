@@ -15978,7 +15978,8 @@ public class AssetServiceImpl implements AssetService {
         boolean needAttrs = byField || groupsField || (attrKey != null && !attrKey.isEmpty()) || mixHasFieldRules(filter, value);
         Map<Integer, List<AssetAttributeEntity>> attributes = needAttrs
                 ? attributesByAsset(idsOf(assets)) : new HashMap<Integer, List<AssetAttributeEntity>>();
-        String valueKind = byField ? fieldKind(types, fieldKey, fieldTitle) : "";
+        final String resolvedFieldTitle = reportFieldEffectiveTitle(types, fieldKey, fieldTitle, title);
+        String valueKind = byField ? fieldKind(types, fieldKey, resolvedFieldTitle) : "";
         if (ReportCatalog.ops(key) || ReportCatalog.ops(metric)) {
             String opsKey = ReportCatalog.ops(key) ? key : metric;
             String axis = ReportCatalog.ops(key) ? standardGroup(key) : group;
@@ -16046,7 +16047,7 @@ public class AssetServiceImpl implements AssetService {
         for (AssetEntity asset : chosen) {
             List<String> bucketKeys = new ArrayList<String>();
             if (byField) {
-                bucketKeys.addAll(fieldParts(reportFieldText(attributes, types, asset, fieldKey, fieldTitle), valueKind));
+                bucketKeys.addAll(fieldParts(reportFieldText(attributes, types, asset, fieldKey, resolvedFieldTitle), valueKind));
             } else if (composite) {
                 String[] parts = group.split("\\+");
                 StringBuilder keyBuf = new StringBuilder();
@@ -16056,7 +16057,7 @@ public class AssetServiceImpl implements AssetService {
                     String piece;
                     String pieceLabel;
                     if (ReportCatalog.FIELD.equals(part)) {
-                        piece = reportFieldText(attributes, types, asset, fieldKey, fieldTitle).trim();
+                        piece = reportFieldText(attributes, types, asset, fieldKey, resolvedFieldTitle).trim();
                         pieceLabel = piece.isEmpty() ? i18n().getText("asset-tree.ui.reportBlank") : piece;
                     } else {
                         piece = reportBucketKey(key, part, asset, types, index, lives, nextPlan, today);
@@ -16124,11 +16125,7 @@ public class AssetServiceImpl implements AssetService {
         ReportViewDto view = finishReport(key, title, standard, group, money, byField ? memberships : chosen.size(), sum, buckets, lines, lineKeys, onlyBucket, lineFrom, allLines, truncated,
                 emptyReason(key, group, money, anyPurchase), placeSort);
         view.setFieldKey(fieldKey == null ? "" : fieldKey);
-        String shownField = fieldTitle == null ? "" : fieldTitle.trim();
-        if (shownField.isEmpty()) {
-            shownField = fieldLabel(types, fieldKey);
-        }
-        view.setFieldLabel(shownField);
+        view.setFieldLabel(resolvedFieldTitle.isEmpty() ? fieldLabel(types, fieldKey) : resolvedFieldTitle);
         return view;
     }
 
@@ -16312,8 +16309,71 @@ public class AssetServiceImpl implements AssetService {
         return text;
     }
 
+    private boolean fieldLabelExists(Map<String, AssetTypeDto> types, String fieldTitle) {
+        String want = reportFieldTitleNorm(fieldTitle);
+        if (types == null || want.isEmpty()) {
+            return false;
+        }
+        for (AssetTypeDto type : types.values()) {
+            if (type == null || type.getFields() == null) {
+                continue;
+            }
+            for (FieldDto field : type.getFields()) {
+                if (field != null && want.equals(reportFieldTitleNorm(field.getLabel()))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
-     * Resolve the attribute key for one asset type. Prefer the saved field title so shared
+     * Prefer the saved title; otherwise an agreed label for the key, the report name if it
+     * matches a field, or the first label for the key. Always grouping by a title prevents
+     * shared keys (inventory vs manufacturer) from mixing in one axis.
+     */
+    private String reportFieldEffectiveTitle(Map<String, AssetTypeDto> types, String fieldKey, String fieldTitle, String reportName) {
+        String titled = fieldTitle == null ? "" : fieldTitle.trim();
+        if (!titled.isEmpty()) {
+            return titled;
+        }
+        String agreed = "";
+        String first = "";
+        String wantKey = fieldKey == null ? "" : fieldKey;
+        if (types != null && !wantKey.isEmpty()) {
+            for (AssetTypeDto type : types.values()) {
+                if (type == null || type.getFields() == null) {
+                    continue;
+                }
+                for (FieldDto field : type.getFields()) {
+                    if (field == null || field.getFieldKey() == null || !wantKey.equals(field.getFieldKey())) {
+                        continue;
+                    }
+                    String label = field.getLabel() == null ? "" : field.getLabel().trim();
+                    if (label.isEmpty()) {
+                        continue;
+                    }
+                    if (first.isEmpty()) {
+                        first = label;
+                        agreed = label;
+                    } else if (!reportFieldTitleNorm(agreed).equals(reportFieldTitleNorm(label))) {
+                        agreed = "";
+                    }
+                }
+            }
+        }
+        if (!agreed.isEmpty()) {
+            return agreed;
+        }
+        String fromName = reportName == null ? "" : reportName.trim();
+        if (!fromName.isEmpty() && fieldLabelExists(types, fromName)) {
+            return fromName;
+        }
+        return first;
+    }
+
+    /**
+     * Resolve the attribute key for one asset type. Prefer the field title so shared
      * keys (e.g. type-2) do not mix inventory numbers with manufacturers across types.
      */
     private String reportFieldAttrKey(Map<String, AssetTypeDto> types, String typeKey, String fieldKey, String fieldTitle) {
