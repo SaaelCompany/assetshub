@@ -15340,7 +15340,7 @@ public class AssetServiceImpl implements AssetService {
         final String filter = reportFilter(draft.getFilterField());
         final String value = draft.getFilterValue() == null ? "" : draft.getFilterValue().trim();
         final String chart = ReportCatalog.chart(draft.getChart());
-        final String fieldKey = ReportCatalog.FIELD.equals(group) ? ReportCatalog.fieldKey(draft.getFieldKey()) : "";
+        final String fieldKey = ReportCatalog.groupsField(group) ? ReportCatalog.fieldKey(draft.getFieldKey()) : "";
         final String attrKey = ReportCatalog.fieldKey(draft.getAttrKey());
         final String attrValue = draft.getAttrValue() == null ? "" : draft.getAttrValue().trim();
         checkReportDraft(name, group, filter, value, fieldKey, attrKey, attrValue);
@@ -15396,7 +15396,7 @@ public class AssetServiceImpl implements AssetService {
         final String filter = reportFilter(draft.getFilterField());
         final String value = draft.getFilterValue() == null ? "" : draft.getFilterValue().trim();
         final String chart = ReportCatalog.chart(draft.getChart());
-        final String fieldKey = ReportCatalog.FIELD.equals(group) ? ReportCatalog.fieldKey(draft.getFieldKey()) : "";
+        final String fieldKey = ReportCatalog.groupsField(group) ? ReportCatalog.fieldKey(draft.getFieldKey()) : "";
         final String attrKey = ReportCatalog.fieldKey(draft.getAttrKey());
         final String attrValue = draft.getAttrValue() == null ? "" : draft.getAttrValue().trim();
         checkReportDraft(name, group, filter, value, fieldKey, attrKey, attrValue);
@@ -15434,9 +15434,7 @@ public class AssetServiceImpl implements AssetService {
         if (name.isEmpty() || name.length() > 80 || group.isEmpty() || (filter.isEmpty() != value.isEmpty())) {
             throw new AssetException(400, "asset-tree.error.report");
         }
-        boolean groupsField = ReportCatalog.FIELD.equals(group)
-                || (group != null && (group.startsWith(ReportCatalog.FIELD + "+") || group.contains("+" + ReportCatalog.FIELD)));
-        if (groupsField && (fieldKey == null || fieldKey.isEmpty())) {
+        if (ReportCatalog.groupsField(group) && (fieldKey == null || fieldKey.isEmpty())) {
             throw new AssetException(400, "asset-tree.error.report");
         }
         if ((attrKey == null || attrKey.isEmpty()) != (attrValue == null || attrValue.isEmpty()) || (attrValue != null && attrValue.length() > 80)) {
@@ -15968,7 +15966,7 @@ public class AssetServiceImpl implements AssetService {
         }
         boolean money = ReportCatalog.COST.equals(key) || "cost".equals(metric);
         boolean byField = ReportCatalog.FIELD.equals(group);
-        boolean groupsField = group != null && (group.startsWith(ReportCatalog.FIELD + "+") || group.contains("+" + ReportCatalog.FIELD));
+        boolean groupsField = ReportCatalog.groupsField(group) && !byField;
         boolean needAttrs = byField || groupsField || (attrKey != null && !attrKey.isEmpty()) || mixHasFieldRules(filter, value);
         Map<Integer, List<AssetAttributeEntity>> attributes = needAttrs
                 ? attributesByAsset(idsOf(assets)) : new HashMap<Integer, List<AssetAttributeEntity>>();
@@ -16219,7 +16217,7 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private String attributeText(Map<Integer, List<AssetAttributeEntity>> attributes, int assetId, String attrKey) {
-        if (attributes == null || attrKey == null) {
+        if (attributes == null || attrKey == null || attrKey.isEmpty()) {
             return "";
         }
         List<AssetAttributeEntity> rows = attributes.get(Integer.valueOf(assetId));
@@ -16227,7 +16225,10 @@ public class AssetServiceImpl implements AssetService {
             return "";
         }
         for (AssetAttributeEntity row : rows) {
-            if (row != null && attrKey.equals(row.getAttrName())) {
+            if (row == null || row.getAttrName() == null) {
+                continue;
+            }
+            if (attrKey.equalsIgnoreCase(row.getAttrName())) {
                 return row.getAttrValue() == null ? "" : row.getAttrValue();
             }
         }
