@@ -3,6 +3,26 @@
     if (window.__assetTreeFieldBoot) return;
     window.__assetTreeFieldBoot = true;
 
+    // Block Jira global shortcuts (., /, g, c, …) while typing in comment editors.
+    if (!window.__assetTreeCommentKeyGuard) {
+        window.__assetTreeCommentKeyGuard = true;
+        function commentEditorTarget(node) {
+            if (!node) return null;
+            if (node.nodeType === 3) node = node.parentNode;
+            if (!node || !node.closest) return null;
+            return node.closest('.asset-tree-portal-note-visual, .asset-tree-comment-write [contenteditable="true"], .asset-tree-jira-editor [contenteditable="true"]');
+        }
+        function guardCommentKeys(event) {
+            var hit = commentEditorTarget(event.target) || commentEditorTarget(document.activeElement);
+            if (!hit) return;
+            event.stopPropagation();
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+        }
+        ['keydown', 'keypress', 'keyup'].forEach(function (type) {
+            window.addEventListener(type, guardCommentKeys, true);
+        });
+    }
+
     function cookieAssetId() {
         var parts = (document.cookie || '').split(';');
         var prefix = 'assethub-portal-asset=';
@@ -2973,19 +2993,6 @@
         visual.addEventListener('keyup', markEmpty);
         visual.addEventListener('focus', markEmpty);
         visual.addEventListener('blur', markEmpty);
-        // Jira's global "." shortcut opens the Actions dialog; type a period instead.
-        function onDotKey(event) {
-            var key = event.key || '';
-            if (key !== '.' && event.keyCode !== 190) return;
-            if (!(visual === document.activeElement || visual.contains(document.activeElement))) return;
-            event.preventDefault();
-            event.stopPropagation();
-            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
-            try { document.execCommand('insertText', false, '.'); } catch (ignore) {}
-            markEmpty();
-        }
-        visual.addEventListener('keydown', onDotKey, true);
-        document.addEventListener('keydown', onDotKey, true);
         visual.addEventListener('paste', function (event) {
             var items = event.clipboardData && event.clipboardData.items;
             if (!items || !options._uploadImage) return;
