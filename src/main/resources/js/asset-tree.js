@@ -5633,11 +5633,17 @@
         var wrap = el('div', 'asset-tree-more');
         var menu = el('div', 'asset-tree-more-menu');
         menu.hidden = true;
-        var toggle = toolButton(t('moreActions'), 'more', function (event) {
+        var moreLabel = t('moreActions');
+        if (!moreLabel || moreLabel === 'moreActions') moreLabel = 'Ещё';
+        var toggle = toolButton(moreLabel, 'more', function (event) {
+            event.preventDefault();
             event.stopPropagation();
             menu.hidden = !menu.hidden;
             if (!menu.hidden) placeMoreMenu(menu);
         });
+        toggle.title = moreLabel;
+        toggle.setAttribute('aria-label', moreLabel);
+        toggle.classList.add('is-more');
         var sawPlain = false;
         var split = false;
         items.forEach(function (item) {
@@ -8065,18 +8071,15 @@
             bar.appendChild(node);
             return node;
         }
-        function labelOf(key, fallback) {
-            var value = t(key);
-            return !value || value === key ? fallback : value;
-        }
+        // Always Russian for the comment toolbar (do not depend on i18n keys/locale).
         var style = document.createElement('select');
         style.className = 'asset-tree-portal-note-select is-style';
-        style.title = labelOf('commentStyle', 'Стиль абзаца');
-        style.setAttribute('aria-label', style.title);
+        style.title = 'Стиль абзаца';
+        style.setAttribute('aria-label', 'Стиль абзаца');
         [
-            ['p', labelOf('commentStyleNormal', 'Обычный текст')],
-            ['h2', labelOf('commentStyleH2', 'Крупный заголовок')],
-            ['h3', labelOf('commentStyleH3', 'Подзаголовок')]
+            ['p', 'Обычный текст'],
+            ['h2', 'Крупный заголовок'],
+            ['h3', 'Подзаголовок']
         ].forEach(function (pair) {
             var option = document.createElement('option');
             option.value = pair[0];
@@ -8091,10 +8094,10 @@
         bar.appendChild(style);
         var font = document.createElement('select');
         font.className = 'asset-tree-portal-note-select is-font';
-        font.title = labelOf('commentFont', 'Шрифт текста');
-        font.setAttribute('aria-label', font.title);
+        font.title = 'Шрифт текста';
+        font.setAttribute('aria-label', 'Шрифт текста');
         [
-            ['', labelOf('commentFont', 'Шрифт текста')],
+            ['', 'Шрифт текста'],
             ['Arial', 'Arial — без засечек'],
             ['Verdana', 'Verdana — экранный'],
             ['Georgia', 'Georgia — с засечками'],
@@ -8112,27 +8115,27 @@
             font.selectedIndex = 0;
         });
         bar.appendChild(font);
-        tool('B', labelOf('commentBold', 'Жирный'), function () { command('bold'); });
-        tool('I', labelOf('commentItalic', 'Курсив'), function () { command('italic'); });
-        tool('U', labelOf('commentUnderline', 'Подчёркнутый'), function () { command('underline'); });
+        tool('B', 'Жирный', function () { command('bold'); });
+        tool('I', 'Курсив', function () { command('italic'); });
+        tool('U', 'Подчёркнутый', function () { command('underline'); });
         var color = document.createElement('input');
         color.type = 'color';
         color.className = 'asset-tree-portal-note-color';
         color.value = '#172b4d';
-        color.title = labelOf('commentColor', 'Цвет текста');
-        color.setAttribute('aria-label', color.title);
+        color.title = 'Цвет текста';
+        color.setAttribute('aria-label', 'Цвет текста');
         color.addEventListener('mousedown', function (event) { event.stopPropagation(); });
         color.addEventListener('change', function () { command('foreColor', color.value); });
         bar.appendChild(color);
-        // Filled bullets — not the card "⋯ Действия" more menu.
-        iconTool('M7 6h.01M7 12h.01M7 18h.01M12 6h8M12 12h8M12 18h8', labelOf('commentList', 'Маркированный список'), function () { command('insertUnorderedList'); });
-        iconTool('M6 6h2v2H6zM6 11h2v2H6zM6 16h2v2H6zM12 6h8M12 12h8M12 18h8', labelOf('commentOrdered', 'Нумерованный список'), function () { command('insertOrderedList'); });
-        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', labelOf('commentLink', 'Ссылка'), function () {
-            var href = window.prompt(labelOf('commentLink', 'Ссылка'), 'https://');
+        // Lines only — never three isolated dots (those are the card "⋯ Ещё" control).
+        iconTool('M8 6h12M8 12h12M8 18h12M4 6h2M4 12h2M4 18h2', 'Маркированный список', function () { command('insertUnorderedList'); });
+        iconTool('M10 6h10M10 12h10M10 18h10M4 5h4M4 11h4M4 17h4', 'Нумерованный список', function () { command('insertOrderedList'); });
+        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', 'Вставить ссылку', function () {
+            var href = window.prompt('Адрес ссылки', 'https://');
             if (!href || !/^(https?:|mailto:)/i.test(href)) return;
             command('createLink', href);
         });
-        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', labelOf('commentTable', 'Таблица'), function () {
+        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', 'Вставить таблицу', function () {
             command('insertHTML', '<table><tbody><tr><td> </td><td> </td></tr><tr><td> </td><td> </td></tr></tbody></table><p></p>');
         });
         if (options.assetId) {
@@ -8165,9 +8168,10 @@
                 uploadImage(file);
             });
             box.appendChild(pick);
-            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15', labelOf('commentImage', 'Картинка'), function () { pick.click(); });
+            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15', 'Вставить картинку', function () { pick.click(); });
             options._uploadImage = uploadImage;
         }
+        bar.addEventListener('mousedown', function (event) { event.stopPropagation(); });
         var editor = el('div', 'asset-tree-portal-note-editor');
         visual.addEventListener('input', markEmpty);
         visual.addEventListener('keyup', markEmpty);
