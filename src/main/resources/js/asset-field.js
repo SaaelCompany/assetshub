@@ -2438,7 +2438,11 @@
             var showDetails = details.childNodes.length > 1;
             if (card.photo) {
                 var row = el('div', 'asset-tree-portal-detail-row');
-                if (showDetails) row.appendChild(details);
+                var main = el('div', 'asset-tree-portal-detail-main');
+                while (details.childNodes.length > 1) {
+                    main.appendChild(details.childNodes[1]);
+                }
+                if (main.childNodes.length) row.appendChild(main);
                 var frame = el('div', 'asset-tree-portal-photo-frame');
                 var picture = el('img', 'asset-tree-portal-photo');
                 picture.alt = '';
@@ -2448,7 +2452,8 @@
                 });
                 frame.appendChild(picture);
                 row.appendChild(frame);
-                body.appendChild(row);
+                details.appendChild(row);
+                body.appendChild(details);
             } else if (showDetails) {
                 body.appendChild(details);
             }
