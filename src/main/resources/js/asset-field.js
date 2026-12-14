@@ -655,6 +655,136 @@
         return best;
     }
 
+    /* Inverse of chooseRule: given a selected asset, pick the portal rule that covers it. */
+    function ruleForAsset(rules, assetId, byId) {
+        if (!assetId || !rules || !rules.length) return null;
+        var node = byId && byId[assetId] ? byId[assetId] : null;
+        var best = null;
+        var bestScore = -1;
+        var bestDepth = -1;
+        (rules || []).forEach(function (rule) {
+            if (!rule || !rule.assetId || !rule.conditions || !rule.conditions.length) return;
+            var root = rule.assetId;
+            if (byId && byId[assetId]) {
+                if (root !== assetId && !contains(byId, root, assetId)) return;
+            } else if (root !== assetId) {
+                return;
+            }
+            if (rule.typeKey && node && node.typeKey && norm(rule.typeKey) !== norm(node.typeKey)) return;
+            var score = rule.conditions.length;
+            var depth = depthOf(root, byId || {}) + (rule.typeKey ? 1 : 0);
+            if (score > bestScore || (score === bestScore && depth > bestDepth)) {
+                best = rule;
+                bestScore = score;
+                bestDepth = depth;
+            }
+        });
+        return best;
+    }
+
+    function fireControlChange(control) {
+        try {
+            if (window.AJS && AJS.$) {
+                AJS.$(control).trigger('change');
+                return;
+            }
+        } catch (ignore) {}
+        try {
+            control.dispatchEvent(new Event('change', { bubbles: true }));
+            control.dispatchEvent(new Event('input', { bubbles: true }));
+        } catch (error) {
+            try {
+                var typed = document.createEvent('Event');
+                typed.initEvent('change', true, true);
+                control.dispatchEvent(typed);
+            } catch (ignore) {}
+        }
+    }
+
+    function controlIsEmpty(control) {
+        var tag = control.tagName ? control.tagName.toLowerCase() : '';
+        if (tag === 'select') {
+            if (!control.options || control.selectedIndex < 0) return true;
+            var chosen = control.options[control.selectedIndex];
+            return blankChoice(chosen ? chosen.text : '', control.value || '');
+        }
+        var type = (control.type || '').toLowerCase();
+        if (type === 'radio' || type === 'checkbox') return !control.checked;
+        return blankChoice(control.value, control.value);
+    }
+
+    function fillSelectOption(select, optionText) {
+        var want = norm(optionText);
+        if (!want || !select.options) return false;
+        var i;
+        for (i = 0; i < select.options.length; i++) {
+            var opt = select.options[i];
+            if (norm(opt.text) === want || norm(opt.value) === want) {
+                if (select.selectedIndex === i) return false;
+                select.selectedIndex = i;
+                select.value = opt.value;
+                fireControlChange(select);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function fillFormCondition(form, condition) {
+        if (!form || !condition) return false;
+        var field = tidy(condition.field);
+        var option = condition.option || '';
+        if (!field || !norm(option)) return false;
+        var controls = form.querySelectorAll('select, input, textarea');
+        var i;
+        var changed = false;
+        for (i = 0; i < controls.length; i++) {
+            var control = controls[i];
+            var tag = control.tagName ? control.tagName.toLowerCase() : '';
+            if (insidePicker(control) || control.getAttribute('data-asset-tree') === '1') continue;
+            if (tag !== 'select' && insideSelect2(control)) continue;
+            var answer = answerOf(control, control.value || '', control.value || '');
+            answer.label = fieldCaption(control);
+            if (!sameName(condition.field, answer)) continue;
+            if (tag === 'select') {
+                if (!controlIsEmpty(control)) {
+                    // Already filled — only skip if it already matches.
+                    var cur = control.options && control.selectedIndex >= 0 ? control.options[control.selectedIndex] : null;
+                    if (cur && sameOption(option, { text: cur.text || '', value: control.value || '' })) return false;
+                    return false;
+                }
+                if (fillSelectOption(control, option)) changed = true;
+                return changed;
+            }
+            var type = (control.type || '').toLowerCase();
+            if (type === 'radio' || type === 'checkbox') {
+                var choice = captionFor(control) || control.value || '';
+                if (!sameOption(option, { text: choice, value: control.value || '' })) continue;
+                if (control.checked) return false;
+                control.checked = true;
+                fireControlChange(control);
+                return true;
+            }
+            if (type === 'hidden' || type === 'password' || type === 'file' || type === 'submit' || type === 'button') continue;
+            if (!controlIsEmpty(control)) return false;
+            control.value = option;
+            fireControlChange(control);
+            return true;
+        }
+        return changed;
+    }
+
+    function applyReverseConditions(picker, rule) {
+        if (!picker || !rule || !rule.conditions || !rule.conditions.length) return false;
+        var form = formOf(picker);
+        var changed = false;
+        var i;
+        for (i = 0; i < rule.conditions.length; i++) {
+            if (fillFormCondition(form, rule.conditions[i])) changed = true;
+        }
+        return changed;
+    }
+
     function typeGroupId(nodes, placeId, typeKey) {
         if (!placeId || !typeKey) return null;
         var byId = indexOf(nodes);
@@ -808,6 +938,15 @@
             // Always apply card/deep-link pin to the field value, even if the node is not
             // yet in the picker list (permissions/rules); form + intake still need the id.
             if (pinned && !hidden.value) commitValue(pinned);
+            // From profile/card create: fill request fields from the reverse portal rule once.
+            if (pinned && rules.length && picker.getAttribute('data-rule-filled') !== '1') {
+                var reverse = ruleForAsset(rules, parseInt(pinned, 10), byId);
+                if (reverse && applyReverseConditions(picker, reverse)) {
+                    picker.setAttribute('data-rule-filled', '1');
+                } else if (reverse) {
+                    picker.setAttribute('data-rule-filled', '1');
+                }
+            }
             var locked = rules.length > 0;
             var rule = locked ? chooseRule(rules, readAnswers(picker), byId) : null;
             var rootId = rule ? rule.assetId : null;
