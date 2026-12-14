@@ -6528,14 +6528,47 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-portal-mine-settings {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     margin-bottom: 0;
 }
 
-#asset-tree-app .asset-tree-portal-layouts {
+#asset-tree-app .asset-tree-portal-card-head {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px 24px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#asset-tree-app .asset-tree-portal-card-head > .asset-tree-settings-title {
+    flex: 1;
+    margin: 0;
+}
+
+#asset-tree-app button.asset-tree-portal-fields-pencil {
+    flex: 0 0 auto;
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+#asset-tree-app .asset-tree-portal-mine-settings > .asset-tree-settings-subtitle {
+    margin: 8px 0 0;
+    color: #42526e;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+#asset-tree-app .asset-tree-portal-layouts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px 12px;
+}
+
+#asset-tree-app .asset-tree-portal-pick-layouts {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
 
 #asset-tree-app .asset-tree-portal-layouts .asset-tree-check {
@@ -6545,11 +6578,340 @@ a.asset-tree-preview-icon:focus {
     margin: 0;
 }
 
-#asset-tree-app .asset-tree-portal-mine-fields {
+#asset-tree-app .asset-tree-layout-choices {
+    display: grid;
+    gap: 10px;
+    align-items: start;
+}
+
+#asset-tree-app .asset-tree-layout-choices.is-mine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#asset-tree-app .asset-tree-layout-choices.is-pick {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+#asset-tree-app .asset-tree-layout-choice {
+    position: relative;
+    display: block;
+    margin: 0;
+    cursor: pointer;
+}
+
+#asset-tree-app .asset-tree-layout-choice > input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#asset-tree-app .asset-tree-layout-choice-face {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+    height: auto;
+    padding: 10px;
+    border: 1px solid #dfe1e6;
+    border-radius: 6px;
+    background: #fafbfc;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    pointer-events: none;
+}
+
+#asset-tree-app .asset-tree-layout-choices.is-mine .asset-tree-layout-choice-face {
+    align-items: center;
+}
+
+#asset-tree-app .asset-tree-layout-choice:hover .asset-tree-layout-choice-face {
+    border-color: #4c9aff;
+}
+
+#asset-tree-app .asset-tree-layout-choice.is-active .asset-tree-layout-choice-face,
+#asset-tree-app .asset-tree-layout-choice > input:checked + .asset-tree-layout-choice-face {
+    border-color: #0052cc;
+    background: #fff;
+    box-shadow: 0 0 0 1px #0052cc;
+}
+
+#asset-tree-app .asset-tree-layout-choice-name {
+    color: #172b4d;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+}
+
+#asset-tree-app .asset-tree-layout-mock {
+    display: flex;
+    overflow: hidden;
+    box-sizing: border-box;
+    min-height: 72px;
+    border: 1px solid #dfe1e6;
+    border-radius: 6px;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-layout-mock-media {
+    flex: 0 0 auto;
+    background: linear-gradient(135deg, #deebff 0%, #b3d4ff 100%);
+}
+
+#asset-tree-app .asset-tree-layout-mock-side {
+    flex: 0 0 36px;
+    margin: 6px 6px 6px 0;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #deebff 0%, #b3d4ff 100%);
+}
+
+#asset-tree-app .asset-tree-layout-mock-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 6px 8px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-title {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px 20px;
+    gap: 4px;
+    align-items: baseline;
+}
+
+#asset-tree-app .asset-tree-layout-mock-name {
+    color: #172b4d;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-key,
+#asset-tree-app .asset-tree-layout-mock-meta,
+#asset-tree-app .asset-tree-layout-mock-more,
+#asset-tree-app .asset-tree-layout-mock-lines > span {
+    color: #6b778c;
+    font-size: 9px;
+    line-height: 12px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-loz {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: #ffd351;
+    color: #594300;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 14px;
+    text-transform: uppercase;
+}
+
+#asset-tree-app .asset-tree-layout-mock-lines.is-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 6px;
+    margin-top: 2px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-lines.is-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-top: 2px;
+}
+
+/* Mine: tiles — narrow card like real portal tile */
+#asset-tree-app .asset-tree-layout-mock.is-tiles,
+#asset-tree-app .asset-tree-layout-mock.is-tile {
+    flex-direction: column;
+    width: 148px;
+    max-width: 100%;
+    min-height: 0;
+    margin: 0 auto;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-media,
+#asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-media {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-lines.is-grid,
+#asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-lines.is-grid {
+    grid-template-columns: 1fr;
+}
+
+/* Mine: cards — side photo + copy, capped width like real cards */
+#asset-tree-app .asset-tree-layout-mock.is-cards {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: start;
+    width: 100%;
+    max-width: 280px;
+    min-height: 0;
+    margin: 0 auto;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media {
+    width: 72px;
+    height: 48px;
+    min-height: 0;
+    border-radius: 0;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-copy {
+    padding: 6px 8px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-lines.is-grid {
+    grid-template-columns: 1fr;
+}
+
+/* Mine: list — compact row */
+#asset-tree-app .asset-tree-layout-mock.is-list,
+#asset-tree-app .asset-tree-layout-mock.is-row {
+    align-items: center;
+    width: 100%;
+    max-width: 280px;
+    min-height: 44px;
+    margin: 0 auto;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-media,
+#asset-tree-app .asset-tree-layout-mock.is-row .asset-tree-layout-mock-media {
+    width: 28px;
+    height: 28px;
+    margin: 0 0 0 8px;
+    border-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-side {
+    width: 48px;
+    height: 36px;
+    margin: 4px 6px 4px 0;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-loz {
+    display: none;
+}
+
+/* Pick: horizontal — photo on top like the live preview */
+#asset-tree-app .asset-tree-layout-mock.is-horizontal {
+    flex-direction: column;
+    width: 148px;
+    max-width: 100%;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 0;
+    gap: 0;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-media {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    margin: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #dfe1e6;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-copy {
+    padding: 6px 8px 8px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-lines.is-grid {
+    grid-template-columns: 1fr 1fr;
+}
+
+/* Pick: side — taller side photo, stacked facts */
+#asset-tree-app .asset-tree-layout-mock.is-side {
+    align-items: start;
+    gap: 8px;
+    width: 100%;
+    max-width: 240px;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 6px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-side .asset-tree-layout-mock-media {
+    width: 52px;
+    height: 70px;
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #dfe1e6;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold {
+    align-items: center;
+    min-height: 48px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-media {
+    width: 28px;
+    height: 28px;
+    margin: 0 0 0 8px;
+    border-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-loz {
+    display: none;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-more {
+    flex: 0 0 auto;
+    margin: 0 8px 0 auto;
+    color: #0052cc;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+@media (max-width: 720px) {
+    #asset-tree-app .asset-tree-layout-choices.is-mine {
+        grid-template-columns: 1fr;
+    }
+}
+
+#asset-tree-app .asset-tree-portal-mine-fields,
+.asset-tree-dialog .asset-tree-portal-mine-fields,
+.asset-tree-backdrop .asset-tree-portal-mine-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px 16px;
     margin-top: 0;
+}
+
+.asset-tree-dialog .asset-tree-portal-mine-fields .asset-tree-check,
+.asset-tree-backdrop .asset-tree-portal-mine-fields .asset-tree-check {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0;
+    padding: 4px 0;
+    line-height: 18px;
+    white-space: normal;
+}
+
+.asset-tree-dialog .asset-tree-portal-mine-fields .asset-tree-check > span,
+.asset-tree-backdrop .asset-tree-portal-mine-fields .asset-tree-check > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
 }
 
 #asset-tree-app .asset-tree-portal-people {
@@ -6574,8 +6936,15 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-portal-mine-fields .asset-tree-check {
     display: inline-flex !important;
-    align-items: center;
+    align-items: flex-start;
+    gap: 8px !important;
     margin: 0;
+    padding: 4px 0;
+    line-height: 18px;
+}
+
+#asset-tree-app .asset-tree-portal-mine-fields .asset-tree-check > span {
+    min-width: 0;
 }
 
 #asset-tree-app .asset-tree-jira-field {

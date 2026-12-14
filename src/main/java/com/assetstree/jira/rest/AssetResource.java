@@ -1632,10 +1632,13 @@ public class AssetResource {
 
     @GET
     @Path("portal/assets/{id}")
-    public Response portalAsset(@PathParam("id") final int id) {
+    public Response portalAsset(@PathParam("id") final int id, @QueryParam("view") final String view) {
         return invoke(new Callable<Response>() {
             @Override
             public Response call() {
+                if ("pick".equalsIgnoreCase(view == null ? "" : view.trim())) {
+                    return Response.ok(assetService.portalPickAsset(user(), id)).build();
+                }
                 return Response.ok(assetService.portalAsset(user(), id)).build();
             }
         });
@@ -1788,15 +1791,62 @@ public class AssetResource {
 
     @PUT
     @Path("projects/{projectKey}/portal-layout")
-    public Response savePortalLayout(@PathParam("projectKey") final String projectKey, final PortalLayoutDto draft) {
+    public Response savePortalLayout(@PathParam("projectKey") final String projectKey,
+                                     @QueryParam("layout") final String layoutQuery,
+                                     final PortalLayoutDto draft) {
         return invoke(new Callable<Response>() {
             @Override
             public Response call() {
+                String layout = firstNonBlank(draft == null ? null : draft.getLayout(), layoutQuery);
                 PortalLayoutDto saved = new PortalLayoutDto();
-                saved.setLayout(assetService.savePortalLayout(user(), projectKey, draft == null ? "" : draft.getLayout()));
+                saved.setLayout(assetService.savePortalLayout(user(), projectKey, layout));
                 return Response.ok(saved).build();
             }
         });
+    }
+
+    @GET
+    @Path("projects/{projectKey}/portal-pick-layout")
+    public Response portalPickLayout(@PathParam("projectKey") final String projectKey) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                return Response.ok(assetService.portalPickSettings(user(), projectKey)).build();
+            }
+        });
+    }
+
+    @PUT
+    @Path("projects/{projectKey}/portal-pick-layout")
+    public Response savePortalPickLayout(@PathParam("projectKey") final String projectKey,
+                                         @QueryParam("layout") final String layoutQuery,
+                                         final PortalLayoutDto draft) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                String layout = firstNonBlank(draft == null ? null : draft.getLayout(), layoutQuery);
+                String columns = draft == null ? null : draft.getColumns();
+                // Empty columns means "layout only" — do not wipe the stored field list.
+                if (columns != null && columns.trim().isEmpty()) {
+                    columns = null;
+                }
+                return Response.ok(assetService.savePortalPickSettings(
+                        user(),
+                        projectKey,
+                        layout,
+                        columns)).build();
+            }
+        });
+    }
+
+    private static String firstNonBlank(String primary, String fallback) {
+        if (primary != null && !primary.trim().isEmpty()) {
+            return primary.trim();
+        }
+        if (fallback != null && !fallback.trim().isEmpty()) {
+            return fallback.trim();
+        }
+        return "";
     }
 
     @GET

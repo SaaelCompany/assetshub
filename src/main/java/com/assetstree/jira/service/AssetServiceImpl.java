@@ -241,6 +241,8 @@ import com.assetstree.jira.model.PortalConditionDraft;
 import com.assetstree.jira.model.PortalRuleDraft;
 import com.assetstree.jira.model.StatusDraft;
 import com.assetstree.jira.model.PortalLayouts;
+import com.assetstree.jira.model.PortalPickLayouts;
+import com.assetstree.jira.dto.PortalLayoutDto;
 import com.assetstree.jira.model.ProjectKeys;
 import com.assetstree.jira.model.StatusCategories;
 import com.assetstree.jira.model.AccessScope;
@@ -575,6 +577,61 @@ public class AssetServiceImpl implements AssetService {
             return PortalLayouts.canonical(setup.getPortalLayout());
         }
         return readPortalLayout();
+    }
+
+    @Override
+    public PortalLayoutDto portalPickSettings(ApplicationUser user, String projectKey) {
+        Project project = requireVisibleProject(user, projectKey);
+        return portalPickSettingsFor(project.getKey());
+    }
+
+    @Override
+    public PortalLayoutDto savePortalPickSettings(ApplicationUser user, String projectKey, final String layout,
+                                                  final String columns) {
+        final Project project = requireProjectCap(user, projectKey, GrantCaps.ADMIN);
+        requireModule(project.getKey(), ProjectModules.PORTAL);
+        if (layout != null && !layout.trim().isEmpty() && !PortalPickLayouts.known(layout)) {
+            throw new AssetException(400, "asset-tree.error.portalLayout");
+        }
+        return ao().executeInTransaction(new TransactionCallback<PortalLayoutDto>() {
+            @Override
+            public PortalLayoutDto doInTransaction() {
+                ProjectViewEntity row = viewRow(project.getKey());
+                if (row == null) {
+                    row = ao().create(ProjectViewEntity.class,
+                            new DBParam("PROJECT_KEY", project.getKey()),
+                            new DBParam("TREE_MODE", Integer.valueOf(0)));
+                }
+                ModuleSetupDto setup = ModuleSetup.read(row.getOptionList());
+                if (layout != null && !layout.trim().isEmpty()) {
+                    setup.setPortalPickLayout(PortalPickLayouts.canonical(layout));
+                }
+                if (columns != null) {
+                    setup.setPortalPickColumns(ModuleSetup.normalizePickColumns(columns));
+                }
+                row.setOptionList(ModuleSetup.write(setup));
+                row.save();
+                return portalPickSettingsFor(project.getKey());
+            }
+        });
+    }
+
+    private PortalLayoutDto portalPickSettingsFor(String projectKey) {
+        ProjectViewEntity view = viewRow(projectKey);
+        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        PortalLayoutDto dto = new PortalLayoutDto();
+        dto.setLayout(PortalPickLayouts.canonical(setup.getPortalPickLayout()));
+        String mine = setup.getPortalColumns();
+        String pick = setup.getPortalPickColumns();
+        // Prefer the shared portal field list so the request-form card matches settings.
+        if (mine != null && !mine.isEmpty() && !"*".equals(mine.trim())) {
+            dto.setColumns(ModuleSetup.normalizePortalColumns(mine));
+        } else if (pick != null && !pick.isEmpty()) {
+            dto.setColumns(ModuleSetup.normalizePickColumns(pick));
+        } else {
+            dto.setColumns("*");
+        }
+        return dto;
     }
 
     private String readPortalLayoutOutside() {
@@ -1495,7 +1552,18 @@ public class AssetServiceImpl implements AssetService {
 
     @Override
     public PortalCardDto portalAsset(ApplicationUser user, int id) {
-        AssetEntity asset = requirePortalAsset(user, id);
+        return portalAssetCard(user, id, false);
+    }
+
+    @Override
+    public PortalCardDto portalPickAsset(ApplicationUser user, int id) {
+        return portalAssetCard(user, id, true);
+    }
+
+    private PortalCardDto portalAssetCard(ApplicationUser user, int id, boolean pick) {
+        // Full card and pick preview: any signed-in portal visitor may read equipment
+        // they can select on the request form — not only MOL / issued / share holders.
+        AssetEntity asset = requirePortalReadableAsset(user, id);
         String projectKey = asset.getProjectKey();
         AssetEntity[] rows = assetsIn(projectKey);
         Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
@@ -1506,8 +1574,21 @@ public class AssetServiceImpl implements AssetService {
         String role = portalRole(asset, attributes, type, user.getKey(), shared);
         ProjectViewEntity view = viewRow(projectKey);
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        // Pick preview shares the same field list as client assets on the portal.
+        List<String> columns = ModuleSetup.portalColumnList(setup.getPortalColumns());
+        if (pick && (setup.getPortalColumns() == null || setup.getPortalColumns().isEmpty()
+                || "*".equals(setup.getPortalColumns().trim()))) {
+            columns = ModuleSetup.pickColumnList(setup.getPortalPickColumns());
+        }
+        List<String> cardColumns = new ArrayList<String>();
+        for (String column : columns) {
+            if ("custodian".equals(column) || "issued".equals(column)) {
+                continue;
+            }
+            cardColumns.add(column);
+        }
         PortalMineDto.Card summary = portalCard(asset, attributes, type, index,
-                ModuleSetup.portalColumnList(setup.getPortalColumns()), role, projectKey, true, statusIndex(projectKey));
+                cardColumns, role, projectKey, true, statusIndex(projectKey));
         PortalCardDto dto = new PortalCardDto();
         dto.setId(id);
         dto.setName(summary.getName());
@@ -1521,6 +1602,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setLines(summary.getLines());
         dto.setDescription(asset.getDescription() == null ? "" : asset.getDescription());
         dto.setLocation(location(asset, index));
+        dto.setTypeName(summary.getTypeName() == null ? "" : summary.getTypeName());
         dto.setCustodian(profile(asset.getCustodianKey()));
         dto.setIssued(profile(asset.getIssuedKey()));
         dto.setCreatedBy(displayName(asset.getCreatedBy()));
@@ -2481,6 +2563,30 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private AssetEntity requirePortalAsset(ApplicationUser user, int assetId) {
+        AssetEntity asset = requirePortalReadableAsset(user, assetId);
+        String projectKey = asset.getProjectKey();
+        ProjectViewEntity view = viewRow(projectKey);
+        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        if (!Boolean.TRUE.equals(setup.getPortalMine())) {
+            throw new AssetException(403, "asset-tree.error.forbidden");
+        }
+        AssetEntity[] rows = assetsIn(projectKey);
+        Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
+        AssetTypeDto type = types.get(asset.getTypeKey());
+        boolean shared = TreeLogic.coveredByShare(assetId, parentMap(rows), portalShareIds(user));
+        if (portalRole(asset, attributesFor(assetId), type, user.getKey(), shared) == null) {
+            throw new AssetException(403, "asset-tree.error.forbidden");
+        }
+        return asset;
+    }
+
+    /**
+     * Read access for the portal request-form card and its photo: any signed-in
+     * person may open equipment from a project where the portal module is on.
+     * Secret assets stay hidden. Writes (comments, shares, requests) still use
+     * {@link #requirePortalAsset}.
+     */
+    private AssetEntity requirePortalReadableAsset(ApplicationUser user, int assetId) {
         requireUser(user);
         AssetEntity asset = requireAsset(assetId);
         if (isLocation(asset)) {
@@ -2490,23 +2596,23 @@ public class AssetServiceImpl implements AssetService {
         if (!moduleOn(projectKey, ProjectModules.PORTAL)) {
             throw new AssetException(403, "asset-tree.error.forbidden");
         }
-        ProjectViewEntity view = viewRow(projectKey);
-        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
-        if (!Boolean.TRUE.equals(setup.getPortalMine())) {
-            throw new AssetException(403, "asset-tree.error.forbidden");
-        }
-        AssetEntity[] rows = assetsIn(projectKey);
         Project project = project(projectKey);
         if (concealedFrom(user, project, asset)) {
             throw new AssetException(404, "asset-tree.error.notFound");
         }
-        Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
-        AssetTypeDto type = types.get(asset.getTypeKey());
-        boolean shared = TreeLogic.coveredByShare(assetId, parentMap(rows), portalShareIds(user));
-        if (portalRole(asset, attributesFor(assetId), type, user.getKey(), shared) == null) {
-            throw new AssetException(403, "asset-tree.error.forbidden");
-        }
         return asset;
+    }
+
+    private boolean portalReadable(ApplicationUser user, int assetId) {
+        if (user == null || user.getKey() == null || user.getKey().trim().isEmpty() || assetId <= 0) {
+            return false;
+        }
+        try {
+            requirePortalReadableAsset(user, assetId);
+            return true;
+        } catch (RuntimeException denied) {
+            return false;
+        }
     }
 
     /**
@@ -2806,7 +2912,8 @@ public class AssetServiceImpl implements AssetService {
         if (kind == null || kind.isEmpty()) {
             throw new AssetException(404, "asset-tree.error.notFound");
         }
-        if (!portalParticipant(user, assetId)) {
+        // Portal visitors see equipment photos without MOL/share/branch membership.
+        if (!portalReadable(user, assetId) && !portalParticipant(user, assetId)) {
             requireReadable(user, assetId);
         }
         java.io.File stored = cardImage ? CardImageStore.file(assetId) : PhotoStore.file(assetId);

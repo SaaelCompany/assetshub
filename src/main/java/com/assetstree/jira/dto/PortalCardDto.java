@@ -14,6 +14,7 @@ public class PortalCardDto {
     private String objectKey = "";
     private String description = "";
     private String location = "";
+    private String typeName = "";
     private String status = "";
     private String statusLabel = "";
     private String statusCategory = "";
@@ -72,6 +73,14 @@ public class PortalCardDto {
 
     public void setLocation(String location) {
         this.location = location == null ? "" : location;
+    }
+
+    public String getTypeName() {
+        return typeName;
+    }
+
+    public void setTypeName(String typeName) {
+        this.typeName = typeName == null ? "" : typeName;
     }
 
     public String getStatus() {

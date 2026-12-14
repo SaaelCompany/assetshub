@@ -731,6 +731,10 @@
         var rules = [];
         var rulesReady = false;
         var nodesReady = false;
+        var pickLayoutReady = false;
+        var pickLayout = 'tile';
+        var pickColumns = ['status', 'type', 'location', 'custodian'];
+        var pickFoldOpen = false;
         var appliedRoot = undefined;
         var appliedLock = undefined;
         var searchByValue = {};
@@ -739,16 +743,47 @@
             nodesReady = true;
             nodes = status === 200 && payload ? payload : [];
             byId = indexOf(nodes);
-            if (rulesReady) applyPortal(true);
+            if (rulesReady && pickLayoutReady) applyPortal(true);
         });
         ajax('/projects/' + encodeURIComponent(projectKey) + '/portal-rules', function (status, payload) {
             rulesReady = true;
             rules = status === 200 && payload ? payload : [];
-            if (nodesReady) applyPortal(true);
+            if (nodesReady && pickLayoutReady) applyPortal(true);
+        });
+        ajax('/projects/' + encodeURIComponent(projectKey) + '/portal-pick-layout', function (status, payload) {
+            pickLayoutReady = true;
+            if (status === 200 && payload) {
+                pickLayout = knownPickLayout(payload.layout);
+                pickColumns = pickColumnList(payload.columns);
+            }
+            if (nodesReady && rulesReady) applyPortal(true);
         });
 
+        function knownPickLayout(value) {
+            var raw = String(value || '').toLowerCase();
+            if (raw === 'tiles' || raw === 'tile' || raw === 'd') return 'tile';
+            if (raw === 'cards' || raw === 'side' || raw === 'c') return 'side';
+            if (raw === 'list' || raw === 'row' || raw === 'b') return 'row';
+            if (raw === 'horizontal' || raw === 'a') return 'horizontal';
+            if (raw === 'fold' || raw === 'e') return 'fold';
+            return 'tile';
+        }
+
+        function pickColumnList(raw) {
+            var text = String(raw == null ? '*' : raw).replace(/^\s+|\s+$/g, '');
+            if (!text || text === '*') return ['key', 'type', 'status', 'location'];
+            if (text === '-') return [];
+            return text.split(',').map(function (part) {
+                return String(part || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+            }).filter(function (part) { return !!part; });
+        }
+
+        function wantsPick(column) {
+            return pickColumns.indexOf(column) >= 0;
+        }
+
         function applyPortal(force) {
-            if (!nodesReady || !rulesReady) return;
+            if (!nodesReady || !rulesReady || !pickLayoutReady) return;
             var pinned = presetAssetId();
             if (pinned && byId[parseInt(pinned, 10)] && !hidden.value) commitValue(pinned);
             var locked = rules.length > 0;
@@ -804,18 +839,61 @@
             return items.filter(function (node) { return !node.group; });
         }
 
-        function optionText(node) {
+        function placeNames(node) {
             var chain = pathTo(byId, node.id);
             var names = [];
             chain.forEach(function (item) {
-                if (item.group) names.push(item.name);
+                if (item && item.group && item.name) names.push(item.name);
             });
-            names.push(node.name || '');
-            return names.join(' / ');
+            return names;
+        }
+
+        function shortPlacePath(names) {
+            if (!names || !names.length) return '';
+            if (names.length <= 3) return names.join(' / ');
+            return names[0] + ' / … / ' + names[names.length - 2] + ' / ' + names[names.length - 1];
+        }
+
+        function fullPlacePath(names) {
+            return (names || []).join(' / ');
+        }
+
+        /* Name first so a truncated select still shows the asset, not only the path. */
+        function optionText(node) {
+            var name = (node && node.name) || '';
+            var places = placeNames(node);
+            if (!places.length) return name;
+            return name + ' · ' + shortPlacePath(places);
+        }
+
+        function optionTitle(node) {
+            var name = (node && node.name) || '';
+            var places = placeNames(node);
+            if (!places.length) return name;
+            return name + ' · ' + fullPlacePath(places);
+        }
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function optionMarkup(node, selected) {
+            var name = (node && node.name) || '';
+            var places = placeNames(node);
+            var path = selected ? shortPlacePath(places) : fullPlacePath(places);
+            var html = '<span class="asset-tree-portal-opt">';
+            html += '<span class="asset-tree-portal-opt-name">' + escapeHtml(name) + '</span>';
+            if (path) html += '<span class="asset-tree-portal-opt-path">' + escapeHtml(path) + '</span>';
+            html += '</span>';
+            return html;
         }
 
         function searchBlob(node) {
-            return [optionText(node), node && node.name, node && node.search, node && node.objectKey].join(' ');
+            return [optionTitle(node), node && node.name, node && node.search, node && node.objectKey].join(' ');
         }
 
         function foldSearch(value) {
@@ -937,6 +1015,26 @@
                     return hit ? text : null;
                 }
                 return hit;
+            };
+            opts.escapeMarkup = function (markup) { return markup; };
+            function nodeFromSelect2(item) {
+                var option = item && (item.element ? (item.element[0] || item.element) : null);
+                var raw = (item && item.id) || (option && option.getAttribute
+                    ? (option.getAttribute('data-asset-id') || option.value)
+                    : '') || '';
+                var id = parseInt(raw, 10);
+                return id ? byId[id] : null;
+            }
+            opts.formatResult = function (item) {
+                var node = nodeFromSelect2(item);
+                if (!node || node.group) return escapeHtml(item && item.text ? item.text : '');
+                return optionMarkup(node, false);
+            };
+            /* Closed field stays one line like other portal selects. */
+            opts.formatSelection = function (item) {
+                var node = nodeFromSelect2(item);
+                if (!node || node.group) return escapeHtml(item && item.text ? item.text : '');
+                return escapeHtml(optionText(node));
             };
             var $select = AJS.$(select);
             try {
@@ -1131,6 +1229,15 @@
             picker.portalHint = null;
         }
 
+        function clearPickPreview() {
+            if (picker.portalPreview && picker.portalPreview.parentNode) {
+                picker.portalPreview.parentNode.removeChild(picker.portalPreview);
+            }
+            picker.portalPreview = null;
+            picker.portalPreviewId = null;
+            picker.portalPreviewCard = null;
+        }
+
         function hintAnchor() {
             var select = picker.portalSelect;
             if (!select || !select.parentNode) return null;
@@ -1144,23 +1251,229 @@
             return select;
         }
 
+        function insertAfterAnchor(node) {
+            var anchor = hintAnchor();
+            if (anchor && anchor.parentNode) {
+                if (anchor.nextSibling) anchor.parentNode.insertBefore(node, anchor.nextSibling);
+                else anchor.parentNode.appendChild(node);
+                return;
+            }
+            levels.appendChild(node);
+        }
+
         function showHint(text) {
             clearHint();
             if (!text) return;
             var hint = el('p', 'asset-tree-picker-wait asset-tree-picker-portal-hint', text);
-            var anchor = hintAnchor();
-            if (anchor && anchor.parentNode) {
-                if (anchor.nextSibling) anchor.parentNode.insertBefore(hint, anchor.nextSibling);
-                else anchor.parentNode.appendChild(hint);
-            } else {
-                levels.appendChild(hint);
-            }
+            insertAfterAnchor(hint);
             picker.portalHint = hint;
+        }
+
+        function previewCardFromNode(node) {
+            return {
+                id: node.id,
+                name: node.name || '',
+                objectKey: node.objectKey || '',
+                typeName: node.typeLabel || '',
+                status: node.status || '',
+                statusLabel: '',
+                location: fullPlacePath(placeNames(node)),
+                place: shortPlacePath(placeNames(node)),
+                showKey: !!(node.objectKey),
+                showStatus: false,
+                lines: [],
+                photo: false
+            };
+        }
+
+        function personName(who) {
+            if (!who) return '';
+            return who.displayName || who.name || who.userKey || '';
+        }
+
+        function addPreviewLine(host, label, value, keepEmpty) {
+            if (!value && !keepEmpty) return;
+            var field = el('p', 'asset-tree-picker-preview-line');
+            if (label) field.appendChild(el('span', 'asset-tree-picker-preview-label', label));
+            field.appendChild(el('span', 'asset-tree-picker-preview-value', value || '—'));
+            host.appendChild(field);
+        }
+
+        function pickMedia(card, shell) {
+            if (card.photo) {
+                var picture = el('img', 'asset-tree-picker-preview-photo');
+                picture.alt = '';
+                picture.addEventListener('error', function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) {
+                        var icon = portalIcon(card);
+                        picture.parentNode.replaceChild(icon, picture);
+                    }
+                });
+                showPortalPhoto(picture, card, function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) {
+                        var icon = portalIcon(card);
+                        picture.parentNode.replaceChild(icon, picture);
+                    }
+                });
+                return picture;
+            }
+            return portalIcon(card);
+        }
+
+        function pickTitle(card, withStatusInline) {
+            var row = el('div', 'asset-tree-picker-preview-title');
+            row.appendChild(el('strong', null, card.name || ''));
+            if (wantsPick('key') && card.objectKey) {
+                row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
+            }
+            if (withStatusInline && wantsPick('status') && card.statusLabel) {
+                var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
+                row.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
+            }
+            return row;
+        }
+
+        function pickStatus(card) {
+            if (!wantsPick('status') || !card.statusLabel) return null;
+            var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
+            return el('span', 'asset-tree-lozenge ' + tone, card.statusLabel);
+        }
+
+        function pickFacts(card, stacked) {
+            var facts = el('div', 'asset-tree-picker-preview-lines');
+            var place = card.location || card.place || '';
+            if (wantsPick('custodian')) addPreviewLine(facts, phrase('previewCustodian'), personName(card.custodian), false);
+            if (wantsPick('issued')) addPreviewLine(facts, phrase('previewIssued'), personName(card.issued), false);
+            if (wantsPick('type')) addPreviewLine(facts, phrase('previewType'), card.typeName || '', false);
+            if (wantsPick('location')) addPreviewLine(facts, phrase('previewPlace'), place, false);
+            var skip = {};
+            if (place) skip[place] = true;
+            if (card.typeName) skip[card.typeName] = true;
+            if (card.description) skip[card.description] = true;
+            (card.lines || []).forEach(function (line) {
+                if (!line || !line.value) return;
+                if (skip[line.value]) return;
+                addPreviewLine(facts, line.label || '', line.value, false);
+            });
+            if (wantsPick('description') && card.description && stacked) {
+                facts.appendChild(el('p', 'asset-tree-picker-preview-note', card.description));
+            }
+            return facts;
+        }
+
+        function paintPickPreview(card) {
+            if (!picker.portalPreview) return;
+            var host = picker.portalPreview;
+            var layout = knownPickLayout(pickLayout);
+            host.className = 'asset-tree-picker-preview is-' + layout + (layout === 'fold' && !pickFoldOpen ? ' is-collapsed' : '');
+            host.innerHTML = '';
+            host.setAttribute('data-asset-id', String(card.id || ''));
+            var shell = el('div', 'asset-tree-picker-preview-card');
+            if (card.photo) shell.classList.add('has-photo');
+            var media = pickMedia(card, shell);
+            var body = el('div', 'asset-tree-picker-preview-copy');
+            var status = pickStatus(card);
+            var facts = pickFacts(card, layout === 'tile' || layout === 'side' || layout === 'fold' || layout === 'horizontal');
+
+            if (layout === 'row') {
+                shell.appendChild(media);
+                body.appendChild(pickTitle(card, true));
+                var bits = [];
+                if (wantsPick('type') && card.typeName) bits.push(card.typeName);
+                if (wantsPick('location') && (card.location || card.place)) bits.push(card.location || card.place);
+                if (wantsPick('custodian') && personName(card.custodian)) bits.push(phrase('previewCustodian') + ': ' + personName(card.custodian));
+                if (bits.length) body.appendChild(el('p', 'asset-tree-picker-preview-sub', bits.join(' · ')));
+                shell.appendChild(body);
+            } else if (layout === 'horizontal' || layout === 'side') {
+                shell.appendChild(media);
+                body.appendChild(pickTitle(card, false));
+                if (status) body.appendChild(status);
+                if (facts.childNodes.length) body.appendChild(facts);
+                body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+                shell.appendChild(body);
+            } else if (layout === 'fold') {
+                var head = el('div', 'asset-tree-picker-preview-fold-head');
+                head.appendChild(media);
+                var headCopy = el('div', 'asset-tree-picker-preview-fold-copy');
+                headCopy.appendChild(pickTitle(card, false));
+                var headMeta = el('div', 'asset-tree-picker-preview-sub');
+                if (wantsPick('location') && (card.location || card.place)) {
+                    headMeta.appendChild(document.createTextNode(card.location || card.place));
+                }
+                if (status) {
+                    if (headMeta.childNodes.length) headMeta.appendChild(document.createTextNode(' · '));
+                    headMeta.appendChild(status);
+                }
+                if (headMeta.childNodes.length) headCopy.appendChild(headMeta);
+                head.appendChild(headCopy);
+                var toggle = el('span', 'asset-tree-picker-preview-fold-toggle', pickFoldOpen ? phrase('previewHide') : phrase('previewShow'));
+                head.appendChild(toggle);
+                shell.appendChild(head);
+                var panel = el('div', 'asset-tree-picker-preview-fold-body');
+                if (facts.childNodes.length) panel.appendChild(facts);
+                panel.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpenFull')));
+                shell.appendChild(panel);
+            } else {
+                /* tile */
+                shell.appendChild(media);
+                body.appendChild(pickTitle(card, false));
+                if (status) body.appendChild(status);
+                if (facts.childNodes.length) body.appendChild(facts);
+                body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+                shell.appendChild(body);
+            }
+            host.appendChild(shell);
+        }
+
+        function showPickPreview(value) {
+            var id = value ? parseInt(value, 10) : 0;
+            var node = id ? byId[id] : null;
+            if (!node || node.group) {
+                clearPickPreview();
+                return;
+            }
+            if (picker.portalPreviewId === id && picker.portalPreview) {
+                paintPickPreview(picker.portalPreviewCard || previewCardFromNode(node));
+                return;
+            }
+            clearPickPreview();
+            pickFoldOpen = false;
+            var button = el('button', 'asset-tree-picker-preview is-' + knownPickLayout(pickLayout));
+            button.type = 'button';
+            button.setAttribute('aria-label', phrase('previewOpen'));
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                var layout = knownPickLayout(pickLayout);
+                if (layout === 'fold' && event.target && event.target.className
+                    && (' ' + event.target.className + ' ').indexOf(' asset-tree-picker-preview-fold-toggle ') >= 0) {
+                    pickFoldOpen = !pickFoldOpen;
+                    paintPickPreview(picker.portalPreviewCard || previewCardFromNode(node));
+                    return;
+                }
+                openPortalCard(id);
+            });
+            insertAfterAnchor(button);
+            if (picker.portalHint && picker.portalHint.parentNode === button.parentNode) {
+                button.parentNode.insertBefore(button, picker.portalHint);
+            }
+            picker.portalPreview = button;
+            picker.portalPreviewId = id;
+            picker.portalPreviewCard = previewCardFromNode(node);
+            paintPickPreview(picker.portalPreviewCard);
+            ajax('/portal/assets/' + id + '?view=pick', function (status, payload) {
+                if (picker.portalPreviewId !== id || !picker.portalPreview) return;
+                if (status !== 200 || !payload) return;
+                picker.portalPreviewCard = payload;
+                paintPickPreview(payload);
+            });
         }
 
         function drawList(rootId, waiting) {
             levels.innerHTML = '';
             clearHint();
+            clearPickPreview();
             if (picker.portalFind && picker.portalFind.parentNode) {
                 picker.portalFind.parentNode.removeChild(picker.portalFind);
             }
@@ -1194,6 +1507,7 @@
                     option.value = String(node.id);
                     option.setAttribute('data-asset-id', String(node.id));
                     option.setAttribute('data-search', blob);
+                    option.title = optionTitle(node);
                     if (chosen) option.selected = true;
                     select.appendChild(option);
                 });
@@ -1203,6 +1517,7 @@
                         var kept = el('option', null, optionText(extra));
                         kept.value = String(extra.id);
                         kept.setAttribute('data-asset-id', String(extra.id));
+                        kept.title = optionTitle(extra);
                         kept.selected = true;
                         select.appendChild(kept);
                     }
@@ -1212,11 +1527,14 @@
             attachSelect(select);
             bindAssetSelect(select, function () {
                 commitValue(selectedAssetId(select));
-                show(hidden.value ? parseInt(hidden.value, 10) : null);
+                var picked = hidden.value ? parseInt(hidden.value, 10) : null;
+                show(picked);
+                showPickPreview(picked);
             });
             if (!select2Ready(select)) mountFind(select, paintOptions, function (value) { query = value; });
             if (!options.length) showHint(emptyText);
             show(hidden.value ? parseInt(hidden.value, 10) : null);
+            showPickPreview(hidden.value ? parseInt(hidden.value, 10) : null);
         }
 
         function select2Ready(select) {
@@ -1303,8 +1621,13 @@
                 current.textContent = '';
                 return;
             }
-            var chain = value ? pathTo(byId, value) : [];
-            current.textContent = chain.map(function (node) { return node.name; }).join('  /  ');
+            var node = value ? byId[value] : null;
+            if (!node || node.group) {
+                current.textContent = '';
+                return;
+            }
+            current.textContent = optionTitle(node);
+            current.title = optionTitle(node);
         }
 
         picker.applyPortal = function () { applyPortal(false); };
@@ -1316,6 +1639,14 @@
         if (kind === 'choose') return ru ? 'Выберите актив' : 'Choose an asset';
         if (kind === 'empty') return ru ? 'В этом месте нет активов' : 'No assets in this place';
         if (kind === 'find') return ru ? 'Имя, ключ или поле' : 'Name, key, or field';
+        if (kind === 'previewOpen') return ru ? 'Нажмите, чтобы открыть карточку' : 'Click to open the card';
+        if (kind === 'previewOpenFull') return ru ? 'Открыть полную карточку' : 'Open full card';
+        if (kind === 'previewHide') return ru ? 'Скрыть' : 'Hide';
+        if (kind === 'previewShow') return ru ? 'Подробнее' : 'Details';
+        if (kind === 'previewPlace') return ru ? 'Расположение' : 'Location';
+        if (kind === 'previewType') return ru ? 'Тип' : 'Type';
+        if (kind === 'previewCustodian') return ru ? 'МОЛ' : 'Custodian';
+        if (kind === 'previewIssued') return ru ? 'Кому выдано' : 'Issued to';
         return ru
             ? 'Заполните поля выше. Список активов откроется на подходящей площадке.'
             : 'Fill in the fields above. The asset list will open at the matching place.';
@@ -1639,7 +1970,9 @@
 
     function portalIcon(card) {
         var wrap = el('span', 'asset-tree-portal-mine-icon');
-        wrap.style.background = safeColor(card.color);
+        var tone = safeColor(card.color);
+        wrap.style.setProperty('background', tone, 'important');
+        wrap.style.setProperty('background-color', tone, 'important');
         var path = PORTAL_ICONS[card.icon];
         if (path) {
             var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

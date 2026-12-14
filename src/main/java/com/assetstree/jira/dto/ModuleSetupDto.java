@@ -56,6 +56,10 @@ public class ModuleSetupDto {
     private String portalColumns;
     /** tiles, cards or list. Empty keeps the layout that was saved before projects had their own. */
     private String portalLayout;
+    /** horizontal, row, side, tile or fold for the asset field preview on the request form. */
+    private String portalPickLayout;
+    /** Columns shown on the request-form pick preview. Same tokens as portal columns plus custodian/issued. */
+    private String portalPickColumns;
     private String portalReports;
     private String portalBoards;
     private String portalAudience;
@@ -166,6 +170,10 @@ public class ModuleSetupDto {
     public void setPortalColumns(String portalColumns) { this.portalColumns = portalColumns; }
     public String getPortalLayout() { return portalLayout; }
     public void setPortalLayout(String portalLayout) { this.portalLayout = portalLayout; }
+    public String getPortalPickLayout() { return portalPickLayout; }
+    public void setPortalPickLayout(String portalPickLayout) { this.portalPickLayout = portalPickLayout; }
+    public String getPortalPickColumns() { return portalPickColumns; }
+    public void setPortalPickColumns(String portalPickColumns) { this.portalPickColumns = portalPickColumns; }
     public String getPortalReports() { return portalReports; }
     public void setPortalReports(String portalReports) { this.portalReports = portalReports; }
     public String getPortalBoards() { return portalBoards; }

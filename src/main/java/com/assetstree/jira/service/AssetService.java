@@ -9,6 +9,7 @@ import com.assetstree.jira.dto.AssetPeerDto;
 import com.assetstree.jira.dto.AssetKeyDto;
 import com.assetstree.jira.dto.FieldOrderDto;
 import com.assetstree.jira.dto.PortalCardDto;
+import com.assetstree.jira.dto.PortalLayoutDto;
 import com.assetstree.jira.dto.PortalMineDto;
 import com.assetstree.jira.dto.PortalRequestCreatedDto;
 import com.assetstree.jira.dto.PortalRequestFormDto;
@@ -136,6 +137,9 @@ public interface AssetService {
     void unshareAsset(ApplicationUser user, int assetId, String userKey);
 
     PortalCardDto portalAsset(ApplicationUser user, int id);
+
+    /** Same card, but lines follow the request-form pick-column settings. */
+    PortalCardDto portalPickAsset(ApplicationUser user, int id);
 
     CommentDto portalComment(ApplicationUser user, int id, String body, boolean internal);
 
@@ -331,6 +335,12 @@ public interface AssetService {
 
     /** The portal card layout used by every project. Only an administrator can change it. */
     String savePortalLayout(ApplicationUser user, String projectKey, String layout);
+
+    /** Layout and columns of the asset preview under the portal request field. */
+    PortalLayoutDto portalPickSettings(ApplicationUser user, String projectKey);
+
+    /** Saves the asset-field preview layout and/or columns for this project. Admin only. */
+    PortalLayoutDto savePortalPickSettings(ApplicationUser user, String projectKey, String layout, String columns);
 
     /** Request types the customer can raise for one piece of their equipment. */
     PortalRequestFormDto portalRequestForm(ApplicationUser user, int assetId);
