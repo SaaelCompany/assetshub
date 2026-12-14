@@ -2690,82 +2690,33 @@
     }
 
     function portalComposer(placeholder) {
-        var box = el('div', 'asset-tree-jira-editor');
-        var bar = el('div', 'asset-tree-jira-bar');
-        var visual = el('div', 'asset-tree-jira-visual is-empty');
-        visual.contentEditable = 'true';
-        visual.setAttribute('data-placeholder', placeholder);
-        var source = el('textarea', 'asset-tree-jira-source');
-        source.hidden = true;
-        var textMode = false;
-        function command(name, value) {
-            if (textMode) return;
-            visual.focus();
-            try { document.execCommand(name, false, value || null); } catch (ignore) {}
-            if (portalPlain(visual)) visual.classList.remove('is-empty');
-            else visual.classList.add('is-empty');
+        var box = el('div', 'asset-tree-portal-note');
+        var field = el('div', 'asset-tree-portal-note-field');
+        var area = el('textarea', 'asset-tree-portal-note-input');
+        area.rows = 3;
+        area.placeholder = placeholder || 'Напишите комментарий…';
+        function grow() {
+            area.style.height = '0px';
+            area.style.height = Math.min(180, Math.max(72, area.scrollHeight)) + 'px';
         }
-        function tool(label, action) {
-            var node = el('button', 'asset-tree-jira-tool', label);
-            node.type = 'button';
-            node.addEventListener('mousedown', function (event) { event.preventDefault(); });
-            node.addEventListener('click', function (event) {
-                event.preventDefault();
-                action();
-            });
-            bar.appendChild(node);
-        }
-        tool('B', function () { command('bold'); });
-        tool('I', function () { command('italic'); });
-        tool('U', function () { command('underline'); });
-        tool('•', function () { command('insertUnorderedList'); });
-        tool('1.', function () { command('insertOrderedList'); });
-        box.appendChild(bar);
-        box.appendChild(visual);
-        box.appendChild(source);
-        var foot = el('div', 'asset-tree-jira-foot');
-        var tabs = el('div', 'asset-tree-jira-tabs');
-        var visualTab = el('button', 'asset-tree-jira-tab is-on', 'Визуальный');
-        var textTab = el('button', 'asset-tree-jira-tab', 'Текст');
-        visualTab.type = 'button';
-        textTab.type = 'button';
-        visualTab.addEventListener('click', function () {
-            if (!textMode) return;
-            textMode = false;
-            visual.innerHTML = '';
-            String(source.value || '').split('\n').forEach(function (line, index) {
-                if (index) visual.appendChild(document.createElement('br'));
-                visual.appendChild(document.createTextNode(line));
-            });
-            source.hidden = true;
-            visual.hidden = false;
-            visualTab.classList.add('is-on');
-            textTab.classList.remove('is-on');
-        });
-        textTab.addEventListener('click', function () {
-            if (textMode) return;
-            textMode = true;
-            source.value = portalPlain(visual);
-            visual.hidden = true;
-            source.hidden = false;
-            textTab.classList.add('is-on');
-            visualTab.classList.remove('is-on');
-        });
-        tabs.appendChild(visualTab);
-        tabs.appendChild(textTab);
-        var actions = el('div', 'asset-tree-jira-actions');
-        foot.appendChild(tabs);
-        foot.appendChild(actions);
-        box.appendChild(foot);
+        area.addEventListener('input', grow);
+        field.appendChild(area);
+        var actions = el('div', 'asset-tree-portal-note-actions');
+        box.appendChild(field);
+        box.appendChild(actions);
+        grow();
         return {
             root: box,
-            foot: foot,
+            foot: actions,
             actions: actions,
             read: function () {
-                if (textMode) return String(source.value || '').replace(/^\s+|\s+$/g, '');
-                return portalPlain(visual);
+                return String(area.value || '').replace(/^\s+|\s+$/g, '');
             },
-            focus: function () { visual.focus(); }
+            clear: function () {
+                area.value = '';
+                grow();
+            },
+            focus: function () { area.focus(); }
         };
     }
 
@@ -2868,7 +2819,6 @@
             paint();
         });
         var composer = portalComposer('Комментарий к вложениям (необязательно)');
-        composer.root.classList.add('asset-tree-portal-composer');
         function close() {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
@@ -2977,7 +2927,7 @@
         var feed = el('div', 'asset-tree-portal-comment-feed');
         var list = card.comments || [];
         if (!list.length) {
-            feed.appendChild(el('p', 'asset-tree-portal-comment-empty', 'Пока нет комментариев — напишите первый ниже.'));
+            feed.appendChild(el('p', 'asset-tree-portal-comment-empty', 'Пока нет комментариев'));
         }
         list.forEach(function (comment) {
             var note = el('article', 'asset-tree-portal-comment');
@@ -3000,9 +2950,10 @@
             feed.appendChild(note);
         });
         section.appendChild(feed);
-        var composer = portalComposer('Напишите комментарий…');
-        composer.root.classList.add('asset-tree-portal-composer');
-        var submit = el('button', 'asset-tree-btn primary', 'Отправить');
+        var write = el('div', 'asset-tree-portal-comment-write');
+        write.appendChild(portalAvatar({ displayName: 'Вы' }));
+        var composer = portalComposer('Добавьте комментарий…');
+        var submit = el('button', 'asset-tree-portal-send', 'Отправить');
         submit.type = 'button';
         submit.addEventListener('click', function () {
             var text = composer.read();
@@ -3017,7 +2968,8 @@
             });
         });
         composer.actions.appendChild(submit);
-        section.appendChild(composer.root);
+        write.appendChild(composer.root);
+        section.appendChild(write);
         return section;
     }
 
