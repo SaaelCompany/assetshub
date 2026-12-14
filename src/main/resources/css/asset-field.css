@@ -296,24 +296,23 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     background-color: #fff !important;
 }
 
-/* A — horizontal: 3:2 thumb matching stored photo frame (960×640) — no letterbox bars */
+/* A — horizontal: photo on top, details below (full-width 3:2) */
 .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-card {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 0 12px;
-    align-items: start;
-    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
 }
 .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-photo,
 .asset-tree-picker-preview.is-horizontal .asset-tree-portal-mine-icon {
-    width: 120px;
-    height: 80px;
-    border-radius: 4px;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    border-radius: 0;
     background: #fff !important;
     background-color: #fff !important;
 }
 .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-copy {
-    padding: 0;
+    padding: 10px 12px 12px;
 }
 
 /* B — compact row */
@@ -411,15 +410,9 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 .asset-tree-picker-preview.is-fold .asset-tree-lozenge { margin: 0; }
 
 @media (max-width: 480px) {
-    .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-card,
     .asset-tree-picker-preview.is-side .asset-tree-picker-preview-card {
         grid-template-columns: 96px minmax(0, 1fr);
         gap: 0 10px;
-    }
-    .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-photo,
-    .asset-tree-picker-preview.is-horizontal .asset-tree-portal-mine-icon {
-        width: 96px;
-        height: 64px;
     }
     .asset-tree-picker-preview.is-side .asset-tree-picker-preview-photo,
     .asset-tree-picker-preview.is-side .asset-tree-portal-mine-icon {

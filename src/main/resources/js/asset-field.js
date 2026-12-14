@@ -734,7 +734,7 @@
         var pickLayoutReady = false;
         var pickLayout = 'tile';
         var pickColumns = ['status', 'type', 'location', 'custodian'];
-        var pickFoldOpen = true;
+        var pickFoldOpen = false;
         var appliedRoot = undefined;
         var appliedLock = undefined;
         var searchByValue = {};
@@ -1439,7 +1439,7 @@
                 return;
             }
             clearPickPreview();
-            pickFoldOpen = true;
+            pickFoldOpen = false;
             var button = el('button', 'asset-tree-picker-preview is-' + knownPickLayout(pickLayout));
             button.type = 'button';
             button.setAttribute('aria-label', phrase('previewOpen'));
