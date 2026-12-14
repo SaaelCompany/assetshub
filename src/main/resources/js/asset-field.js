@@ -2704,6 +2704,21 @@
         return text.replace(/^\s+|\s+$/g, '');
     }
 
+    function portalEditorEmpty(node) {
+        if (!node) return true;
+        if (portalPlain(node)) return false;
+        // Lists / tables / images count as content even before typing text.
+        if (node.querySelector && node.querySelector('ul, ol, table, img, pre, blockquote, hr')) return false;
+        var html = String(node.innerHTML || '')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/<br\s*\/?>/gi, '')
+            .replace(/&nbsp;|&#160;/gi, ' ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/[\u200B\uFEFF]/g, '')
+            .replace(/\s+/g, '');
+        return !html;
+    }
+
     function portalSerialize(node) {
         var html = '';
         var child = node.firstChild;
@@ -2822,7 +2837,7 @@
         visual.setAttribute('aria-multiline', 'true');
         var hint = el('div', 'asset-tree-portal-note-hint', placeholder || 'Напишите комментарий…');
         function markEmpty() {
-            var empty = !portalPlain(visual);
+            var empty = portalEditorEmpty(visual);
             if (empty) visual.classList.add('is-empty');
             else visual.classList.remove('is-empty');
             hint.hidden = !empty;
