@@ -299,6 +299,8 @@ public final class UiCatalog {
             "confirmTypeMove",
             "confirmTypeMoveMany",
             "treeDragCount",
+            "treeTypeMoveConfirm",
+            "treeTypeMoveEmpty",
             "sortNameUp",
             "sortNameDown",
             "chartEmpty",

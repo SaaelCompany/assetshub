@@ -3740,9 +3740,7 @@
             if (matches && matches[asset.id]) {
                 row.classList.add('is-match');
             }
-            if (state.canPlaces && isFolder(asset)) {
-                row.appendChild(dragGrip(asset));
-            }
+            row.appendChild(treeLeadGrip(asset, !!(state.canPlaces && isFolder(asset))));
             var chevron = el('button', 'asset-tree-chevron', expandable ? (isExpanded(asset.id) ? '▾' : '▸') : '');
             chevron.type = 'button';
             chevron.disabled = !expandable;
@@ -3902,7 +3900,13 @@
                 clearDropClasses();
                 var ghostNode = document.getElementById('asset-tree-drag-ghost');
                 if (ghostNode && ghostNode.parentNode) ghostNode.parentNode.removeChild(ghostNode);
-                if (chosen) arrangeType(placeId, typeKey, chosen);
+                if (!chosen) return;
+                if (String(chosen).indexOf('place:') === 0) {
+                    var toPlace = parseInt(String(chosen).slice(6), 10);
+                    if (state.canObjects) relocateTypeBranch(placeId, typeKey, toPlace, label);
+                    return;
+                }
+                if (state.canArrange) arrangeType(placeId, typeKey, chosen);
             }
             window.addEventListener('pointermove', move, true);
             window.addEventListener('pointerup', up, true);
@@ -3915,6 +3919,8 @@
         var stack = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [document.elementFromPoint(x, y)];
         var row = null;
         var placeRow = null;
+        var otherPlace = null;
+        var otherTypePlace = null;
         var placeKey = String(placeId);
         for (var i = 0; i < stack.length; i++) {
             var node = stack[i];
@@ -3930,6 +3936,24 @@
                 placeRow = hitRow;
                 break;
             }
+            var foreignPlace = hitRow.getAttribute('data-place-id');
+            if (foreignPlace && foreignPlace !== placeKey && hitRow.getAttribute('data-type-key')) {
+                otherTypePlace = hitRow;
+                break;
+            }
+            var destId = hitRow.getAttribute('data-id');
+            if (destId && destId !== placeKey && hitRow.classList.contains('is-place')) {
+                otherPlace = hitRow;
+                break;
+            }
+        }
+        if (otherPlace || otherTypePlace) {
+            if (!state.canObjects) return null;
+            var target = otherPlace || otherTypePlace;
+            var nextPlace = parseInt(target.getAttribute('data-id') || target.getAttribute('data-place-id'), 10);
+            if (!nextPlace || nextPlace === placeId) return null;
+            target.classList.add('is-drop-inside');
+            return 'place:' + nextPlace;
         }
         if (placeRow) {
             if (!localParent(placeId, typeKey)) return null;
@@ -3937,6 +3961,7 @@
             return 'lift';
         }
         if (!row) return null;
+        if (!state.canArrange) return null;
         var targetKey = row.getAttribute('data-type-key');
         if (!targetKey || targetKey === typeKey) return null;
         var rect = row.getBoundingClientRect();
@@ -4080,6 +4105,7 @@
         row.setAttribute('data-type-key', type.typeKey);
         var selected = state.typeGroup && state.typeGroup.placeId === placeId && state.typeGroup.typeKey === type.typeKey;
         if (selected && !(state.selectedId && treeObjectsOn())) row.classList.add('is-selected');
+        row.appendChild(treeLeadGrip(null, false));
         var chevron = el('button', 'asset-tree-chevron', expandable ? (open ? '▾' : '▸') : '');
         chevron.type = 'button';
         chevron.disabled = !expandable;
@@ -4096,7 +4122,7 @@
         row.appendChild(name);
         var count = typeFolderCount(placeId, type);
         if (count) row.appendChild(el('span', 'asset-tree-qcount', '(' + count + ')'));
-        if (state.canArrange) {
+        if (state.canArrange || state.canObjects) {
             row.classList.add('is-movable');
             bindTypeDrag(row, placeId, type.typeKey, type.label);
         }
@@ -4223,6 +4249,7 @@
             row.classList.add('is-movable');
             bindObjectDrag(row, asset);
         }
+        row.appendChild(treeLeadGrip(null, false));
         var spacer = el('span', 'asset-tree-chevron');
         spacer.setAttribute('aria-hidden', 'true');
         row.appendChild(spacer);
@@ -4538,6 +4565,52 @@
             event.stopPropagation();
         });
         return grip;
+    }
+
+    /** Keeps place / type / object icons on one vertical line (grip column always reserved). */
+    function treeLeadGrip(asset, interactive) {
+        if (interactive && asset) return dragGrip(asset);
+        var slot = el('span', 'asset-tree-grip is-slot');
+        slot.setAttribute('aria-hidden', 'true');
+        return slot;
+    }
+
+    function typeBranchEquipmentIds(placeId, typeKey) {
+        var ids = [];
+        equipmentIn(placeId, typeKey).forEach(function (asset) {
+            if (mayEdit(asset)) ids.push(asset.id);
+        });
+        if (!localParent(placeId, typeKey)) {
+            subtypesAt(placeId, typeKey).forEach(function (child) {
+                equipmentIn(placeId, child.typeKey).forEach(function (asset) {
+                    if (mayEdit(asset)) ids.push(asset.id);
+                });
+            });
+        }
+        return ids;
+    }
+
+    function relocateTypeBranch(fromPlaceId, typeKey, toPlaceId, label) {
+        if (!toPlaceId || toPlaceId === fromPlaceId) return;
+        var place = byId()[toPlaceId];
+        if (!place || !isFolder(place)) return;
+        var ids = typeBranchEquipmentIds(fromPlaceId, typeKey);
+        if (!ids.length) {
+            notify(t('treeTypeMoveEmpty'));
+            return;
+        }
+        if (state.dirty && !window.confirm(t('confirmDiscard'))) return;
+        var word = label || typeOf(typeKey).label || typeKey;
+        if (!window.confirm(t('treeTypeMoveConfirm', word, ids.length))) return;
+        state.expanded[toPlaceId] = true;
+        state.expanded[typeExpandKey(toPlaceId, typeKey)] = true;
+        rememberExpanded();
+        var siblings = childrenOf(toPlaceId).filter(function (asset) { return !isFolder(asset); });
+        relocateObjects(ids, {
+            parentId: toPlaceId,
+            index: siblings.length,
+            typeKey: ''
+        });
     }
 
     function onGripMove(event) {
