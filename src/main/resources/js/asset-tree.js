@@ -7871,7 +7871,7 @@
                 if (child.nodeType === 3) text += child.nodeValue;
                 else if (child.nodeType === 1) {
                     var name = child.tagName.toLowerCase();
-                    if ((name === 'br' || name === 'p' || name === 'div' || name === 'li' || name === 'h2' || name === 'h3') && text && text.charAt(text.length - 1) !== '\n') text += '\n';
+                    if ((name === 'br' || name === 'p' || name === 'div' || name === 'li' || name === 'h2' || name === 'h3' || name === 'tr') && text && text.charAt(text.length - 1) !== '\n') text += '\n';
                     walk(child);
                 }
                 child = child.nextSibling;
@@ -7879,6 +7879,34 @@
         }
         walk(node);
         return text.replace(/^\s+|\s+$/g, '');
+    }
+
+    function commentEditorEmpty(node) {
+        if (!node) return true;
+        if (commentPlain(node)) return false;
+        if (node.querySelector && node.querySelector('ul, ol, table, img, pre, blockquote, hr')) return false;
+        var html = String(node.innerHTML || '')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/<br\s*\/?>/gi, '')
+            .replace(/&nbsp;|&#160;/gi, ' ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/[\u200B\uFEFF]/g, '')
+            .replace(/\s+/g, '');
+        return !html;
+    }
+
+    function commentGlyph(d) {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '1.8');
+        path.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(path);
+        return svg;
     }
 
     function commentSerialize(node) {
@@ -7911,13 +7939,21 @@
                     if (/^(https?:|mailto:)/i.test(href)) html += '<a href="' + htmlEscape(href) + '">' + inner + '</a>';
                     else html += inner;
                 } else if (name === 'font' || name === 'span') {
+                    var style = '';
                     var color = name === 'font' ? (child.getAttribute('color') || '') : '';
                     if (!color) {
                         var found = /color\s*:\s*(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i.exec(child.getAttribute('style') || '');
                         if (found) color = found[1].replace(/\s+/g, '');
                     }
-                    if (/^#[0-9a-f]{3,8}$/i.test(color) || /^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$/i.test(color)) html += '<span style="color:' + color + '">' + inner + '</span>';
-                    else html += inner;
+                    if (/^#[0-9a-f]{3,8}$/i.test(color) || /^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$/i.test(color)) style += 'color:' + color + ';';
+                    var font = /font-family\s*:\s*([^;]+)/i.exec(child.getAttribute('style') || '');
+                    if (font) {
+                        var family = font[1].replace(/['"]/g, '').trim().toLowerCase();
+                        if (/^(arial|helvetica|georgia|times new roman|courier new|verdana|tahoma|segoe ui|sans-serif|serif|monospace)$/.test(family)) {
+                            style += 'font-family:' + family + ';';
+                        }
+                    }
+                    html += style ? ('<span style="' + style + '">' + inner + '</span>') : inner;
                 } else html += inner;
             }
             child = child.nextSibling;
@@ -7983,43 +8019,57 @@
     }
 
     function jiraComposer(options) {
-        var box = el('div', 'asset-tree-jira-editor');
-        var bar = el('div', 'asset-tree-jira-bar');
-        var visual = el('div', 'asset-tree-jira-visual');
+        options = options || {};
+        var box = el('div', 'asset-tree-portal-note is-rich asset-tree-jira-editor');
+        var bar = el('div', 'asset-tree-portal-note-bar');
+        var visual = el('div', 'asset-tree-portal-note-visual is-empty');
         visual.contentEditable = 'true';
         visual.setAttribute('role', 'textbox');
         visual.setAttribute('aria-multiline', 'true');
-        visual.setAttribute('data-placeholder', options.placeholder || t('commentPlaceholder'));
-        var source = el('textarea', 'asset-tree-jira-source');
-        source.placeholder = options.placeholder || t('commentPlaceholder');
-        source.hidden = true;
-        var textMode = false;
+        var hint = el('div', 'asset-tree-portal-note-hint', options.placeholder || t('commentPlaceholder'));
         function markEmpty() {
-            var empty = !commentPlain(visual);
+            var empty = commentEditorEmpty(visual);
             if (empty) visual.classList.add('is-empty');
             else visual.classList.remove('is-empty');
+            hint.hidden = !empty;
         }
         function command(name, value) {
-            if (textMode) return;
             visual.focus();
             try { document.execCommand(name, false, value || null); } catch (ignore) {}
             markEmpty();
         }
         function tool(label, title, action) {
-            var node = button(label, 'asset-tree-jira-tool', function (event) {
-                event.preventDefault();
-                action();
-            });
+            var node = el('button', 'asset-tree-portal-note-tool', label);
+            node.type = 'button';
             node.title = title;
             node.setAttribute('aria-label', title);
             node.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            node.addEventListener('click', function (event) {
+                event.preventDefault();
+                action();
+            });
+            bar.appendChild(node);
+            return node;
+        }
+        function iconTool(path, title, action) {
+            var node = el('button', 'asset-tree-portal-note-tool is-icon');
+            node.type = 'button';
+            node.title = title;
+            node.setAttribute('aria-label', title);
+            node.appendChild(commentGlyph(path));
+            node.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            node.addEventListener('click', function (event) {
+                event.preventDefault();
+                action();
+            });
             bar.appendChild(node);
             return node;
         }
         var style = document.createElement('select');
-        style.className = 'asset-tree-jira-style';
+        style.className = 'asset-tree-portal-note-select is-style';
         style.title = t('commentStyle');
-        [['p', t('commentStyle')], ['h2', 'H2'], ['h3', 'H3']].forEach(function (pair) {
+        style.setAttribute('aria-label', t('commentStyle'));
+        [['p', t('commentStyleNormal') || 'Обычный текст'], ['h2', t('commentStyleH2') || 'Крупный заголовок'], ['h3', t('commentStyleH3') || 'Подзаголовок']].forEach(function (pair) {
             var option = document.createElement('option');
             option.value = pair[0];
             option.textContent = pair[1];
@@ -8031,81 +8081,136 @@
             style.value = 'p';
         });
         bar.appendChild(style);
+        var font = document.createElement('select');
+        font.className = 'asset-tree-portal-note-select is-font';
+        font.title = t('commentFont') || 'Шрифт текста';
+        font.setAttribute('aria-label', t('commentFont') || 'Шрифт текста');
+        [
+            ['', t('commentFont') || 'Шрифт текста'],
+            ['Arial', 'Arial'],
+            ['Verdana', 'Verdana'],
+            ['Georgia', 'Georgia'],
+            ['Times New Roman', 'Times New Roman'],
+            ['Courier New', 'Courier New']
+        ].forEach(function (pair) {
+            var option = document.createElement('option');
+            option.value = pair[0];
+            option.textContent = pair[1];
+            font.appendChild(option);
+        });
+        font.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        font.addEventListener('change', function () {
+            if (font.value) command('fontName', font.value);
+            font.selectedIndex = 0;
+        });
+        bar.appendChild(font);
         tool('B', 'Bold', function () { command('bold'); });
         tool('I', 'Italic', function () { command('italic'); });
         tool('U', 'Underline', function () { command('underline'); });
         var color = document.createElement('input');
         color.type = 'color';
-        color.className = 'asset-tree-jira-color';
+        color.className = 'asset-tree-portal-note-color';
         color.value = '#172b4d';
         color.title = t('commentColor');
+        color.setAttribute('aria-label', t('commentColor'));
         color.addEventListener('mousedown', function (event) { event.stopPropagation(); });
         color.addEventListener('change', function () { command('foreColor', color.value); });
         bar.appendChild(color);
-        var linkTool = tool('', t('commentLink'), function () {
+        iconTool('M8 6h8M8 12h8M8 18h5', t('commentList'), function () { command('insertUnorderedList'); });
+        iconTool('M10 6h10M10 12h10M10 18h10M4 6h1M4 12h1M4 18h1', t('commentOrdered'), function () { command('insertOrderedList'); });
+        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', t('commentLink'), function () {
             var href = window.prompt(t('commentLink'), 'https://');
-            if (!href) return;
-            if (!/^(https?:|mailto:)/i.test(href)) return;
+            if (!href || !/^(https?:|mailto:)/i.test(href)) return;
             command('createLink', href);
         });
-        linkTool.appendChild(toolIcon('link'));
-        tool('•', t('commentList'), function () { command('insertUnorderedList'); });
-        tool('1.', t('commentOrdered'), function () { command('insertOrderedList'); });
-        box.appendChild(bar);
-        box.appendChild(visual);
-        box.appendChild(source);
+        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', t('commentTable') || 'Таблица', function () {
+            command('insertHTML', '<table><tbody><tr><td> </td><td> </td></tr><tr><td> </td><td> </td></tr></tbody></table><p></p>');
+        });
+        if (options.assetId) {
+            var pick = el('input');
+            pick.type = 'file';
+            pick.accept = 'image/*';
+            pick.hidden = true;
+            function uploadImage(file) {
+                if (!file) return;
+                var data = new FormData();
+                data.append('file', file, file.name || 'image.png');
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', contextPath() + '/plugins/servlet/asset-tree-file?assetId=' + options.assetId, true);
+                xhr.setRequestHeader('Accept', 'application/json');
+                xhr.setRequestHeader('X-Atlassian-Token', 'no-check');
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4) return;
+                    if (xhr.status < 200 || xhr.status >= 300) return;
+                    var payload = null;
+                    try { payload = JSON.parse(xhr.responseText); } catch (ignore) {}
+                    var id = payload && (payload.id || (payload.file && payload.file.id));
+                    if (!id) return;
+                    command('insertHTML', '<p><img src="' + htmlEscape(fileUrl(id, '&inline=1')) + '"></p><p></p>');
+                };
+                xhr.send(data);
+            }
+            pick.addEventListener('change', function () {
+                var file = pick.files && pick.files[0];
+                pick.value = '';
+                uploadImage(file);
+            });
+            box.appendChild(pick);
+            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15M9 10.5a1 1 0 1 0 0.01 0', t('commentImage') || 'Картинка', function () { pick.click(); });
+            options._uploadImage = uploadImage;
+        }
+        var editor = el('div', 'asset-tree-portal-note-editor');
         visual.addEventListener('input', markEmpty);
         visual.addEventListener('keyup', markEmpty);
+        visual.addEventListener('focus', markEmpty);
+        visual.addEventListener('blur', markEmpty);
+        visual.addEventListener('paste', function (event) {
+            var items = event.clipboardData && event.clipboardData.items;
+            if (!items || !options._uploadImage) return;
+            var index;
+            for (index = 0; index < items.length; index++) {
+                if (items[index].kind !== 'file' || (items[index].type || '').indexOf('image/') !== 0) continue;
+                var file = items[index].getAsFile();
+                if (!file) continue;
+                event.preventDefault();
+                options._uploadImage(file);
+                return;
+            }
+        });
         markEmpty();
-        var foot = el('div', 'asset-tree-jira-foot');
-        var tabs = el('div', 'asset-tree-jira-tabs');
-        var visualTab = button(t('commentVisual'), 'asset-tree-jira-tab is-on', function () {
-            if (!textMode) return;
-            textMode = false;
-            visual.innerHTML = '';
-            String(source.value || '').split('\n').forEach(function (line, index) {
-                if (index) visual.appendChild(document.createElement('br'));
-                visual.appendChild(document.createTextNode(line));
-            });
-            source.hidden = true;
-            visual.hidden = false;
-            visualTab.classList.add('is-on');
-            textTab.classList.remove('is-on');
-            markEmpty();
-            visual.focus();
-        });
-        var textTab = button(t('commentText'), 'asset-tree-jira-tab', function () {
-            if (textMode) return;
-            textMode = true;
-            source.value = commentPlain(visual);
-            visual.hidden = true;
-            source.hidden = false;
-            textTab.classList.add('is-on');
-            visualTab.classList.remove('is-on');
-            source.focus();
-        });
-        tabs.appendChild(visualTab);
-        tabs.appendChild(textTab);
-        var actions = el('div', 'asset-tree-jira-actions');
+        editor.appendChild(hint);
+        editor.appendChild(visual);
+        var field = el('div', 'asset-tree-portal-note-field');
+        field.appendChild(bar);
+        field.appendChild(editor);
+        var actions = el('div', 'asset-tree-portal-note-actions asset-tree-jira-actions');
         function currentText() {
-            if (textMode) return String(source.value || '').replace(/^\s+|\s+$/g, '');
-            if (!commentPlain(visual)) return '';
+            if (commentEditorEmpty(visual)) return '';
             return commentSerialize(visual).replace(/^\s+|\s+$/g, '');
         }
-        if (options.onPublic) actions.appendChild(button(options.publicLabel || t('commentPublic'), 'asset-tree-btn primary', function () { options.onPublic(currentText()); }));
-        if (options.onInternal) actions.appendChild(button(options.internalLabel || t('commentInternal'), 'asset-tree-jira-quiet', function () { options.onInternal(currentText()); }));
-        if (options.onCancel) actions.appendChild(button(t('cancel'), 'asset-tree-jira-quiet', options.onCancel));
-        foot.appendChild(tabs);
-        foot.appendChild(actions);
-        box.appendChild(foot);
+        if (options.onPublic) {
+            actions.appendChild(button(options.publicLabel || t('commentPublic'), 'asset-tree-btn primary', function () {
+                options.onPublic(currentText());
+            }));
+        }
+        if (options.onInternal) {
+            actions.appendChild(button(options.internalLabel || t('commentInternal'), 'asset-tree-jira-quiet', function () {
+                options.onInternal(currentText());
+            }));
+        }
+        if (options.onCancel) {
+            actions.appendChild(button(t('cancel'), 'asset-tree-jira-quiet', options.onCancel));
+        }
+        box.appendChild(field);
+        box.appendChild(actions);
         return {
             root: box,
-            foot: foot,
+            foot: actions,
+            actions: actions,
             read: currentText,
             focus: function () { visual.focus(); },
             clear: function () {
                 visual.innerHTML = '';
-                source.value = '';
                 markEmpty();
             }
         };
@@ -8127,26 +8232,21 @@
     function openComment() {
         var editor = document.getElementById('asset-tree-comment-editor');
         if (!editor) return;
-        editor.hidden = false;
-        var trigger = document.getElementById('asset-tree-comment-trigger');
-        if (trigger) trigger.hidden = true;
         if (editor.focusComposer) editor.focusComposer();
         editor.scrollIntoView({ block: 'nearest' });
     }
 
     function commentCard(asset, comment) {
-        var row = el('div', 'asset-tree-activity-comment');
-        var head = el('div', 'asset-tree-action-head');
+        var row = el('article', 'asset-tree-portal-comment asset-tree-activity-comment');
         var author = comment.author && comment.author.displayName ? comment.author.displayName : '';
-        head.appendChild(avatarNode(comment.author, 'is-small'));
-        var details = el('div', 'asset-tree-action-details');
-        var line = el('div', 'asset-tree-action-line');
-        line.appendChild(el('span', 'asset-tree-comment-user', author));
+        row.appendChild(avatarNode(comment.author, 'is-small asset-tree-portal-avatar'));
+        var details = el('div', 'asset-tree-portal-comment-main');
+        var line = el('div', 'asset-tree-portal-comment-head');
+        line.appendChild(el('strong', 'asset-tree-comment-user', author || '—'));
         if (comment.internal) line.appendChild(el('span', 'asset-tree-comment-internal', t('commentInternalTag')));
-        line.appendChild(document.createTextNode(' ' + t('actComment') + ' \u2014 '));
-        line.appendChild(el('span', 'asset-tree-comment-time', stamp(comment.created)));
+        line.appendChild(el('span', 'asset-tree-portal-comment-time asset-tree-comment-time', stamp(comment.created)));
         details.appendChild(line);
-        var bodyNode = el('div', 'asset-tree-action-body');
+        var bodyNode = el('div', 'asset-tree-portal-comment-body asset-tree-action-body');
         appendSafeHtml(bodyNode, comment.body || '');
         details.appendChild(bodyNode);
         var own = !!(comment.author && comment.author.userKey && comment.author.userKey === state.userKey);
@@ -8161,8 +8261,7 @@
             }));
             details.appendChild(links);
         }
-        head.appendChild(details);
-        row.appendChild(head);
+        row.appendChild(details);
         return row;
     }
 
@@ -8397,26 +8496,17 @@
             }
         }
         if (mayNote(asset)) {
-            var editor = el('div', 'asset-tree-comment-editor');
+            var editor = el('div', 'asset-tree-comment-write is-stack asset-tree-comment-editor');
             editor.id = 'asset-tree-comment-editor';
-            editor.hidden = true;
             var composer = jiraComposer({
+                assetId: asset.id,
                 placeholder: t('commentPlaceholder'),
                 onPublic: function (text) { sendAssetComment(asset, text, false, composer); },
-                onInternal: function (text) { sendAssetComment(asset, text, true, composer); },
-                onCancel: function () {
-                    editor.hidden = true;
-                    composer.clear();
-                    var trigger = document.getElementById('asset-tree-comment-trigger');
-                    if (trigger) trigger.hidden = false;
-                }
+                onInternal: function (text) { sendAssetComment(asset, text, true, composer); }
             });
             editor.focusComposer = composer.focus;
             editor.appendChild(composer.root);
             body.appendChild(editor);
-            var trigger = toolButton(t('addComment'), 'comment', openComment);
-            trigger.id = 'asset-tree-comment-trigger';
-            body.appendChild(trigger);
         }
         var activityCount = (asset.comments ? asset.comments.length : 0) + (asset.activities ? asset.activities.length : 0);
         return moduleBlock(t('activityTitle'), body, !!folded, activityCount, 'activity');
@@ -9526,6 +9616,7 @@
             paintQueue();
         }
         var composer = jiraComposer({
+            assetId: asset && asset.id,
             placeholder: t('commentPlaceholder'),
             onPublic: function (text) { finish(false, text); },
             onInternal: function (text) { finish(true, text); },
@@ -10577,16 +10668,6 @@
         if (!placePage) {
             aside.appendChild(field(t('status'), selectBox('asset-field-status', statusChoices(), asset.status, !state.canEdit)));
         }
-        var parentControl = parentSelect(asset);
-        var parentField = el('div', 'asset-tree-field wide');
-        var parentCaptionNode = el('span', null, parentCaption(asset));
-        parentField.appendChild(parentCaptionNode);
-        parentField.appendChild(parentControl);
-        parentControl.addEventListener('change', function () {
-            var nextId = parseInt(parentControl.value, 10);
-            parentCaptionNode.textContent = parentCaption(nextId ? { parentId: nextId } : null);
-        });
-        aside.appendChild(parentField);
         aside.appendChild(el('h3', null, t('dates')));
         var meta = el('div', 'asset-tree-meta');
         meta.appendChild(el('span', null, t('created') + ': ' + formatDate(asset.created) + (asset.createdBy ? ' · ' + asset.createdBy : '')));
@@ -12037,9 +12118,13 @@
         var current = byId()[id];
         var nextTypeKey = document.getElementById('asset-field-type').value;
         var typeMoved = !current || current.typeKey !== nextTypeKey;
-        var parentValue = document.getElementById('asset-field-parent').value;
-        var parentId = parentValue === '' ? null : parseInt(parentValue, 10);
-        var parentChanged = !current || (current.parentId || null) !== parentId;
+        // Parent is moved via the tree / bulk move, not the edit aside.
+        var parentBox = document.getElementById('asset-field-parent');
+        var parentValue = parentBox ? parentBox.value : '';
+        var parentId = parentBox
+            ? (parentValue === '' ? null : parseInt(parentValue, 10))
+            : (current ? (current.parentId || null) : null);
+        var parentChanged = !!(parentBox && (!current || (current.parentId || null) !== parentId));
         var statusBox = document.getElementById('asset-field-status');
         var approverBox = document.getElementById('asset-field-approver');
         var approverKey = approverBox ? (approverBox.value || '') : null;

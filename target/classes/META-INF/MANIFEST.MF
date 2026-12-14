@@ -1,0 +1,59 @@
+Manifest-Version: 1.0
+Atlassian-Build-Date: 2026-12-14T13:31:27+0000
+Atlassian-Plugin-Key: com.assetstree.jira.asset-tree
+Bnd-LastModified: 1797255088653
+Build-Jdk: 1.8.0_514
+Built-By: ubuntu
+Bundle-Description: Niout AssetHub for JSM. Дерево активов 
+ для Jira Service Management: площадки, оборудован�
+ �е, ответственные и связи с заявками.
+Bundle-License: https://www.apache.org/licenses/LICENSE-2.0.txt
+Bundle-ManifestVersion: 2
+Bundle-Name: Niout AssetHub for JSM
+Bundle-SymbolicName: com.assetstree.jira.asset-tree
+Bundle-Version: 1.3.473
+Created-By: Apache Maven Bundle Plugin
+Embed-Dependency: httpclient;inline=true,httpcore;inline=true,commons-co
+ dec;inline=true
+Embed-Transitive: false
+Import-Package: com.atlassian.sal.api.transaction;version="[3.0,5)",com.
+ atlassian.sal.api.scheduling;version="[3.0,5)",com.atlassian.activeobje
+ cts.external;version="[1.0,4)",net.java.ao;version="[0.8,4)",net.java.a
+ o.schema;version="[0.8,4)",com.atlassian.jira.plugin.webfragment.condit
+ ions,javax.xml.bind.annotation,javax.naming,javax.naming.directory,java
+ x.naming.ldap,com.codebarrel.automation.api.config;resolution:=optional
+ ,com.codebarrel.automation.api.thirdparty;resolution:=optional,com.code
+ barrel.automation.api.thirdparty.audit;resolution:=optional,com.codebar
+ rel.automation.api.thirdparty.context;resolution:=optional,com.codebarr
+ el.automation.api.thirdparty.context.result;resolution:=optional,com.co
+ debarrel.automation.api.thirdparty.smartvalues;resolution:=optional,com
+ .atlassian.crowd.embedded.api,com.atlassian.event.api,com.atlassian.jir
+ a.avatar,com.atlassian.jira.bc.issue,com.atlassian.jira.bc.issue.search
+ ,com.atlassian.jira.bc.user.search,com.atlassian.jira.component,com.atl
+ assian.jira.config,com.atlassian.jira.config.properties,com.atlassian.j
+ ira.config.util,com.atlassian.jira.database,com.atlassian.jira.event.is
+ sue,com.atlassian.jira.issue,com.atlassian.jira.issue.comments,com.atla
+ ssian.jira.issue.customfields,com.atlassian.jira.issue.customfields.imp
+ l,com.atlassian.jira.issue.customfields.manager,com.atlassian.jira.issu
+ e.customfields.option,com.atlassian.jira.issue.customfields.persistence
+ ,com.atlassian.jira.issue.fields,com.atlassian.jira.issue.fields.layout
+ .field,com.atlassian.jira.issue.history,com.atlassian.jira.issue.issuet
+ ype,com.atlassian.jira.issue.search,com.atlassian.jira.issue.status,com
+ .atlassian.jira.issue.status.category,com.atlassian.jira.issue.util,com
+ .atlassian.jira.permission,com.atlassian.jira.plugin.webfragment.model,
+ com.atlassian.jira.project,com.atlassian.jira.security,com.atlassian.ji
+ ra.security.groups,com.atlassian.jira.security.plugin,com.atlassian.jir
+ a.user,com.atlassian.jira.user.util,com.atlassian.jira.util,com.atlassi
+ an.jira.util.json,com.atlassian.jira.web,com.atlassian.jira.web.bean,co
+ m.atlassian.jira.workflow,com.atlassian.mail,com.atlassian.mail.queue,c
+ om.atlassian.plugin,com.atlassian.plugin.web,com.atlassian.query,com.op
+ ensymphony.module.propertyset,javax.crypto,javax.crypto.spec,javax.imag
+ eio,javax.imageio.metadata,javax.imageio.stream,javax.mail,javax.mail.i
+ nternet,javax.net,javax.net.ssl,javax.security.auth.x500,javax.servlet,
+ javax.servlet.http,javax.ws.rs,javax.ws.rs.core,net.java.ao.schema.ddl,
+ net.java.ao.types,org.apache.commons.logging,org.ietf.jgss,org.ofbiz.co
+ re.entity,org.osgi.framework,org.slf4j,com.atlassian.activeobjects.tx;v
+ ersion="[1.0,4)"
+Originally-Created-By: Apache Maven Bundle Plugin
+Spring-Context: *
+Tool: Bnd-3.5.0.201709291849
