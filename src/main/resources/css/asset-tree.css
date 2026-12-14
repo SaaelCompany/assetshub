@@ -6811,11 +6811,33 @@ a.asset-tree-preview-icon:focus {
     }
 }
 
-#asset-tree-app .asset-tree-portal-mine-fields {
+#asset-tree-app .asset-tree-portal-mine-fields,
+.asset-tree-dialog .asset-tree-portal-mine-fields,
+.asset-tree-backdrop .asset-tree-portal-mine-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 4px 12px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px 16px;
     margin-top: 0;
+}
+
+.asset-tree-dialog .asset-tree-portal-mine-fields .asset-tree-check,
+.asset-tree-backdrop .asset-tree-portal-mine-fields .asset-tree-check {
+    display: flex !important;
+    align-items: flex-start;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0;
+    padding: 4px 0;
+    line-height: 18px;
+    white-space: normal;
+}
+
+.asset-tree-dialog .asset-tree-portal-mine-fields .asset-tree-check > span,
+.asset-tree-backdrop .asset-tree-portal-mine-fields .asset-tree-check > span {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
 }
 
 #asset-tree-app .asset-tree-portal-people {
