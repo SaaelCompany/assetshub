@@ -23550,6 +23550,8 @@
             }
             group.addEventListener('change', function () {
                 if (extraOn[group.value]) delete extraOn[group.value];
+                // Hidden field picker must not keep a stale key and later force type+field.
+                if (group.value !== 'field' && !extraOn.field) field.value = '';
                 syncMetric();
                 syncField();
                 paintExtras();
@@ -23796,17 +23798,18 @@
                 var statusKeys = Object.keys(pickedStatuses);
                 var holderKeys = Object.keys(pickedHolders);
                 var placeKeys = Object.keys(pickedPlaces);
-                var breakdownKey = field.value || '';
+                // Only the visible "By field" picker (or a restored +field axis) supplies the key.
+                var breakdownKey = (group.value === 'field' || extraOn.field) ? (field.value || '') : '';
                 var completeRules = [];
                 var brokenRule = false;
-                var emptyFieldKeys = [];
+                var emptyBreakdown = '';
                 fieldRules.forEach(function (rule) {
                     var key = rule.key || '';
                     var text = (rule.value || '').replace(/^\s+|\s+$/g, '');
                     if (!key && !text) return;
                     if (key && !text) {
-                        emptyFieldKeys.push(key);
-                        if (!breakdownKey) breakdownKey = key;
+                        // Empty value = count every variant of THIS field, not a type+field mash-up.
+                        if (!emptyBreakdown) emptyBreakdown = key;
                         return;
                     }
                     if (!key || text.length > 80) brokenRule = true;
@@ -23818,28 +23821,17 @@
                     return;
                 }
                 var groupValue = plannedGroup();
-                var fieldHost = { type: 1, status: 1, place: 1, branch: 1, holder: 1, issued: 1 };
-                if (breakdownKey && groupValue.indexOf('field') < 0 && source.value !== 'done' && !reportOpsSource(source.value)) {
-                    // Empty "all values" row: break down by that field. Prefer pure field
-                    // grouping so every RAM/model variant is counted across the park.
-                    if (emptyFieldKeys.length && group.value !== 'field' && !Object.keys(extraOn).length) {
-                        groupValue = 'field';
-                        if (field) field.value = breakdownKey;
-                    } else if (fieldHost[group.value]) {
-                        var withField = groupValue + '+field';
-                        if (withField.length > 16) {
-                            save.disabled = false;
-                            notify(t('reportAlso'));
-                            return;
-                        }
-                        groupValue = withField;
-                        extraOn.field = true;
-                    } else if (group.value !== 'field') {
-                        groupValue = 'field';
-                        if (field) field.value = breakdownKey;
-                    }
+                if (emptyBreakdown && source.value !== 'done' && !reportOpsSource(source.value)) {
+                    breakdownKey = breakdownKey || emptyBreakdown;
+                    groupValue = 'field';
+                    group.value = 'field';
+                    field.value = breakdownKey;
+                    delete extraOn.field;
+                    syncField();
+                } else if (breakdownKey && groupValue.indexOf('field') < 0 && source.value !== 'done' && !reportOpsSource(source.value)) {
+                    groupValue = 'field';
                 }
-                if ((group.value === 'field' || groupValue.indexOf('field') >= 0) && !breakdownKey) {
+                if ((groupValue === 'field' || groupValue.indexOf('field') >= 0) && !breakdownKey) {
                     save.disabled = false;
                     notify(t('reportField'));
                     field.focus();

@@ -16217,7 +16217,7 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private String attributeText(Map<Integer, List<AssetAttributeEntity>> attributes, int assetId, String attrKey) {
-        if (attributes == null || attrKey == null) {
+        if (attributes == null || attrKey == null || attrKey.isEmpty()) {
             return "";
         }
         List<AssetAttributeEntity> rows = attributes.get(Integer.valueOf(assetId));
@@ -16225,7 +16225,10 @@ public class AssetServiceImpl implements AssetService {
             return "";
         }
         for (AssetAttributeEntity row : rows) {
-            if (row != null && attrKey.equals(row.getAttrName())) {
+            if (row == null || row.getAttrName() == null) {
+                continue;
+            }
+            if (attrKey.equalsIgnoreCase(row.getAttrName())) {
                 return row.getAttrValue() == null ? "" : row.getAttrValue();
             }
         }
