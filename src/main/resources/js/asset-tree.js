@@ -7896,9 +7896,17 @@
                 else if (name === 'ul') html += '<ul>' + inner + '</ul>';
                 else if (name === 'ol') html += '<ol>' + inner + '</ol>';
                 else if (name === 'li') html += '<li>' + inner + '</li>';
-                else if (name === 'h2' || name === 'h3' || name === 'p') html += '<' + name + '>' + inner + '</' + name + '>';
+                else if (name === 'h2' || name === 'h3' || name === 'p'
+                    || name === 'table' || name === 'thead' || name === 'tbody' || name === 'tr' || name === 'th' || name === 'td') {
+                    html += '<' + name + '>' + inner + '</' + name + '>';
+                }
                 else if (name === 'div') html += '<p>' + inner + '</p>';
-                else if (name === 'a') {
+                else if (name === 'img') {
+                    var src = child.getAttribute('src') || '';
+                    if (/^(https?:\/\/|\/rest\/asset-tree\/|\/plugins\/servlet\/asset-tree-file)/i.test(src)) {
+                        html += '<img src="' + htmlEscape(src) + '">';
+                    }
+                } else if (name === 'a') {
                     var href = child.getAttribute('href') || '';
                     if (/^(https?:|mailto:)/i.test(href)) html += '<a href="' + htmlEscape(href) + '">' + inner + '</a>';
                     else html += inner;
@@ -7936,8 +7944,17 @@
                     var name = node.tagName.toLowerCase();
                     var next = null;
                     if (name === 'br') next = document.createElement('br');
-                    else if (name === 'strong' || name === 'b' || name === 'em' || name === 'i' || name === 'u' || name === 'ul' || name === 'ol' || name === 'li' || name === 'p' || name === 'h2' || name === 'h3') next = document.createElement(name === 'b' ? 'strong' : (name === 'i' ? 'em' : name));
-                    else if (name === 'a') {
+                    else if (name === 'strong' || name === 'b' || name === 'em' || name === 'i' || name === 'u' || name === 'ul' || name === 'ol' || name === 'li' || name === 'p' || name === 'h2' || name === 'h3'
+                        || name === 'table' || name === 'thead' || name === 'tbody' || name === 'tr' || name === 'th' || name === 'td') {
+                        next = document.createElement(name === 'b' ? 'strong' : (name === 'i' ? 'em' : name));
+                    } else if (name === 'img') {
+                        var src = node.getAttribute('src') || '';
+                        if (/^(https?:\/\/|\/rest\/asset-tree\/|\/plugins\/servlet\/asset-tree-file)/i.test(src)) {
+                            next = document.createElement('img');
+                            next.setAttribute('src', src);
+                            next.alt = '';
+                        }
+                    } else if (name === 'a') {
                         var href = node.getAttribute('href') || '';
                         if (/^(https?:|mailto:)/i.test(href)) {
                             next = document.createElement('a');
@@ -7947,13 +7964,15 @@
                     } else if (name === 'span') {
                         var style = node.getAttribute('style') || '';
                         var color = /color\s*:\s*(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i.exec(style);
-                        if (color) {
+                        var font = /font-family\s*:\s*([^;]+)/i.exec(style);
+                        if (color || font) {
                             next = document.createElement('span');
-                            next.style.color = color[1].replace(/\s+/g, '');
+                            if (color) next.style.color = color[1].replace(/\s+/g, '');
+                            if (font) next.style.fontFamily = font[1].replace(/['"]/g, '').trim();
                         }
                     }
                     if (next) {
-                        if (name !== 'br') copy(node, next);
+                        if (name !== 'br' && name !== 'img') copy(node, next);
                         to.appendChild(next);
                     } else copy(node, to);
                 }

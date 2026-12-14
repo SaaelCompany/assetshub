@@ -2671,6 +2671,14 @@
         return field;
     }
 
+    function portalHtmlEscape(value) {
+        return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     function portalPlain(node) {
         var text = '';
         function walk(current) {
@@ -2679,7 +2687,7 @@
                 if (child.nodeType === 3) text += child.nodeValue;
                 else if (child.nodeType === 1) {
                     var name = child.tagName.toLowerCase();
-                    if ((name === 'br' || name === 'p' || name === 'div') && text && text.charAt(text.length - 1) !== '\n') text += '\n';
+                    if ((name === 'br' || name === 'p' || name === 'div' || name === 'li' || name === 'h2' || name === 'h3' || name === 'tr') && text && text.charAt(text.length - 1) !== '\n') text += '\n';
                     walk(child);
                 }
                 child = child.nextSibling;
@@ -2689,34 +2697,264 @@
         return text.replace(/^\s+|\s+$/g, '');
     }
 
-    function portalComposer(placeholder) {
-        var box = el('div', 'asset-tree-portal-note');
-        var field = el('div', 'asset-tree-portal-note-field');
-        var area = el('textarea', 'asset-tree-portal-note-input');
-        area.rows = 3;
-        area.placeholder = placeholder || 'Напишите комментарий…';
-        function grow() {
-            area.style.height = '0px';
-            area.style.height = Math.min(180, Math.max(72, area.scrollHeight)) + 'px';
+    function portalSerialize(node) {
+        var html = '';
+        var child = node.firstChild;
+        while (child) {
+            if (child.nodeType === 3) html += portalHtmlEscape(child.nodeValue);
+            else if (child.nodeType === 1) {
+                var name = child.tagName.toLowerCase();
+                var inner = portalSerialize(child);
+                if (name === 'br') html += '<br>';
+                else if (name === 'b' || name === 'strong') html += '<strong>' + inner + '</strong>';
+                else if (name === 'i' || name === 'em') html += '<em>' + inner + '</em>';
+                else if (name === 'u') html += '<u>' + inner + '</u>';
+                else if (name === 'ul' || name === 'ol' || name === 'li' || name === 'h2' || name === 'h3' || name === 'p'
+                    || name === 'table' || name === 'thead' || name === 'tbody' || name === 'tr' || name === 'th' || name === 'td') {
+                    html += '<' + name + '>' + inner + '</' + name + '>';
+                } else if (name === 'div') html += '<p>' + inner + '</p>';
+                else if (name === 'a') {
+                    var href = child.getAttribute('href') || '';
+                    if (/^(https?:|mailto:)/i.test(href)) html += '<a href="' + portalHtmlEscape(href) + '">' + inner + '</a>';
+                    else html += inner;
+                } else if (name === 'img') {
+                    var src = child.getAttribute('src') || '';
+                    if (/^(https?:\/\/|\/rest\/asset-tree\/|\/plugins\/servlet\/asset-tree-file)/i.test(src)) {
+                        html += '<img src="' + portalHtmlEscape(src) + '">';
+                    }
+                } else if (name === 'font' || name === 'span') {
+                    var style = '';
+                    var color = name === 'font' ? (child.getAttribute('color') || '') : '';
+                    if (!color) {
+                        var found = /color\s*:\s*(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i.exec(child.getAttribute('style') || '');
+                        if (found) color = found[1].replace(/\s+/g, '');
+                    }
+                    if (/^#[0-9a-f]{3,8}$/i.test(color) || /^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$/i.test(color)) style += 'color:' + color + ';';
+                    var font = /font-family\s*:\s*([^;]+)/i.exec(child.getAttribute('style') || '');
+                    if (font) {
+                        var family = font[1].replace(/['"]/g, '').trim().toLowerCase();
+                        if (/^(arial|helvetica|georgia|times new roman|courier new|verdana|tahoma|segoe ui|sans-serif|serif|monospace)$/.test(family)) {
+                            style += 'font-family:' + family + ';';
+                        }
+                    }
+                    html += style ? ('<span style="' + style + '">' + inner + '</span>') : inner;
+                } else html += inner;
+            }
+            child = child.nextSibling;
         }
-        area.addEventListener('input', grow);
-        field.appendChild(area);
+        return html;
+    }
+
+    function portalAppendHtml(parent, html) {
+        var raw = String(html || '');
+        if (raw.indexOf('<') < 0) {
+            raw.split('\n').forEach(function (line, index) {
+                if (index) parent.appendChild(document.createElement('br'));
+                parent.appendChild(document.createTextNode(line));
+            });
+            return;
+        }
+        var parsed = new DOMParser().parseFromString('<div>' + raw + '</div>', 'text/html');
+        var source = parsed.body && parsed.body.firstChild;
+        function copy(from, to) {
+            var node = from.firstChild;
+            while (node) {
+                if (node.nodeType === 3) to.appendChild(document.createTextNode(node.nodeValue || ''));
+                else if (node.nodeType === 1) {
+                    var name = node.tagName.toLowerCase();
+                    var next = null;
+                    if (name === 'br') next = document.createElement('br');
+                    else if (name === 'strong' || name === 'b' || name === 'em' || name === 'i' || name === 'u'
+                        || name === 'ul' || name === 'ol' || name === 'li' || name === 'p' || name === 'h2' || name === 'h3'
+                        || name === 'table' || name === 'thead' || name === 'tbody' || name === 'tr' || name === 'th' || name === 'td') {
+                        next = document.createElement(name === 'b' ? 'strong' : (name === 'i' ? 'em' : name));
+                    } else if (name === 'a') {
+                        var href = node.getAttribute('href') || '';
+                        if (/^(https?:|mailto:)/i.test(href)) {
+                            next = document.createElement('a');
+                            next.setAttribute('href', href);
+                            next.setAttribute('rel', 'nofollow');
+                            next.setAttribute('target', '_blank');
+                        }
+                    } else if (name === 'img') {
+                        var src = node.getAttribute('src') || '';
+                        if (/^(https?:\/\/|\/rest\/asset-tree\/|\/plugins\/servlet\/asset-tree-file)/i.test(src)) {
+                            next = document.createElement('img');
+                            next.setAttribute('src', src);
+                            next.alt = '';
+                            next.className = 'asset-tree-portal-comment-img';
+                        }
+                    } else if (name === 'span') {
+                        var style = node.getAttribute('style') || '';
+                        var color = /color\s*:\s*(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i.exec(style);
+                        var font = /font-family\s*:\s*([^;]+)/i.exec(style);
+                        if (color || font) {
+                            next = document.createElement('span');
+                            if (color) next.style.color = color[1].replace(/\s+/g, '');
+                            if (font) next.style.fontFamily = font[1].replace(/['"]/g, '').trim();
+                        }
+                    }
+                    if (next) {
+                        if (name !== 'br' && name !== 'img') copy(node, next);
+                        to.appendChild(next);
+                    } else copy(node, to);
+                }
+                node = node.nextSibling;
+            }
+        }
+        if (source) copy(source, parent);
+    }
+
+    function portalComposer(placeholder, options) {
+        options = options || {};
+        var box = el('div', 'asset-tree-portal-note is-rich');
+        var bar = el('div', 'asset-tree-portal-note-bar');
+        var visual = el('div', 'asset-tree-portal-note-visual is-empty');
+        visual.contentEditable = 'true';
+        visual.setAttribute('role', 'textbox');
+        visual.setAttribute('aria-multiline', 'true');
+        visual.setAttribute('data-placeholder', placeholder || 'Добавьте комментарий…');
+        function markEmpty() {
+            if (portalPlain(visual)) visual.classList.remove('is-empty');
+            else visual.classList.add('is-empty');
+        }
+        function command(name, value) {
+            visual.focus();
+            try { document.execCommand(name, false, value || null); } catch (ignore) {}
+            markEmpty();
+        }
+        function tool(label, title, action) {
+            var node = el('button', 'asset-tree-portal-note-tool', label);
+            node.type = 'button';
+            node.title = title;
+            node.setAttribute('aria-label', title);
+            node.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            node.addEventListener('click', function (event) {
+                event.preventDefault();
+                action();
+            });
+            bar.appendChild(node);
+            return node;
+        }
+        var style = document.createElement('select');
+        style.className = 'asset-tree-portal-note-select';
+        style.title = 'Стиль';
+        [['p', 'Обычный'], ['h2', 'Заголовок'], ['h3', 'Подзаголовок']].forEach(function (pair) {
+            var option = document.createElement('option');
+            option.value = pair[0];
+            option.textContent = pair[1];
+            style.appendChild(option);
+        });
+        style.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        style.addEventListener('change', function () {
+            command('formatBlock', style.value === 'p' ? 'p' : style.value);
+            style.value = 'p';
+        });
+        bar.appendChild(style);
+        var font = document.createElement('select');
+        font.className = 'asset-tree-portal-note-select';
+        font.title = 'Шрифт';
+        [['', 'Шрифт'], ['Arial', 'Arial'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times'], ['Courier New', 'Courier'], ['Verdana', 'Verdana']].forEach(function (pair) {
+            var option = document.createElement('option');
+            option.value = pair[0];
+            option.textContent = pair[1];
+            font.appendChild(option);
+        });
+        font.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        font.addEventListener('change', function () {
+            if (font.value) command('fontName', font.value);
+            font.value = '';
+        });
+        bar.appendChild(font);
+        tool('B', 'Жирный', function () { command('bold'); });
+        tool('I', 'Курсив', function () { command('italic'); });
+        tool('U', 'Подчёркнутый', function () { command('underline'); });
+        var color = document.createElement('input');
+        color.type = 'color';
+        color.className = 'asset-tree-portal-note-color';
+        color.value = '#172b4d';
+        color.title = 'Цвет текста';
+        color.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        color.addEventListener('change', function () { command('foreColor', color.value); });
+        bar.appendChild(color);
+        tool('•', 'Список', function () { command('insertUnorderedList'); });
+        tool('1.', 'Нумерованный список', function () { command('insertOrderedList'); });
+        tool('URL', 'Ссылка', function () {
+            var href = window.prompt('Ссылка', 'https://');
+            if (!href || !/^(https?:|mailto:)/i.test(href)) return;
+            command('createLink', href);
+        });
+        tool('TBL', 'Таблица', function () {
+            command('insertHTML', '<table><tbody><tr><td> </td><td> </td></tr><tr><td> </td><td> </td></tr></tbody></table><p></p>');
+        });
+        if (options.assetId) {
+            var pick = el('input');
+            pick.type = 'file';
+            pick.accept = 'image/*';
+            pick.hidden = true;
+            function uploadImage(file) {
+                if (!file) return;
+                var data = new FormData();
+                data.append('file', file, file.name || 'image.png');
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', contextPath() + '/plugins/servlet/asset-tree-file?assetId=' + options.assetId + '&portal=1', true);
+                xhr.setRequestHeader('Accept', 'application/json');
+                xhr.setRequestHeader('X-Atlassian-Token', 'no-check');
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4) return;
+                    if (xhr.status < 200 || xhr.status >= 300) return;
+                    var payload = null;
+                    try { payload = JSON.parse(xhr.responseText); } catch (ignore) {}
+                    var id = payload && (payload.id || (payload.file && payload.file.id));
+                    if (!id) return;
+                    command('insertHTML', '<p><img src="' + portalHtmlEscape(portalFileUrl(id, '&inline=1')) + '"></p><p></p>');
+                };
+                xhr.send(data);
+            }
+            pick.addEventListener('change', function () {
+                var file = pick.files && pick.files[0];
+                pick.value = '';
+                uploadImage(file);
+            });
+            box.appendChild(pick);
+            tool('IMG', 'Картинка', function () { pick.click(); });
+            options._uploadImage = uploadImage;
+        }
+        visual.addEventListener('input', markEmpty);
+        visual.addEventListener('keyup', markEmpty);
+        visual.addEventListener('paste', function (event) {
+            var items = event.clipboardData && event.clipboardData.items;
+            if (!items || !options._uploadImage) return;
+            var index;
+            for (index = 0; index < items.length; index++) {
+                if (items[index].kind !== 'file' || (items[index].type || '').indexOf('image/') !== 0) continue;
+                var file = items[index].getAsFile();
+                if (!file) continue;
+                event.preventDefault();
+                options._uploadImage(file);
+                return;
+            }
+        });
+        markEmpty();
+        var field = el('div', 'asset-tree-portal-note-field');
+        field.appendChild(bar);
+        field.appendChild(visual);
         var actions = el('div', 'asset-tree-portal-note-actions');
         box.appendChild(field);
         box.appendChild(actions);
-        grow();
         return {
             root: box,
             foot: actions,
             actions: actions,
             read: function () {
-                return String(area.value || '').replace(/^\s+|\s+$/g, '');
+                if (!portalPlain(visual)) return '';
+                return portalSerialize(visual).replace(/^\s+|\s+$/g, '');
             },
             clear: function () {
-                area.value = '';
-                grow();
+                visual.innerHTML = '';
+                markEmpty();
             },
-            focus: function () { area.focus(); }
+            focus: function () { visual.focus(); }
         };
     }
 
@@ -2818,7 +3056,7 @@
             for (index = 0; index < files.length; index++) queued.push(files[index]);
             paint();
         });
-        var composer = portalComposer('Комментарий к вложениям (необязательно)');
+        var composer = portalComposer('Комментарий к вложениям (необязательно)', { assetId: card.id });
         function close() {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
@@ -2940,11 +3178,8 @@
             if (when) head.appendChild(el('time', 'asset-tree-portal-comment-time', when));
             main.appendChild(head);
             var body = el('div', 'asset-tree-portal-comment-body');
-            String(comment.body || '').split(/\n/).forEach(function (line, index) {
-                if (index) body.appendChild(document.createElement('br'));
-                body.appendChild(document.createTextNode(line));
-            });
-            if (!(comment.body || '').trim()) body.appendChild(document.createTextNode('—'));
+            if ((comment.body || '').trim()) portalAppendHtml(body, comment.body);
+            else body.appendChild(document.createTextNode('—'));
             main.appendChild(body);
             note.appendChild(main);
             feed.appendChild(note);
@@ -2952,7 +3187,7 @@
         section.appendChild(feed);
         var write = el('div', 'asset-tree-portal-comment-write');
         write.appendChild(portalAvatar({ displayName: 'Вы' }));
-        var composer = portalComposer('Добавьте комментарий…');
+        var composer = portalComposer('Добавьте комментарий…', { assetId: card.id });
         var submit = el('button', 'asset-tree-portal-send', 'Отправить');
         submit.type = 'button';
         submit.addEventListener('click', function () {
