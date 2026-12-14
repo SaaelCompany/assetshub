@@ -1561,7 +1561,9 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private PortalCardDto portalAssetCard(ApplicationUser user, int id, boolean pick) {
-        AssetEntity asset = requirePortalAsset(user, id);
+        // Full card and pick preview: any signed-in portal visitor may read equipment
+        // they can select on the request form — not only MOL / issued / share holders.
+        AssetEntity asset = requirePortalReadableAsset(user, id);
         String projectKey = asset.getProjectKey();
         AssetEntity[] rows = assetsIn(projectKey);
         Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
@@ -2561,6 +2563,30 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private AssetEntity requirePortalAsset(ApplicationUser user, int assetId) {
+        AssetEntity asset = requirePortalReadableAsset(user, assetId);
+        String projectKey = asset.getProjectKey();
+        ProjectViewEntity view = viewRow(projectKey);
+        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        if (!Boolean.TRUE.equals(setup.getPortalMine())) {
+            throw new AssetException(403, "asset-tree.error.forbidden");
+        }
+        AssetEntity[] rows = assetsIn(projectKey);
+        Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
+        AssetTypeDto type = types.get(asset.getTypeKey());
+        boolean shared = TreeLogic.coveredByShare(assetId, parentMap(rows), portalShareIds(user));
+        if (portalRole(asset, attributesFor(assetId), type, user.getKey(), shared) == null) {
+            throw new AssetException(403, "asset-tree.error.forbidden");
+        }
+        return asset;
+    }
+
+    /**
+     * Read access for the portal request-form card and its photo: any signed-in
+     * person may open equipment from a project where the portal module is on.
+     * Secret assets stay hidden. Writes (comments, shares, requests) still use
+     * {@link #requirePortalAsset}.
+     */
+    private AssetEntity requirePortalReadableAsset(ApplicationUser user, int assetId) {
         requireUser(user);
         AssetEntity asset = requireAsset(assetId);
         if (isLocation(asset)) {
@@ -2570,23 +2596,23 @@ public class AssetServiceImpl implements AssetService {
         if (!moduleOn(projectKey, ProjectModules.PORTAL)) {
             throw new AssetException(403, "asset-tree.error.forbidden");
         }
-        ProjectViewEntity view = viewRow(projectKey);
-        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
-        if (!Boolean.TRUE.equals(setup.getPortalMine())) {
-            throw new AssetException(403, "asset-tree.error.forbidden");
-        }
-        AssetEntity[] rows = assetsIn(projectKey);
         Project project = project(projectKey);
         if (concealedFrom(user, project, asset)) {
             throw new AssetException(404, "asset-tree.error.notFound");
         }
-        Map<String, AssetTypeDto> types = indexTypes(typeDtos(projectKey, rows));
-        AssetTypeDto type = types.get(asset.getTypeKey());
-        boolean shared = TreeLogic.coveredByShare(assetId, parentMap(rows), portalShareIds(user));
-        if (portalRole(asset, attributesFor(assetId), type, user.getKey(), shared) == null) {
-            throw new AssetException(403, "asset-tree.error.forbidden");
-        }
         return asset;
+    }
+
+    private boolean portalReadable(ApplicationUser user, int assetId) {
+        if (user == null || user.getKey() == null || user.getKey().trim().isEmpty() || assetId <= 0) {
+            return false;
+        }
+        try {
+            requirePortalReadableAsset(user, assetId);
+            return true;
+        } catch (RuntimeException denied) {
+            return false;
+        }
     }
 
     /**
@@ -2886,7 +2912,8 @@ public class AssetServiceImpl implements AssetService {
         if (kind == null || kind.isEmpty()) {
             throw new AssetException(404, "asset-tree.error.notFound");
         }
-        if (!portalParticipant(user, assetId)) {
+        // Portal visitors see equipment photos without MOL/share/branch membership.
+        if (!portalReadable(user, assetId) && !portalParticipant(user, assetId)) {
             requireReadable(user, assetId);
         }
         java.io.File stored = cardImage ? CardImageStore.file(assetId) : PhotoStore.file(assetId);
