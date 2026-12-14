@@ -241,6 +241,8 @@ import com.assetstree.jira.model.PortalConditionDraft;
 import com.assetstree.jira.model.PortalRuleDraft;
 import com.assetstree.jira.model.StatusDraft;
 import com.assetstree.jira.model.PortalLayouts;
+import com.assetstree.jira.model.PortalPickLayouts;
+import com.assetstree.jira.dto.PortalLayoutDto;
 import com.assetstree.jira.model.ProjectKeys;
 import com.assetstree.jira.model.StatusCategories;
 import com.assetstree.jira.model.AccessScope;
@@ -578,22 +580,22 @@ public class AssetServiceImpl implements AssetService {
     }
 
     @Override
-    public String portalPickLayout(ApplicationUser user, String projectKey) {
+    public PortalLayoutDto portalPickSettings(ApplicationUser user, String projectKey) {
         Project project = requireVisibleProject(user, projectKey);
-        return portalPickLayoutFor(project.getKey());
+        return portalPickSettingsFor(project.getKey());
     }
 
     @Override
-    public String savePortalPickLayout(ApplicationUser user, String projectKey, final String layout) {
+    public PortalLayoutDto savePortalPickSettings(ApplicationUser user, String projectKey, final String layout,
+                                                  final String columns) {
         final Project project = requireProjectCap(user, projectKey, GrantCaps.ADMIN);
         requireModule(project.getKey(), ProjectModules.PORTAL);
-        if (!PortalLayouts.known(layout)) {
+        if (layout != null && !layout.trim().isEmpty() && !PortalPickLayouts.known(layout)) {
             throw new AssetException(400, "asset-tree.error.portalLayout");
         }
-        final String clean = PortalLayouts.canonical(layout, PortalLayouts.TILES);
-        return ao().executeInTransaction(new TransactionCallback<String>() {
+        return ao().executeInTransaction(new TransactionCallback<PortalLayoutDto>() {
             @Override
-            public String doInTransaction() {
+            public PortalLayoutDto doInTransaction() {
                 ProjectViewEntity row = viewRow(project.getKey());
                 if (row == null) {
                     row = ao().create(ProjectViewEntity.class,
@@ -601,21 +603,27 @@ public class AssetServiceImpl implements AssetService {
                             new DBParam("TREE_MODE", Integer.valueOf(0)));
                 }
                 ModuleSetupDto setup = ModuleSetup.read(row.getOptionList());
-                setup.setPortalPickLayout(clean);
+                if (layout != null && !layout.trim().isEmpty()) {
+                    setup.setPortalPickLayout(PortalPickLayouts.canonical(layout));
+                }
+                if (columns != null) {
+                    setup.setPortalPickColumns(ModuleSetup.normalizePickColumns(columns));
+                }
                 row.setOptionList(ModuleSetup.write(setup));
                 row.save();
-                return clean;
+                return portalPickSettingsFor(project.getKey());
             }
         });
     }
 
-    private String portalPickLayoutFor(String projectKey) {
+    private PortalLayoutDto portalPickSettingsFor(String projectKey) {
         ProjectViewEntity view = viewRow(projectKey);
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
-        if (setup.getPortalPickLayout() != null && !setup.getPortalPickLayout().isEmpty()) {
-            return PortalLayouts.canonical(setup.getPortalPickLayout(), PortalLayouts.TILES);
-        }
-        return PortalLayouts.TILES;
+        PortalLayoutDto dto = new PortalLayoutDto();
+        dto.setLayout(PortalPickLayouts.canonical(setup.getPortalPickLayout()));
+        String cols = setup.getPortalPickColumns();
+        dto.setColumns(cols == null || cols.isEmpty() ? "*" : ModuleSetup.normalizePickColumns(cols));
+        return dto;
     }
 
     private String readPortalLayoutOutside() {
@@ -1536,6 +1544,15 @@ public class AssetServiceImpl implements AssetService {
 
     @Override
     public PortalCardDto portalAsset(ApplicationUser user, int id) {
+        return portalAssetCard(user, id, false);
+    }
+
+    @Override
+    public PortalCardDto portalPickAsset(ApplicationUser user, int id) {
+        return portalAssetCard(user, id, true);
+    }
+
+    private PortalCardDto portalAssetCard(ApplicationUser user, int id, boolean pick) {
         AssetEntity asset = requirePortalAsset(user, id);
         String projectKey = asset.getProjectKey();
         AssetEntity[] rows = assetsIn(projectKey);
@@ -1547,8 +1564,19 @@ public class AssetServiceImpl implements AssetService {
         String role = portalRole(asset, attributes, type, user.getKey(), shared);
         ProjectViewEntity view = viewRow(projectKey);
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        List<String> columns = pick
+                ? ModuleSetup.pickColumnList(setup.getPortalPickColumns())
+                : ModuleSetup.portalColumnList(setup.getPortalColumns());
+        // Pick preview still needs type/location lines from the column list; people fields are separate.
+        List<String> cardColumns = new ArrayList<String>();
+        for (String column : columns) {
+            if ("custodian".equals(column) || "issued".equals(column)) {
+                continue;
+            }
+            cardColumns.add(column);
+        }
         PortalMineDto.Card summary = portalCard(asset, attributes, type, index,
-                ModuleSetup.portalColumnList(setup.getPortalColumns()), role, projectKey, true, statusIndex(projectKey));
+                cardColumns, role, projectKey, true, statusIndex(projectKey));
         PortalCardDto dto = new PortalCardDto();
         dto.setId(id);
         dto.setName(summary.getName());

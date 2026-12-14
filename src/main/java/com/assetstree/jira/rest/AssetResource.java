@@ -1632,10 +1632,13 @@ public class AssetResource {
 
     @GET
     @Path("portal/assets/{id}")
-    public Response portalAsset(@PathParam("id") final int id) {
+    public Response portalAsset(@PathParam("id") final int id, @QueryParam("view") final String view) {
         return invoke(new Callable<Response>() {
             @Override
             public Response call() {
+                if ("pick".equalsIgnoreCase(view == null ? "" : view.trim())) {
+                    return Response.ok(assetService.portalPickAsset(user(), id)).build();
+                }
                 return Response.ok(assetService.portalAsset(user(), id)).build();
             }
         });
@@ -1805,9 +1808,7 @@ public class AssetResource {
         return invoke(new Callable<Response>() {
             @Override
             public Response call() {
-                PortalLayoutDto saved = new PortalLayoutDto();
-                saved.setLayout(assetService.portalPickLayout(user(), projectKey));
-                return Response.ok(saved).build();
+                return Response.ok(assetService.portalPickSettings(user(), projectKey)).build();
             }
         });
     }
@@ -1818,9 +1819,11 @@ public class AssetResource {
         return invoke(new Callable<Response>() {
             @Override
             public Response call() {
-                PortalLayoutDto saved = new PortalLayoutDto();
-                saved.setLayout(assetService.savePortalPickLayout(user(), projectKey, draft == null ? "" : draft.getLayout()));
-                return Response.ok(saved).build();
+                return Response.ok(assetService.savePortalPickSettings(
+                        user(),
+                        projectKey,
+                        draft == null ? "" : draft.getLayout(),
+                        draft == null ? null : draft.getColumns())).build();
             }
         });
     }

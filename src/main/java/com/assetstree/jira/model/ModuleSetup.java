@@ -68,7 +68,10 @@ public final class ModuleSetup {
             setup.setPortalLayout(PortalLayouts.canonical(values.get("playout")));
         }
         if (values.containsKey("ppick")) {
-            setup.setPortalPickLayout(PortalLayouts.canonical(values.get("ppick")));
+            setup.setPortalPickLayout(PortalPickLayouts.canonical(values.get("ppick")));
+        }
+        if (values.containsKey("ppcols")) {
+            setup.setPortalPickColumns(normalizePickColumns(values.get("ppcols")));
         }
         setup.setPortalReports(PortalShowcase.reports(values.get("preps")));
         setup.setPortalBoards(PortalShowcase.boards(values.get("pbrd")));
@@ -144,7 +147,10 @@ public final class ModuleSetup {
             append(stored, "playout", PortalLayouts.canonical(value.getPortalLayout()));
         }
         if (value.getPortalPickLayout() != null) {
-            append(stored, "ppick", PortalLayouts.canonical(value.getPortalPickLayout()));
+            append(stored, "ppick", PortalPickLayouts.canonical(value.getPortalPickLayout()));
+        }
+        if (value.getPortalPickColumns() != null) {
+            append(stored, "ppcols", normalizePickColumns(value.getPortalPickColumns()));
         }
         append(stored, "preps", PortalShowcase.reports(value.getPortalReports()));
         append(stored, "pbrd", PortalShowcase.boards(value.getPortalBoards()));
@@ -205,6 +211,9 @@ public final class ModuleSetup {
     private static final List<String> PORTAL_FIELDS = Arrays.asList(
             "key", "type", "status", "location", "description", "created", "updated");
     private static final List<String> PORTAL_DEFAULT = Arrays.asList("key", "type", "status", "location");
+    private static final List<String> PICK_FIELDS = Arrays.asList(
+            "key", "type", "status", "location", "description", "created", "updated", "custodian", "issued");
+    private static final List<String> PICK_DEFAULT = Arrays.asList("status", "type", "location", "custodian");
 
     /** Stored form: {@code *} keeps the default columns, {@code -} keeps none. */
     public static String normalizePortalColumns(String raw) {
@@ -248,8 +257,57 @@ public final class ModuleSetup {
         return new ArrayList<String>(Arrays.asList(stored.split(",")));
     }
 
+    /** Stored form for the request-form pick card: {@code *} default, {@code -} none. */
+    public static String normalizePickColumns(String raw) {
+        if (raw == null) {
+            return "*";
+        }
+        String text = raw.trim();
+        if (text.isEmpty() || "*".equals(text)) {
+            return "*";
+        }
+        if ("-".equals(text)) {
+            return "-";
+        }
+        StringBuilder kept = new StringBuilder();
+        int count = 0;
+        for (String part : text.split(",")) {
+            String token = part == null ? "" : part.trim().toLowerCase(Locale.ROOT);
+            if (!pickToken(token) || containsToken(kept, token)) {
+                continue;
+            }
+            if (kept.length() > 0) {
+                kept.append(',');
+            }
+            kept.append(token);
+            count++;
+            if (count >= 40) {
+                break;
+            }
+        }
+        return kept.length() == 0 ? "-" : kept.toString();
+    }
+
+    public static List<String> pickColumnList(String raw) {
+        String stored = normalizePickColumns(raw);
+        if ("*".equals(stored)) {
+            return new ArrayList<String>(PICK_DEFAULT);
+        }
+        if ("-".equals(stored)) {
+            return new ArrayList<String>();
+        }
+        return new ArrayList<String>(Arrays.asList(stored.split(",")));
+    }
+
     private static boolean portalToken(String token) {
         if (PORTAL_FIELDS.contains(token)) {
+            return true;
+        }
+        return token.length() > 2 && token.startsWith("f:") && token.substring(2).matches("[a-z][a-z0-9-]{0,39}");
+    }
+
+    private static boolean pickToken(String token) {
+        if (PICK_FIELDS.contains(token)) {
             return true;
         }
         return token.length() > 2 && token.startsWith("f:") && token.substring(2).matches("[a-z][a-z0-9-]{0,39}");
@@ -452,7 +510,8 @@ public final class ModuleSetup {
         merged.setPortalMine(incoming.getPortalMine() != null ? incoming.getPortalMine() : base.getPortalMine());
         merged.setPortalColumns(incoming.getPortalColumns() != null ? incoming.getPortalColumns() : base.getPortalColumns());
         merged.setPortalLayout(incoming.getPortalLayout() != null ? PortalLayouts.canonical(incoming.getPortalLayout()) : base.getPortalLayout());
-        merged.setPortalPickLayout(incoming.getPortalPickLayout() != null ? PortalLayouts.canonical(incoming.getPortalPickLayout()) : base.getPortalPickLayout());
+        merged.setPortalPickLayout(incoming.getPortalPickLayout() != null ? PortalPickLayouts.canonical(incoming.getPortalPickLayout()) : base.getPortalPickLayout());
+        merged.setPortalPickColumns(incoming.getPortalPickColumns() != null ? normalizePickColumns(incoming.getPortalPickColumns()) : base.getPortalPickColumns());
         merged.setPortalReports(incoming.getPortalReports() != null ? PortalShowcase.reports(incoming.getPortalReports()) : base.getPortalReports());
         merged.setPortalBoards(incoming.getPortalBoards() != null ? PortalShowcase.boards(incoming.getPortalBoards()) : base.getPortalBoards());
         merged.setPortalAudience(incoming.getPortalAudience() != null ? PortalShowcase.people(incoming.getPortalAudience()) : base.getPortalAudience());

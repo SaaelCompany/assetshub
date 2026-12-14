@@ -732,7 +732,9 @@
         var rulesReady = false;
         var nodesReady = false;
         var pickLayoutReady = false;
-        var pickLayout = 'tiles';
+        var pickLayout = 'tile';
+        var pickColumns = ['status', 'type', 'location', 'custodian'];
+        var pickFoldOpen = true;
         var appliedRoot = undefined;
         var appliedLock = undefined;
         var searchByValue = {};
@@ -750,12 +752,34 @@
         });
         ajax('/projects/' + encodeURIComponent(projectKey) + '/portal-pick-layout', function (status, payload) {
             pickLayoutReady = true;
-            pickLayout = status === 200 ? knownPickLayout(payload && payload.layout) : 'tiles';
+            if (status === 200 && payload) {
+                pickLayout = knownPickLayout(payload.layout);
+                pickColumns = pickColumnList(payload.columns);
+            }
             if (nodesReady && rulesReady) applyPortal(true);
         });
 
         function knownPickLayout(value) {
-            return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'tiles';
+            var raw = String(value || '').toLowerCase();
+            if (raw === 'tiles' || raw === 'tile' || raw === 'd') return 'tile';
+            if (raw === 'cards' || raw === 'side' || raw === 'c') return 'side';
+            if (raw === 'list' || raw === 'row' || raw === 'b') return 'row';
+            if (raw === 'horizontal' || raw === 'a') return 'horizontal';
+            if (raw === 'fold' || raw === 'e') return 'fold';
+            return 'tile';
+        }
+
+        function pickColumnList(raw) {
+            var text = String(raw == null ? '*' : raw).replace(/^\s+|\s+$/g, '');
+            if (!text || text === '*') return ['status', 'type', 'location', 'custodian'];
+            if (text === '-') return [];
+            return text.split(',').map(function (part) {
+                return String(part || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+            }).filter(function (part) { return !!part; });
+        }
+
+        function wantsPick(column) {
+            return pickColumns.indexOf(column) >= 0;
         }
 
         function applyPortal(force) {
@@ -1275,67 +1299,131 @@
             host.appendChild(field);
         }
 
-        function paintPickPreview(card) {
-            if (!picker.portalPreview) return;
-            var host = picker.portalPreview;
-            var layout = knownPickLayout(pickLayout);
-            var stacked = layout !== 'list';
-            host.className = 'asset-tree-picker-preview is-' + layout;
-            host.innerHTML = '';
-            host.setAttribute('data-asset-id', String(card.id || ''));
-            var shell = el('div', 'asset-tree-picker-preview-card');
-            if (card.photo) shell.classList.add('has-photo');
-            function attachPhoto() {
+        function pickMedia(card, shell) {
+            if (card.photo) {
                 var picture = el('img', 'asset-tree-picker-preview-photo');
                 picture.alt = '';
                 picture.addEventListener('error', function () {
                     shell.classList.remove('has-photo');
-                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                    if (picture.parentNode) {
+                        var icon = portalIcon(card);
+                        picture.parentNode.replaceChild(icon, picture);
+                    }
                 });
                 showPortalPhoto(picture, card, function () {
                     shell.classList.remove('has-photo');
-                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                    if (picture.parentNode) {
+                        var icon = portalIcon(card);
+                        picture.parentNode.replaceChild(icon, picture);
+                    }
                 });
                 return picture;
             }
-            if (stacked && card.photo) shell.appendChild(attachPhoto());
-            else if (!card.photo || !stacked) shell.appendChild(portalIcon(card));
-            var body = el('div', 'asset-tree-picker-preview-copy');
+            return portalIcon(card);
+        }
+
+        function pickTitle(card, withStatusInline) {
             var row = el('div', 'asset-tree-picker-preview-title');
             row.appendChild(el('strong', null, card.name || ''));
-            if (card.objectKey) row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
-            body.appendChild(row);
-            if (card.statusLabel) {
-                var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
-                body.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
+            if (card.objectKey) {
+                row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
             }
+            if (withStatusInline && wantsPick('status') && card.statusLabel) {
+                var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
+                row.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
+            }
+            return row;
+        }
+
+        function pickStatus(card) {
+            if (!wantsPick('status') || !card.statusLabel) return null;
+            var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
+            return el('span', 'asset-tree-lozenge ' + tone, card.statusLabel);
+        }
+
+        function pickFacts(card, stacked) {
             var facts = el('div', 'asset-tree-picker-preview-lines');
             var place = card.location || card.place || '';
-            addPreviewLine(facts, phrase('previewCustodian'), personName(card.custodian), true);
-            addPreviewLine(facts, phrase('previewIssued'), personName(card.issued), false);
-            addPreviewLine(facts, phrase('previewType'), card.typeName || '', false);
-            addPreviewLine(facts, phrase('previewPlace'), place, false);
-            var lineLimit = layout === 'list' ? 3 : (layout === 'tiles' ? 4 : 6);
-            var extra = 0;
-            var seen = {};
+            if (wantsPick('custodian')) addPreviewLine(facts, phrase('previewCustodian'), personName(card.custodian), true);
+            if (wantsPick('issued')) addPreviewLine(facts, phrase('previewIssued'), personName(card.issued), false);
+            if (wantsPick('type')) addPreviewLine(facts, phrase('previewType'), card.typeName || '', false);
+            if (wantsPick('location')) addPreviewLine(facts, phrase('previewPlace'), place, false);
+            var skip = {};
+            if (place) skip[place] = true;
+            if (card.typeName) skip[card.typeName] = true;
+            if (card.description) skip[card.description] = true;
             (card.lines || []).forEach(function (line) {
-                if (!line || !line.value || extra >= lineLimit) return;
-                var key = String(line.label || '') + '\u0001' + String(line.value);
-                if (seen[key]) return;
-                if (place && line.value === place) return;
-                if (card.typeName && line.value === card.typeName) return;
-                if (card.description && line.value === card.description) return;
-                seen[key] = true;
+                if (!line || !line.value) return;
+                if (skip[line.value]) return;
                 addPreviewLine(facts, line.label || '', line.value, false);
-                extra += 1;
             });
-            if (facts.childNodes.length) body.appendChild(facts);
-            if (stacked && card.description) {
-                body.appendChild(el('p', 'asset-tree-picker-preview-note', card.description));
+            if (wantsPick('description') && card.description && stacked) {
+                facts.appendChild(el('p', 'asset-tree-picker-preview-note', card.description));
             }
-            body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
-            shell.appendChild(body);
-            if (!stacked && card.photo) shell.appendChild(attachPhoto());
+            return facts;
+        }
+
+        function paintPickPreview(card) {
+            if (!picker.portalPreview) return;
+            var host = picker.portalPreview;
+            var layout = knownPickLayout(pickLayout);
+            host.className = 'asset-tree-picker-preview is-' + layout + (layout === 'fold' && !pickFoldOpen ? ' is-collapsed' : '');
+            host.innerHTML = '';
+            host.setAttribute('data-asset-id', String(card.id || ''));
+            var shell = el('div', 'asset-tree-picker-preview-card');
+            if (card.photo) shell.classList.add('has-photo');
+            var media = pickMedia(card, shell);
+            var body = el('div', 'asset-tree-picker-preview-copy');
+            var status = pickStatus(card);
+            var facts = pickFacts(card, layout === 'tile' || layout === 'side' || layout === 'fold' || layout === 'horizontal');
+
+            if (layout === 'row') {
+                shell.appendChild(media);
+                body.appendChild(pickTitle(card, true));
+                var bits = [];
+                if (wantsPick('type') && card.typeName) bits.push(card.typeName);
+                if (wantsPick('location') && (card.location || card.place)) bits.push(card.location || card.place);
+                if (wantsPick('custodian') && personName(card.custodian)) bits.push(phrase('previewCustodian') + ': ' + personName(card.custodian));
+                if (bits.length) body.appendChild(el('p', 'asset-tree-picker-preview-sub', bits.join(' · ')));
+                shell.appendChild(body);
+            } else if (layout === 'horizontal' || layout === 'side') {
+                shell.appendChild(media);
+                body.appendChild(pickTitle(card, false));
+                if (status) body.appendChild(status);
+                if (facts.childNodes.length) body.appendChild(facts);
+                body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+                shell.appendChild(body);
+            } else if (layout === 'fold') {
+                var head = el('div', 'asset-tree-picker-preview-fold-head');
+                head.appendChild(media);
+                var headCopy = el('div', 'asset-tree-picker-preview-fold-copy');
+                headCopy.appendChild(pickTitle(card, false));
+                var headMeta = el('div', 'asset-tree-picker-preview-sub');
+                if (wantsPick('location') && (card.location || card.place)) {
+                    headMeta.appendChild(document.createTextNode(card.location || card.place));
+                }
+                if (status) {
+                    if (headMeta.childNodes.length) headMeta.appendChild(document.createTextNode(' · '));
+                    headMeta.appendChild(status);
+                }
+                if (headMeta.childNodes.length) headCopy.appendChild(headMeta);
+                head.appendChild(headCopy);
+                var toggle = el('span', 'asset-tree-picker-preview-fold-toggle', pickFoldOpen ? phrase('previewHide') : phrase('previewShow'));
+                head.appendChild(toggle);
+                shell.appendChild(head);
+                var panel = el('div', 'asset-tree-picker-preview-fold-body');
+                if (facts.childNodes.length) panel.appendChild(facts);
+                panel.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpenFull')));
+                shell.appendChild(panel);
+            } else {
+                /* tile */
+                shell.appendChild(media);
+                body.appendChild(pickTitle(card, false));
+                if (status) body.appendChild(status);
+                if (facts.childNodes.length) body.appendChild(facts);
+                body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+                shell.appendChild(body);
+            }
             host.appendChild(shell);
         }
 
@@ -1351,11 +1439,19 @@
                 return;
             }
             clearPickPreview();
+            pickFoldOpen = true;
             var button = el('button', 'asset-tree-picker-preview is-' + knownPickLayout(pickLayout));
             button.type = 'button';
             button.setAttribute('aria-label', phrase('previewOpen'));
             button.addEventListener('click', function (event) {
                 event.preventDefault();
+                var layout = knownPickLayout(pickLayout);
+                if (layout === 'fold' && event.target && event.target.className
+                    && (' ' + event.target.className + ' ').indexOf(' asset-tree-picker-preview-fold-toggle ') >= 0) {
+                    pickFoldOpen = !pickFoldOpen;
+                    paintPickPreview(picker.portalPreviewCard || previewCardFromNode(node));
+                    return;
+                }
                 openPortalCard(id);
             });
             insertAfterAnchor(button);
@@ -1366,7 +1462,7 @@
             picker.portalPreviewId = id;
             picker.portalPreviewCard = previewCardFromNode(node);
             paintPickPreview(picker.portalPreviewCard);
-            ajax('/portal/assets/' + id, function (status, payload) {
+            ajax('/portal/assets/' + id + '?view=pick', function (status, payload) {
                 if (picker.portalPreviewId !== id || !picker.portalPreview) return;
                 if (status !== 200 || !payload) return;
                 picker.portalPreviewCard = payload;
@@ -1544,6 +1640,9 @@
         if (kind === 'empty') return ru ? 'В этом месте нет активов' : 'No assets in this place';
         if (kind === 'find') return ru ? 'Имя, ключ или поле' : 'Name, key, or field';
         if (kind === 'previewOpen') return ru ? 'Нажмите, чтобы открыть карточку' : 'Click to open the card';
+        if (kind === 'previewOpenFull') return ru ? 'Открыть полную карточку' : 'Open full card';
+        if (kind === 'previewHide') return ru ? 'Скрыть' : 'Hide';
+        if (kind === 'previewShow') return ru ? 'Подробнее' : 'Details';
         if (kind === 'previewPlace') return ru ? 'Расположение' : 'Location';
         if (kind === 'previewType') return ru ? 'Тип' : 'Type';
         if (kind === 'previewCustodian') return ru ? 'МОЛ' : 'Custodian';

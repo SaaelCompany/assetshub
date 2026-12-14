@@ -32929,6 +32929,7 @@
         var project = currentProject();
         if (project && project.setup && project.setup.portalLayout) next.portalLayout = project.setup.portalLayout;
         if (project && project.setup && project.setup.portalPickLayout) next.portalPickLayout = project.setup.portalPickLayout;
+        if (project && project.setup && project.setup.portalPickColumns) next.portalPickColumns = project.setup.portalPickColumns;
         if (project) project.setup = next;
         saveProjectView({ setup: next }, null, true);
     }
@@ -33128,15 +33129,18 @@
     }
 
     function portalPickLayoutSettings() {
+        var wrap = el('div', 'asset-tree-portal-pick-settings');
         var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
         box.appendChild(el('h3', 'asset-tree-settings-title', t('portalPickLayoutTitle')));
         tipOn(box.querySelector('.asset-tree-settings-title'), t('portalPickLayoutHint'));
-        var choices = el('div', 'asset-tree-portal-layouts');
+        var choices = el('div', 'asset-tree-portal-layouts asset-tree-portal-pick-layouts');
         var current = projectPortalPickLayout();
         [
-            ['tiles', 'portalLayoutTiles'],
-            ['cards', 'portalLayoutCards'],
-            ['list', 'portalLayoutList']
+            ['horizontal', 'portalPickLayoutHorizontal'],
+            ['row', 'portalPickLayoutRow'],
+            ['side', 'portalPickLayoutSide'],
+            ['tile', 'portalPickLayoutTile'],
+            ['fold', 'portalPickLayoutFold']
         ].forEach(function (item) {
             var row = el('label', 'asset-tree-check');
             var input = el('input');
@@ -33147,17 +33151,9 @@
             input.setAttribute('aria-label', t(item[1]));
             input.addEventListener('change', function () {
                 if (!input.checked) return;
-                var want = item[0];
-                ajax('PUT', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-pick-layout', { layout: want }, function (status, payload) {
-                    if (status >= 200 && status < 300 && payload && knownPortalPickLayout(payload.layout) === payload.layout) {
-                        var project = currentProject();
-                        if (project) {
-                            project.setup = project.setup || {};
-                            project.setup.portalPickLayout = payload.layout;
-                        }
-                        return;
-                    }
-                    var radios = box.querySelectorAll('input');
+                savePortalPickSettings(item[0], null, function (ok, payload) {
+                    if (ok) return;
+                    var radios = box.querySelectorAll('input[name="asset-tree-portal-pick-layout"]');
                     for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === projectPortalPickLayout();
                     notify((payload && payload.message) || t('errorTitle'));
                 });
@@ -33167,7 +33163,101 @@
             choices.appendChild(row);
         });
         box.appendChild(choices);
-        return box;
+        wrap.appendChild(box);
+
+        var fields = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
+        fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalPickFieldsTitle')));
+        tipOn(fields.querySelector('.asset-tree-settings-title'), t('portalPickFieldsHint'));
+        var grid = el('div', 'asset-tree-portal-mine-fields');
+        var pickChoices = portalPickChoices();
+        var selected = portalPickSelected();
+
+        function checked(keys) {
+            for (var i = 0; i < keys.length; i++) {
+                if (selected.indexOf(keys[i]) >= 0) return true;
+            }
+            return false;
+        }
+
+        function paint(keys, label) {
+            var row = el('label', 'asset-tree-check');
+            var input = el('input');
+            input.type = 'checkbox';
+            input.checked = checked(keys);
+            input.setAttribute('aria-label', label);
+            input.addEventListener('change', function () {
+                keys.forEach(function (key) {
+                    var at = selected.indexOf(key);
+                    if (input.checked && at < 0) selected.push(key);
+                    if (!input.checked && at >= 0) selected.splice(at, 1);
+                });
+                savePortalPickColumns(selected);
+            });
+            row.appendChild(input);
+            row.appendChild(el('span', null, label));
+            grid.appendChild(row);
+        }
+
+        pickChoices.standard.forEach(function (pair) { paint([pair[0]], pair[1]); });
+        pickChoices.custom.forEach(function (item) { paint(item.keys, item.label); });
+        fields.appendChild(grid);
+        wrap.appendChild(fields);
+        return wrap;
+    }
+
+    function portalPickChoices() {
+        var base = portalMineChoices();
+        var standard = [
+            ['custodian', t('portalPickFieldCustodian')],
+            ['issued', t('portalPickFieldIssued')]
+        ].concat(base.standard);
+        return { standard: standard, custom: base.custom };
+    }
+
+    function portalPickSelected() {
+        var project = currentProject();
+        var raw = project && project.setup ? project.setup.portalPickColumns : '';
+        if (raw === '-') return [];
+        if (!raw || raw === '*') return ['status', 'type', 'location', 'custodian'];
+        return String(raw).split(',').filter(function (key) { return key; });
+    }
+
+    function savePortalPickColumns(selected) {
+        var choices = portalPickChoices();
+        var on = {};
+        (selected || []).forEach(function (key) { on[key] = true; });
+        var columns = [];
+        choices.standard.forEach(function (pair) {
+            if (on[pair[0]]) columns.push(pair[0]);
+        });
+        choices.custom.forEach(function (item) {
+            item.keys.forEach(function (key) {
+                if (on[key]) columns.push(key);
+            });
+        });
+        var stored = columns.length ? columns.join(',') : '-';
+        savePortalPickSettings(null, stored, function (ok, payload) {
+            if (!ok) notify((payload && payload.message) || t('errorTitle'));
+        });
+    }
+
+    function savePortalPickSettings(layout, columns, done) {
+        var body = {};
+        if (layout) body.layout = layout;
+        if (columns != null) body.columns = columns;
+        ajax('PUT', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-pick-layout', body, function (status, payload) {
+            if (status >= 200 && status < 300 && payload) {
+                var project = currentProject();
+                if (project) {
+                    project.setup = project.setup || {};
+                    if (payload.layout) project.setup.portalPickLayout = knownPortalPickLayout(payload.layout);
+                    if (payload.columns != null) project.setup.portalPickColumns = payload.columns;
+                }
+                if (done) done(true, payload);
+                return;
+            }
+            if (done) done(false, payload);
+        });
     }
 
     function knownPortalLayout(value) {
@@ -33175,7 +33265,13 @@
     }
 
     function knownPortalPickLayout(value) {
-        return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'tiles';
+        var raw = String(value || '').toLowerCase();
+        if (raw === 'horizontal' || raw === 'a') return 'horizontal';
+        if (raw === 'row' || raw === 'list' || raw === 'b') return 'row';
+        if (raw === 'side' || raw === 'cards' || raw === 'c') return 'side';
+        if (raw === 'tile' || raw === 'tiles' || raw === 'd') return 'tile';
+        if (raw === 'fold' || raw === 'e') return 'fold';
+        return 'tile';
     }
 
     function projectPortalLayout() {
