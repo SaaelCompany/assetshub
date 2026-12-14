@@ -24,7 +24,8 @@ public final class PhotoStore {
     public static final int MAX_BYTES = 2 * 1024 * 1024;
     public static final int FRAME_WIDTH = 960;
     public static final int FRAME_HEIGHT = 640;
-    private static final Color FRAME = new Color(244, 245, 247);
+    /** Letterbox / rotate fill — white so portal thumbs never show gray bars. */
+    private static final Color FRAME = Color.WHITE;
 
     private PhotoStore() {
     }
@@ -77,13 +78,16 @@ public final class PhotoStore {
         BufferedImage canvas = new BufferedImage(FRAME_WIDTH, FRAME_HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D pen = canvas.createGraphics();
         try {
+            pen.setColor(FRAME);
+            pen.fillRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
             pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             pen.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             int sw = turned.getWidth();
             int sh = turned.getHeight();
-            double scale = Math.max(FRAME_WIDTH / (double) sw, FRAME_HEIGHT / (double) sh);
-            int dw = Math.max(FRAME_WIDTH, (int) Math.ceil(sw * scale));
-            int dh = Math.max(FRAME_HEIGHT, (int) Math.ceil(sh * scale));
+            // Contain into the shared frame so the whole photo stays visible; gaps stay white.
+            double scale = Math.min(FRAME_WIDTH / (double) sw, FRAME_HEIGHT / (double) sh);
+            int dw = Math.max(1, (int) Math.round(sw * scale));
+            int dh = Math.max(1, (int) Math.round(sh * scale));
             int x = (FRAME_WIDTH - dw) / 2;
             int y = (FRAME_HEIGHT - dh) / 2;
             pen.drawImage(turned, x, y, dw, dh, null);

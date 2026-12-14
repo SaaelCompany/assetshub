@@ -292,10 +292,11 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     box-sizing: border-box;
     object-fit: contain;
     object-position: center;
-    background: #fff;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 
-/* A — horizontal: fixed 4:3 thumb, full photo visible */
+/* A — horizontal: 3:2 thumb matching stored photo frame (960×640) — no letterbox bars */
 .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-card {
     display: grid;
     grid-template-columns: 120px minmax(0, 1fr);
@@ -306,8 +307,10 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-photo,
 .asset-tree-picker-preview.is-horizontal .asset-tree-portal-mine-icon {
     width: 120px;
-    height: 90px;
+    height: 80px;
     border-radius: 4px;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-copy {
     padding: 0;
@@ -344,9 +347,11 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 }
 .asset-tree-picker-preview.is-side .asset-tree-picker-preview-photo,
 .asset-tree-picker-preview.is-side .asset-tree-portal-mine-icon {
-    width: 140px;
-    height: 105px;
+    width: 144px;
+    height: 96px;
     border-radius: 4px;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 .asset-tree-picker-preview.is-side .asset-tree-picker-preview-copy { padding: 0; }
 
@@ -362,8 +367,10 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 .asset-tree-picker-preview.is-tile .asset-tree-portal-mine-icon {
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
     border-radius: 0;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 .asset-tree-picker-preview.is-tile .asset-tree-picker-preview-copy { padding: 10px 12px 12px; }
 .asset-tree-picker-preview.is-tile .asset-tree-picker-preview-lines {
@@ -412,12 +419,12 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     .asset-tree-picker-preview.is-horizontal .asset-tree-picker-preview-photo,
     .asset-tree-picker-preview.is-horizontal .asset-tree-portal-mine-icon {
         width: 96px;
-        height: 72px;
+        height: 64px;
     }
     .asset-tree-picker-preview.is-side .asset-tree-picker-preview-photo,
     .asset-tree-picker-preview.is-side .asset-tree-portal-mine-icon {
         width: 96px;
-        height: 72px;
+        height: 64px;
     }
     .asset-tree-picker-preview-lines {
         grid-template-columns: 1fr;
@@ -908,11 +915,12 @@ button.asset-tree-portal-mine-fold:hover {
 
 .asset-tree-portal-mine.is-list .asset-tree-portal-mine-photo, .asset-tree-portal-mine-group.is-list .asset-tree-portal-mine-photo {
     width: 120px;
-    height: 90px;
+    height: 80px;
     object-fit: contain;
     object-position: center;
     justify-self: end;
-    background: #fff;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 
 .asset-tree-portal-mine.is-tiles .asset-tree-portal-mine-grid, .asset-tree-portal-mine-group.is-tiles .asset-tree-portal-mine-grid {
@@ -932,11 +940,12 @@ button.asset-tree-portal-mine-fold:hover {
 .asset-tree-portal-mine.is-tiles .asset-tree-portal-mine-icon, .asset-tree-portal-mine-group.is-tiles .asset-tree-portal-mine-icon {
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
     border-radius: 0;
     object-fit: contain;
     object-position: center;
-    background: #fff;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 
 .asset-tree-portal-mine.is-tiles .asset-tree-portal-mine-icon svg, .asset-tree-portal-mine-group.is-tiles .asset-tree-portal-mine-icon svg {
@@ -971,12 +980,13 @@ button.asset-tree-portal-mine-fold:hover {
     grid-column: 1;
     grid-row: 1;
     width: 168px;
-    height: 126px;
-    min-height: 126px;
+    height: 112px;
+    min-height: 112px;
     border-radius: 0;
     object-fit: contain;
     object-position: center;
-    background: #fff;
+    background: #fff !important;
+    background-color: #fff !important;
 }
 
 .asset-tree-portal-mine.is-cards .asset-tree-portal-mine-copy, .asset-tree-portal-mine-group.is-cards .asset-tree-portal-mine-copy {

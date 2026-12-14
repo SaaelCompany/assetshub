@@ -6743,7 +6743,8 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-media {
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
+    background: #fff;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-lines.is-grid,
@@ -6764,9 +6765,10 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media {
     width: 72px;
-    height: 54px;
+    height: 48px;
     min-height: 0;
     border-radius: 0;
+    background: #fff;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-copy {
