@@ -621,8 +621,16 @@ public class AssetServiceImpl implements AssetService {
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
         PortalLayoutDto dto = new PortalLayoutDto();
         dto.setLayout(PortalPickLayouts.canonical(setup.getPortalPickLayout()));
-        String cols = setup.getPortalPickColumns();
-        dto.setColumns(cols == null || cols.isEmpty() ? "*" : ModuleSetup.normalizePickColumns(cols));
+        String mine = setup.getPortalColumns();
+        String pick = setup.getPortalPickColumns();
+        // Prefer the shared portal field list so the request-form card matches settings.
+        if (mine != null && !mine.isEmpty() && !"*".equals(mine.trim())) {
+            dto.setColumns(ModuleSetup.normalizePortalColumns(mine));
+        } else if (pick != null && !pick.isEmpty()) {
+            dto.setColumns(ModuleSetup.normalizePickColumns(pick));
+        } else {
+            dto.setColumns("*");
+        }
         return dto;
     }
 
@@ -1564,10 +1572,12 @@ public class AssetServiceImpl implements AssetService {
         String role = portalRole(asset, attributes, type, user.getKey(), shared);
         ProjectViewEntity view = viewRow(projectKey);
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
-        List<String> columns = pick
-                ? ModuleSetup.pickColumnList(setup.getPortalPickColumns())
-                : ModuleSetup.portalColumnList(setup.getPortalColumns());
-        // Pick preview still needs type/location lines from the column list; people fields are separate.
+        // Pick preview shares the same field list as client assets on the portal.
+        List<String> columns = ModuleSetup.portalColumnList(setup.getPortalColumns());
+        if (pick && (setup.getPortalColumns() == null || setup.getPortalColumns().isEmpty()
+                || "*".equals(setup.getPortalColumns().trim()))) {
+            columns = ModuleSetup.pickColumnList(setup.getPortalPickColumns());
+        }
         List<String> cardColumns = new ArrayList<String>();
         for (String column : columns) {
             if ("custodian".equals(column) || "issued".equals(column)) {

@@ -6641,22 +6641,36 @@ a.asset-tree-preview-icon:focus {
     box-sizing: border-box;
     min-height: 72px;
     border: 1px solid #dfe1e6;
-    border-radius: 4px;
+    border-radius: 6px;
     background: #fff;
 }
 
 #asset-tree-app .asset-tree-layout-mock-media {
     flex: 0 0 auto;
-    background: #deebff;
+    background: linear-gradient(135deg, #deebff 0%, #b3d4ff 100%);
+}
+
+#asset-tree-app .asset-tree-layout-mock-side {
+    flex: 0 0 36px;
+    margin: 6px 6px 6px 0;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #deebff 0%, #b3d4ff 100%);
 }
 
 #asset-tree-app .asset-tree-layout-mock-copy {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
     padding: 6px 8px;
+}
+
+#asset-tree-app .asset-tree-layout-mock-title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: baseline;
 }
 
 #asset-tree-app .asset-tree-layout-mock-name {
@@ -6666,6 +6680,7 @@ a.asset-tree-preview-icon:focus {
     line-height: 14px;
 }
 
+#asset-tree-app .asset-tree-layout-mock-key,
 #asset-tree-app .asset-tree-layout-mock-meta,
 #asset-tree-app .asset-tree-layout-mock-more,
 #asset-tree-app .asset-tree-layout-mock-lines > span {
@@ -6674,34 +6689,63 @@ a.asset-tree-preview-icon:focus {
     line-height: 12px;
 }
 
-#asset-tree-app .asset-tree-layout-mock-lines {
+#asset-tree-app .asset-tree-layout-mock-loz {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: #ffd351;
+    color: #594300;
+    font-size: 8px;
+    font-weight: 700;
+    line-height: 14px;
+    text-transform: uppercase;
+}
+
+#asset-tree-app .asset-tree-layout-mock-lines.is-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px 6px;
     margin-top: 2px;
 }
 
+#asset-tree-app .asset-tree-layout-mock-lines.is-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-top: 2px;
+}
+
+/* Mine: tiles — photo on top, like profile tiles */
 #asset-tree-app .asset-tree-layout-mock.is-tiles,
-#asset-tree-app .asset-tree-layout-mock.is-cards,
 #asset-tree-app .asset-tree-layout-mock.is-tile {
     flex-direction: column;
+    min-height: 108px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-tiles .asset-tree-layout-mock-media,
-#asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media,
 #asset-tree-app .asset-tree-layout-mock.is-tile .asset-tree-layout-mock-media {
     width: 100%;
-    height: 36px;
+    height: 48px;
+    aspect-ratio: 3 / 2;
+}
+
+/* Mine: cards — wide side photo */
+#asset-tree-app .asset-tree-layout-mock.is-cards {
+    align-items: stretch;
+    min-height: 78px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-cards .asset-tree-layout-mock-media {
-    height: 44px;
+    width: 56px;
+    min-height: 78px;
 }
 
+/* Mine: list — icon left, optional photo right */
 #asset-tree-app .asset-tree-layout-mock.is-list,
 #asset-tree-app .asset-tree-layout-mock.is-row {
     align-items: center;
-    min-height: 44px;
+    min-height: 48px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-media,
@@ -6712,24 +6756,29 @@ a.asset-tree-preview-icon:focus {
     border-radius: 4px;
 }
 
+#asset-tree-app .asset-tree-layout-mock.is-list .asset-tree-layout-mock-loz {
+    display: none;
+}
+
+/* Pick: horizontal / side / fold */
 #asset-tree-app .asset-tree-layout-mock.is-horizontal {
     align-items: stretch;
-    min-height: 58px;
+    min-height: 64px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-horizontal .asset-tree-layout-mock-media {
-    width: 40px;
+    width: 44px;
     margin: 6px 0 6px 6px;
     border-radius: 3px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-side {
     align-items: stretch;
-    min-height: 64px;
+    min-height: 78px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-side .asset-tree-layout-mock-media {
-    width: 48px;
+    width: 52px;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-fold {
@@ -6742,6 +6791,10 @@ a.asset-tree-preview-icon:focus {
     height: 28px;
     margin: 0 0 0 8px;
     border-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-loz {
+    display: none;
 }
 
 #asset-tree-app .asset-tree-layout-mock.is-fold .asset-tree-layout-mock-more {

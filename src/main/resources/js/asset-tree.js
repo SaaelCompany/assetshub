@@ -24026,6 +24026,15 @@
             furniture: setup.furniture || '',
             glyphs: setup.glyphs || '',
             portalMine: !!setup.portalMine,
+            portalLayout: setup.portalLayout === 'cards' || setup.portalLayout === 'list' ? setup.portalLayout : (setup.portalLayout === 'tiles' ? 'tiles' : setup.portalLayout || ''),
+            portalPickLayout: setup.portalPickLayout || '',
+            portalPickColumns: (function () {
+                var raw = setup.portalPickColumns;
+                if (raw == null || raw === '') return setup.portalColumns == null || setup.portalColumns === '' || setup.portalColumns === '*'
+                    ? 'status,type,location,custodian'
+                    : String(setup.portalColumns);
+                return String(raw);
+            })(),
             portalReports: setup.portalReports || '',
             portalBoards: setup.portalBoards || '',
             portalAudience: setup.portalAudience || '',
@@ -32990,7 +32999,12 @@
         var project = currentProject();
         if (project && project.setup && project.setup.portalLayout) next.portalLayout = project.setup.portalLayout;
         if (project && project.setup && project.setup.portalPickLayout) next.portalPickLayout = project.setup.portalPickLayout;
-        if (project) project.setup = next;
+        if (project) {
+            project.setup = project.setup || {};
+            project.setup.portalMine = next.portalMine;
+            project.setup.portalColumns = stored;
+            project.setup.portalPickColumns = stored;
+        }
         saveProjectView({ setup: next }, null, true);
         if (state.canAdmin) {
             savePortalPickSettings(null, stored, function () {});
@@ -33152,22 +33166,29 @@
         var mock = el('span', 'asset-tree-layout-mock is-' + kind);
         var media = el('span', 'asset-tree-layout-mock-media');
         var copy = el('span', 'asset-tree-layout-mock-copy');
-        copy.appendChild(el('span', 'asset-tree-layout-mock-name', 'СПГА 100'));
-        copy.appendChild(el('span', 'asset-tree-layout-mock-meta',
-            kind === 'fold' ? 'Хирургия' : 'В работе · Хирургия'));
+        var title = el('span', 'asset-tree-layout-mock-title');
+        title.appendChild(el('span', 'asset-tree-layout-mock-name', 'СПГА 100'));
+        title.appendChild(el('span', 'asset-tree-layout-mock-key', 'BZSO-1'));
+        copy.appendChild(title);
+        copy.appendChild(el('span', 'asset-tree-layout-mock-loz', 'В работе'));
         mock.appendChild(media);
         mock.appendChild(copy);
-        if (kind === 'horizontal' || kind === 'side') {
-            var lines = el('span', 'asset-tree-layout-mock-lines');
-            lines.appendChild(el('span', null, 'МОЛ'));
-            lines.appendChild(el('span', null, 'Тип'));
-            copy.appendChild(lines);
-        } else if (kind === 'tile' || kind === 'tiles' || kind === 'cards') {
-            var facts = el('span', 'asset-tree-layout-mock-lines');
-            facts.appendChild(el('span', null, 'Статус'));
-            facts.appendChild(el('span', null, 'Место'));
-            copy.appendChild(facts);
+        if (kind === 'tiles' || kind === 'tile') {
+            var tileLines = el('span', 'asset-tree-layout-mock-lines is-stack');
+            tileLines.appendChild(el('span', null, 'Тип · Стерилизатор'));
+            tileLines.appendChild(el('span', null, 'Место · Хирургия'));
+            copy.appendChild(tileLines);
+        } else if (kind === 'cards' || kind === 'side' || kind === 'horizontal') {
+            var grid = el('span', 'asset-tree-layout-mock-lines is-grid');
+            grid.appendChild(el('span', null, 'МОЛ · Иванова'));
+            grid.appendChild(el('span', null, 'Тип · Стерилизатор'));
+            grid.appendChild(el('span', null, 'Место · Хирургия'));
+            copy.appendChild(grid);
+        } else if (kind === 'list' || kind === 'row') {
+            copy.appendChild(el('span', 'asset-tree-layout-mock-meta', 'Хирургия · Стерилизатор'));
+            if (kind === 'list') mock.appendChild(el('span', 'asset-tree-layout-mock-side'));
         } else if (kind === 'fold') {
+            copy.appendChild(el('span', 'asset-tree-layout-mock-meta', 'Хирургия'));
             mock.appendChild(el('span', 'asset-tree-layout-mock-more', '···'));
         }
         return mock;

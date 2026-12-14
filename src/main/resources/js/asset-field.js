@@ -771,7 +771,7 @@
 
         function pickColumnList(raw) {
             var text = String(raw == null ? '*' : raw).replace(/^\s+|\s+$/g, '');
-            if (!text || text === '*') return ['status', 'type', 'location', 'custodian'];
+            if (!text || text === '*') return ['key', 'type', 'status', 'location'];
             if (text === '-') return [];
             return text.split(',').map(function (part) {
                 return String(part || '').replace(/^\s+|\s+$/g, '').toLowerCase();
@@ -1325,7 +1325,7 @@
         function pickTitle(card, withStatusInline) {
             var row = el('div', 'asset-tree-picker-preview-title');
             row.appendChild(el('strong', null, card.name || ''));
-            if (card.objectKey) {
+            if (wantsPick('key') && card.objectKey) {
                 row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
             }
             if (withStatusInline && wantsPick('status') && card.statusLabel) {
