@@ -8065,11 +8065,19 @@
             bar.appendChild(node);
             return node;
         }
+        function labelOf(key, fallback) {
+            var value = t(key);
+            return !value || value === key ? fallback : value;
+        }
         var style = document.createElement('select');
         style.className = 'asset-tree-portal-note-select is-style';
-        style.title = t('commentStyle');
-        style.setAttribute('aria-label', t('commentStyle'));
-        [['p', t('commentStyleNormal') || 'Обычный текст'], ['h2', t('commentStyleH2') || 'Крупный заголовок'], ['h3', t('commentStyleH3') || 'Подзаголовок']].forEach(function (pair) {
+        style.title = labelOf('commentStyle', 'Стиль абзаца');
+        style.setAttribute('aria-label', style.title);
+        [
+            ['p', labelOf('commentStyleNormal', 'Обычный текст')],
+            ['h2', labelOf('commentStyleH2', 'Крупный заголовок')],
+            ['h3', labelOf('commentStyleH3', 'Подзаголовок')]
+        ].forEach(function (pair) {
             var option = document.createElement('option');
             option.value = pair[0];
             option.textContent = pair[1];
@@ -8083,15 +8091,15 @@
         bar.appendChild(style);
         var font = document.createElement('select');
         font.className = 'asset-tree-portal-note-select is-font';
-        font.title = t('commentFont') || 'Шрифт текста';
-        font.setAttribute('aria-label', t('commentFont') || 'Шрифт текста');
+        font.title = labelOf('commentFont', 'Шрифт текста');
+        font.setAttribute('aria-label', font.title);
         [
-            ['', t('commentFont') || 'Шрифт текста'],
-            ['Arial', 'Arial'],
-            ['Verdana', 'Verdana'],
-            ['Georgia', 'Georgia'],
-            ['Times New Roman', 'Times New Roman'],
-            ['Courier New', 'Courier New']
+            ['', labelOf('commentFont', 'Шрифт текста')],
+            ['Arial', 'Arial — без засечек'],
+            ['Verdana', 'Verdana — экранный'],
+            ['Georgia', 'Georgia — с засечками'],
+            ['Times New Roman', 'Times — книжный'],
+            ['Courier New', 'Courier — моноширинный']
         ].forEach(function (pair) {
             var option = document.createElement('option');
             option.value = pair[0];
@@ -8104,26 +8112,27 @@
             font.selectedIndex = 0;
         });
         bar.appendChild(font);
-        tool('B', 'Bold', function () { command('bold'); });
-        tool('I', 'Italic', function () { command('italic'); });
-        tool('U', 'Underline', function () { command('underline'); });
+        tool('B', labelOf('commentBold', 'Жирный'), function () { command('bold'); });
+        tool('I', labelOf('commentItalic', 'Курсив'), function () { command('italic'); });
+        tool('U', labelOf('commentUnderline', 'Подчёркнутый'), function () { command('underline'); });
         var color = document.createElement('input');
         color.type = 'color';
         color.className = 'asset-tree-portal-note-color';
         color.value = '#172b4d';
-        color.title = t('commentColor');
-        color.setAttribute('aria-label', t('commentColor'));
+        color.title = labelOf('commentColor', 'Цвет текста');
+        color.setAttribute('aria-label', color.title);
         color.addEventListener('mousedown', function (event) { event.stopPropagation(); });
         color.addEventListener('change', function () { command('foreColor', color.value); });
         bar.appendChild(color);
-        iconTool('M8 6h8M8 12h8M8 18h5', t('commentList'), function () { command('insertUnorderedList'); });
-        iconTool('M10 6h10M10 12h10M10 18h10M4 6h1M4 12h1M4 18h1', t('commentOrdered'), function () { command('insertOrderedList'); });
-        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', t('commentLink'), function () {
-            var href = window.prompt(t('commentLink'), 'https://');
+        // Filled bullets — not the card "⋯ Действия" more menu.
+        iconTool('M7 6h.01M7 12h.01M7 18h.01M12 6h8M12 12h8M12 18h8', labelOf('commentList', 'Маркированный список'), function () { command('insertUnorderedList'); });
+        iconTool('M6 6h2v2H6zM6 11h2v2H6zM6 16h2v2H6zM12 6h8M12 12h8M12 18h8', labelOf('commentOrdered', 'Нумерованный список'), function () { command('insertOrderedList'); });
+        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', labelOf('commentLink', 'Ссылка'), function () {
+            var href = window.prompt(labelOf('commentLink', 'Ссылка'), 'https://');
             if (!href || !/^(https?:|mailto:)/i.test(href)) return;
             command('createLink', href);
         });
-        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', t('commentTable') || 'Таблица', function () {
+        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', labelOf('commentTable', 'Таблица'), function () {
             command('insertHTML', '<table><tbody><tr><td> </td><td> </td></tr><tr><td> </td><td> </td></tr></tbody></table><p></p>');
         });
         if (options.assetId) {
@@ -8156,7 +8165,7 @@
                 uploadImage(file);
             });
             box.appendChild(pick);
-            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15M9 10.5a1 1 0 1 0 0.01 0', t('commentImage') || 'Картинка', function () { pick.click(); });
+            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15', labelOf('commentImage', 'Картинка'), function () { pick.click(); });
             options._uploadImage = uploadImage;
         }
         var editor = el('div', 'asset-tree-portal-note-editor');
