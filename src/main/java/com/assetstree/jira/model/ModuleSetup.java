@@ -67,6 +67,9 @@ public final class ModuleSetup {
         if (values.containsKey("playout")) {
             setup.setPortalLayout(PortalLayouts.canonical(values.get("playout")));
         }
+        if (values.containsKey("ppick")) {
+            setup.setPortalPickLayout(PortalLayouts.canonical(values.get("ppick")));
+        }
         setup.setPortalReports(PortalShowcase.reports(values.get("preps")));
         setup.setPortalBoards(PortalShowcase.boards(values.get("pbrd")));
         setup.setPortalAudience(PortalShowcase.people(values.get("pwho")));
@@ -139,6 +142,9 @@ public final class ModuleSetup {
         append(stored, "pcols", normalizePortalColumns(value.getPortalColumns()));
         if (value.getPortalLayout() != null) {
             append(stored, "playout", PortalLayouts.canonical(value.getPortalLayout()));
+        }
+        if (value.getPortalPickLayout() != null) {
+            append(stored, "ppick", PortalLayouts.canonical(value.getPortalPickLayout()));
         }
         append(stored, "preps", PortalShowcase.reports(value.getPortalReports()));
         append(stored, "pbrd", PortalShowcase.boards(value.getPortalBoards()));
@@ -446,6 +452,7 @@ public final class ModuleSetup {
         merged.setPortalMine(incoming.getPortalMine() != null ? incoming.getPortalMine() : base.getPortalMine());
         merged.setPortalColumns(incoming.getPortalColumns() != null ? incoming.getPortalColumns() : base.getPortalColumns());
         merged.setPortalLayout(incoming.getPortalLayout() != null ? PortalLayouts.canonical(incoming.getPortalLayout()) : base.getPortalLayout());
+        merged.setPortalPickLayout(incoming.getPortalPickLayout() != null ? PortalLayouts.canonical(incoming.getPortalPickLayout()) : base.getPortalPickLayout());
         merged.setPortalReports(incoming.getPortalReports() != null ? PortalShowcase.reports(incoming.getPortalReports()) : base.getPortalReports());
         merged.setPortalBoards(incoming.getPortalBoards() != null ? PortalShowcase.boards(incoming.getPortalBoards()) : base.getPortalBoards());
         merged.setPortalAudience(incoming.getPortalAudience() != null ? PortalShowcase.people(incoming.getPortalAudience()) : base.getPortalAudience());

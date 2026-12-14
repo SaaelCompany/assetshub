@@ -332,6 +332,12 @@ public interface AssetService {
     /** The portal card layout used by every project. Only an administrator can change it. */
     String savePortalLayout(ApplicationUser user, String projectKey, String layout);
 
+    /** Layout of the asset preview card under the portal request field. Visible project members can read it. */
+    String portalPickLayout(ApplicationUser user, String projectKey);
+
+    /** Saves the asset-field preview card layout for this project. Admin only. */
+    String savePortalPickLayout(ApplicationUser user, String projectKey, String layout);
+
     /** Request types the customer can raise for one piece of their equipment. */
     PortalRequestFormDto portalRequestForm(ApplicationUser user, int assetId);
 

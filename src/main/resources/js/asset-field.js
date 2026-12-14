@@ -731,6 +731,8 @@
         var rules = [];
         var rulesReady = false;
         var nodesReady = false;
+        var pickLayoutReady = false;
+        var pickLayout = 'list';
         var appliedRoot = undefined;
         var appliedLock = undefined;
         var searchByValue = {};
@@ -739,16 +741,25 @@
             nodesReady = true;
             nodes = status === 200 && payload ? payload : [];
             byId = indexOf(nodes);
-            if (rulesReady) applyPortal(true);
+            if (rulesReady && pickLayoutReady) applyPortal(true);
         });
         ajax('/projects/' + encodeURIComponent(projectKey) + '/portal-rules', function (status, payload) {
             rulesReady = true;
             rules = status === 200 && payload ? payload : [];
-            if (nodesReady) applyPortal(true);
+            if (nodesReady && pickLayoutReady) applyPortal(true);
+        });
+        ajax('/projects/' + encodeURIComponent(projectKey) + '/portal-pick-layout', function (status, payload) {
+            pickLayoutReady = true;
+            pickLayout = status === 200 ? knownPickLayout(payload && payload.layout) : 'list';
+            if (nodesReady && rulesReady) applyPortal(true);
         });
 
+        function knownPickLayout(value) {
+            return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'list';
+        }
+
         function applyPortal(force) {
-            if (!nodesReady || !rulesReady) return;
+            if (!nodesReady || !rulesReady || !pickLayoutReady) return;
             var pinned = presetAssetId();
             if (pinned && byId[parseInt(pinned, 10)] && !hidden.value) commitValue(pinned);
             var locked = rules.length > 0;
@@ -1200,6 +1211,7 @@
             }
             picker.portalPreview = null;
             picker.portalPreviewId = null;
+            picker.portalPreviewCard = null;
         }
 
         function hintAnchor() {
@@ -1253,9 +1265,26 @@
         function paintPickPreview(card) {
             if (!picker.portalPreview) return;
             var host = picker.portalPreview;
+            var layout = knownPickLayout(pickLayout);
+            host.className = 'asset-tree-picker-preview is-' + layout;
             host.innerHTML = '';
             host.setAttribute('data-asset-id', String(card.id || ''));
             var shell = el('div', 'asset-tree-picker-preview-card');
+            if (card.photo) shell.classList.add('has-photo');
+            var picture = null;
+            if (card.photo) {
+                picture = el('img', 'asset-tree-picker-preview-photo');
+                picture.alt = '';
+                picture.addEventListener('error', function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                });
+                showPortalPhoto(picture, card, function () {
+                    shell.classList.remove('has-photo');
+                    if (picture.parentNode) picture.parentNode.removeChild(picture);
+                });
+            }
+            if (layout !== 'list' && picture) shell.appendChild(picture);
             shell.appendChild(portalIcon(card));
             var body = el('div', 'asset-tree-picker-preview-copy');
             var row = el('div', 'asset-tree-picker-preview-title');
@@ -1269,7 +1298,8 @@
             var place = card.location || card.place || '';
             if (place) body.appendChild(el('p', 'asset-tree-picker-preview-meta', place));
             if (card.typeName) body.appendChild(el('p', 'asset-tree-picker-preview-meta', card.typeName));
-            (card.lines || []).slice(0, 2).forEach(function (line) {
+            var lineLimit = layout === 'list' ? 2 : (layout === 'tiles' ? 1 : 3);
+            (card.lines || []).slice(0, lineLimit).forEach(function (line) {
                 if (!line || !line.value) return;
                 var field = el('p', 'asset-tree-picker-preview-meta');
                 field.textContent = (line.label ? line.label + ': ' : '') + line.value;
@@ -1277,20 +1307,7 @@
             });
             body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
             shell.appendChild(body);
-            if (card.photo) {
-                shell.classList.add('has-photo');
-                var picture = el('img', 'asset-tree-picker-preview-photo');
-                picture.alt = '';
-                picture.addEventListener('error', function () {
-                    shell.classList.remove('has-photo');
-                    if (picture.parentNode) picture.parentNode.removeChild(picture);
-                });
-                showPortalPhoto(picture, card, function () {
-                    shell.classList.remove('has-photo');
-                    if (picture.parentNode) picture.parentNode.removeChild(picture);
-                });
-                shell.appendChild(picture);
-            }
+            if (layout === 'list' && picture) shell.appendChild(picture);
             host.appendChild(shell);
         }
 
@@ -1302,10 +1319,11 @@
                 return;
             }
             if (picker.portalPreviewId === id && picker.portalPreview) {
+                paintPickPreview(picker.portalPreviewCard || previewCardFromNode(node));
                 return;
             }
             clearPickPreview();
-            var button = el('button', 'asset-tree-picker-preview');
+            var button = el('button', 'asset-tree-picker-preview is-' + knownPickLayout(pickLayout));
             button.type = 'button';
             button.setAttribute('aria-label', phrase('previewOpen'));
             button.addEventListener('click', function (event) {
@@ -1318,10 +1336,12 @@
             }
             picker.portalPreview = button;
             picker.portalPreviewId = id;
-            paintPickPreview(previewCardFromNode(node));
+            picker.portalPreviewCard = previewCardFromNode(node);
+            paintPickPreview(picker.portalPreviewCard);
             ajax('/portal/assets/' + id, function (status, payload) {
                 if (picker.portalPreviewId !== id || !picker.portalPreview) return;
                 if (status !== 200 || !payload) return;
+                picker.portalPreviewCard = payload;
                 paintPickPreview(payload);
             });
         }

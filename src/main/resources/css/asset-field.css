@@ -169,6 +169,11 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     cursor: pointer;
 }
 
+.asset-tree-picker-preview.is-tiles,
+.asset-tree-picker-preview.is-cards {
+    max-width: 280px;
+}
+
 .asset-tree-picker-preview:focus {
     outline: 2px solid #4c9aff;
     outline-offset: 2px;
@@ -176,9 +181,7 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 
 .asset-tree-picker-preview-card {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr);
     gap: 12px;
-    align-items: center;
     box-sizing: border-box;
     width: 100%;
     padding: 12px;
@@ -188,8 +191,29 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
     box-shadow: 0 4px 12px rgba(9, 30, 66, 0.12);
 }
 
-.asset-tree-picker-preview-card.has-photo {
+.asset-tree-picker-preview.is-list .asset-tree-picker-preview-card {
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: center;
+}
+
+.asset-tree-picker-preview.is-list .asset-tree-picker-preview-card.has-photo {
     grid-template-columns: 36px minmax(0, 1fr) 96px;
+}
+
+.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card,
+.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-card {
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: start;
+}
+
+.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card.has-photo,
+.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-card.has-photo {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-card.has-photo .asset-tree-portal-mine-icon,
+.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-card.has-photo .asset-tree-portal-mine-icon {
+    display: none;
 }
 
 .asset-tree-picker-preview-copy {
@@ -231,13 +255,32 @@ div.select2-drop.asset-tree-portal-drop .asset-tree-portal-opt-path {
 }
 
 .asset-tree-picker-preview-photo {
-    width: 96px;
-    height: 64px;
     object-fit: contain;
     object-position: center;
-    justify-self: end;
     border-radius: 4px;
     background: #f4f5f7;
+}
+
+.asset-tree-picker-preview.is-list .asset-tree-picker-preview-photo {
+    width: 96px;
+    height: 64px;
+    justify-self: end;
+}
+
+.asset-tree-picker-preview.is-tiles .asset-tree-picker-preview-photo {
+    width: 100%;
+    height: 120px;
+    order: -1;
+}
+
+.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-photo {
+    width: 100%;
+    height: 160px;
+    order: -1;
+}
+
+.asset-tree-picker-preview.is-cards .asset-tree-picker-preview-meta {
+    white-space: normal;
 }
 
 .select2-container.asset-tree-portal-select.select2-container > input.select2-focusser,

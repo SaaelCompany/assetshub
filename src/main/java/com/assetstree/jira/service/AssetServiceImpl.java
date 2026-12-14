@@ -577,6 +577,47 @@ public class AssetServiceImpl implements AssetService {
         return readPortalLayout();
     }
 
+    @Override
+    public String portalPickLayout(ApplicationUser user, String projectKey) {
+        Project project = requireVisibleProject(user, projectKey);
+        return portalPickLayoutFor(project.getKey());
+    }
+
+    @Override
+    public String savePortalPickLayout(ApplicationUser user, String projectKey, final String layout) {
+        final Project project = requireProjectCap(user, projectKey, GrantCaps.ADMIN);
+        requireModule(project.getKey(), ProjectModules.PORTAL);
+        if (!PortalLayouts.known(layout)) {
+            throw new AssetException(400, "asset-tree.error.portalLayout");
+        }
+        final String clean = PortalLayouts.canonical(layout, PortalLayouts.LIST);
+        return ao().executeInTransaction(new TransactionCallback<String>() {
+            @Override
+            public String doInTransaction() {
+                ProjectViewEntity row = viewRow(project.getKey());
+                if (row == null) {
+                    row = ao().create(ProjectViewEntity.class,
+                            new DBParam("PROJECT_KEY", project.getKey()),
+                            new DBParam("TREE_MODE", Integer.valueOf(0)));
+                }
+                ModuleSetupDto setup = ModuleSetup.read(row.getOptionList());
+                setup.setPortalPickLayout(clean);
+                row.setOptionList(ModuleSetup.write(setup));
+                row.save();
+                return clean;
+            }
+        });
+    }
+
+    private String portalPickLayoutFor(String projectKey) {
+        ProjectViewEntity view = viewRow(projectKey);
+        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        if (setup.getPortalPickLayout() != null && !setup.getPortalPickLayout().isEmpty()) {
+            return PortalLayouts.canonical(setup.getPortalPickLayout(), PortalLayouts.LIST);
+        }
+        return PortalLayouts.LIST;
+    }
+
     private String readPortalLayoutOutside() {
         try {
             return ao().executeInTransaction(new TransactionCallback<String>() {

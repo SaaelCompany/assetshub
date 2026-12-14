@@ -234,6 +234,8 @@ public final class UiCatalog {
             "portalLayoutTiles",
             "portalLayoutCards",
             "portalLayoutList",
+            "portalPickLayoutTitle",
+            "portalPickLayoutHint",
             "portalMineHeading",
             "portalMineHint",
             "portalMineShow",

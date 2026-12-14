@@ -1800,6 +1800,32 @@ public class AssetResource {
     }
 
     @GET
+    @Path("projects/{projectKey}/portal-pick-layout")
+    public Response portalPickLayout(@PathParam("projectKey") final String projectKey) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                PortalLayoutDto saved = new PortalLayoutDto();
+                saved.setLayout(assetService.portalPickLayout(user(), projectKey));
+                return Response.ok(saved).build();
+            }
+        });
+    }
+
+    @PUT
+    @Path("projects/{projectKey}/portal-pick-layout")
+    public Response savePortalPickLayout(@PathParam("projectKey") final String projectKey, final PortalLayoutDto draft) {
+        return invoke(new Callable<Response>() {
+            @Override
+            public Response call() {
+                PortalLayoutDto saved = new PortalLayoutDto();
+                saved.setLayout(assetService.savePortalPickLayout(user(), projectKey, draft == null ? "" : draft.getLayout()));
+                return Response.ok(saved).build();
+            }
+        });
+    }
+
+    @GET
     @Path("projects/{projectKey}/portal-rules")
     public Response portalRules(@PathParam("projectKey") final String projectKey) {
         return invoke(new Callable<Response>() {
