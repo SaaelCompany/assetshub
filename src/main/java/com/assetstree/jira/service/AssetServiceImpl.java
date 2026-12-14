@@ -590,7 +590,7 @@ public class AssetServiceImpl implements AssetService {
         if (!PortalLayouts.known(layout)) {
             throw new AssetException(400, "asset-tree.error.portalLayout");
         }
-        final String clean = PortalLayouts.canonical(layout, PortalLayouts.LIST);
+        final String clean = PortalLayouts.canonical(layout, PortalLayouts.TILES);
         return ao().executeInTransaction(new TransactionCallback<String>() {
             @Override
             public String doInTransaction() {
@@ -613,9 +613,9 @@ public class AssetServiceImpl implements AssetService {
         ProjectViewEntity view = viewRow(projectKey);
         ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
         if (setup.getPortalPickLayout() != null && !setup.getPortalPickLayout().isEmpty()) {
-            return PortalLayouts.canonical(setup.getPortalPickLayout(), PortalLayouts.LIST);
+            return PortalLayouts.canonical(setup.getPortalPickLayout(), PortalLayouts.TILES);
         }
-        return PortalLayouts.LIST;
+        return PortalLayouts.TILES;
     }
 
     private String readPortalLayoutOutside() {

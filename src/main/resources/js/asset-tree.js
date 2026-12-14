@@ -33134,9 +33134,9 @@
         var choices = el('div', 'asset-tree-portal-layouts');
         var current = projectPortalPickLayout();
         [
-            ['list', 'portalLayoutList'],
             ['tiles', 'portalLayoutTiles'],
-            ['cards', 'portalLayoutCards']
+            ['cards', 'portalLayoutCards'],
+            ['list', 'portalLayoutList']
         ].forEach(function (item) {
             var row = el('label', 'asset-tree-check');
             var input = el('input');
@@ -33175,7 +33175,7 @@
     }
 
     function knownPortalPickLayout(value) {
-        return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'list';
+        return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'tiles';
     }
 
     function projectPortalLayout() {

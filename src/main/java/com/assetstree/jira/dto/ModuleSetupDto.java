@@ -56,7 +56,7 @@ public class ModuleSetupDto {
     private String portalColumns;
     /** tiles, cards or list. Empty keeps the layout that was saved before projects had their own. */
     private String portalLayout;
-    /** tiles, cards or list for the asset field preview card on the request form. Empty means list. */
+    /** tiles, cards or list for the asset field preview card on the request form. Empty means tiles. */
     private String portalPickLayout;
     private String portalReports;
     private String portalBoards;

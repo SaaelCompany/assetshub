@@ -732,7 +732,7 @@
         var rulesReady = false;
         var nodesReady = false;
         var pickLayoutReady = false;
-        var pickLayout = 'list';
+        var pickLayout = 'tiles';
         var appliedRoot = undefined;
         var appliedLock = undefined;
         var searchByValue = {};
@@ -750,12 +750,12 @@
         });
         ajax('/projects/' + encodeURIComponent(projectKey) + '/portal-pick-layout', function (status, payload) {
             pickLayoutReady = true;
-            pickLayout = status === 200 ? knownPickLayout(payload && payload.layout) : 'list';
+            pickLayout = status === 200 ? knownPickLayout(payload && payload.layout) : 'tiles';
             if (nodesReady && rulesReady) applyPortal(true);
         });
 
         function knownPickLayout(value) {
-            return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'list';
+            return value === 'tiles' || value === 'cards' || value === 'list' ? value : 'tiles';
         }
 
         function applyPortal(force) {
@@ -1267,11 +1267,11 @@
             return who.displayName || who.name || who.userKey || '';
         }
 
-        function addPreviewLine(host, label, value) {
-            if (!value) return;
+        function addPreviewLine(host, label, value, keepEmpty) {
+            if (!value && !keepEmpty) return;
             var field = el('p', 'asset-tree-picker-preview-line');
             if (label) field.appendChild(el('span', null, label));
-            field.appendChild(document.createTextNode(value));
+            if (value) field.appendChild(document.createTextNode(value));
             host.appendChild(field);
         }
 
@@ -1279,48 +1279,13 @@
             if (!picker.portalPreview) return;
             var host = picker.portalPreview;
             var layout = knownPickLayout(pickLayout);
+            var stacked = layout !== 'list';
             host.className = 'asset-tree-picker-preview is-' + layout;
             host.innerHTML = '';
             host.setAttribute('data-asset-id', String(card.id || ''));
             var shell = el('div', 'asset-tree-picker-preview-card');
             if (card.photo) shell.classList.add('has-photo');
-            shell.appendChild(portalIcon(card));
-            var body = el('div', 'asset-tree-picker-preview-copy');
-            var row = el('div', 'asset-tree-picker-preview-title');
-            row.appendChild(el('strong', null, card.name || ''));
-            if (card.objectKey) row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
-            if (card.statusLabel) {
-                var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
-                row.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
-            }
-            body.appendChild(row);
-            if (card.role) body.appendChild(el('p', 'asset-tree-picker-preview-role', card.role));
-            var place = card.location || card.place || '';
-            addPreviewLine(body, phrase('previewPlace'), place);
-            addPreviewLine(body, phrase('previewType'), card.typeName || '');
-            addPreviewLine(body, phrase('previewCustodian'), personName(card.custodian));
-            addPreviewLine(body, phrase('previewIssued'), personName(card.issued));
-            var lineLimit = layout === 'list' ? 4 : (layout === 'tiles' ? 5 : 8);
-            var extra = 0;
-            var seen = {};
-            (card.lines || []).forEach(function (line) {
-                if (!line || !line.value || extra >= lineLimit) return;
-                var key = String(line.label || '') + '\u0001' + String(line.value);
-                if (seen[key]) return;
-                if (place && line.value === place) return;
-                if (card.typeName && line.value === card.typeName) return;
-                if (card.description && line.value === card.description) return;
-                seen[key] = true;
-                addPreviewLine(body, line.label || '', line.value);
-                extra += 1;
-            });
-            if (layout === 'cards' && card.description) {
-                var note = el('p', 'asset-tree-picker-preview-note', card.description);
-                body.appendChild(note);
-            }
-            body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
-            shell.appendChild(body);
-            if (card.photo) {
+            function attachPhoto() {
                 var picture = el('img', 'asset-tree-picker-preview-photo');
                 picture.alt = '';
                 picture.addEventListener('error', function () {
@@ -1331,8 +1296,46 @@
                     shell.classList.remove('has-photo');
                     if (picture.parentNode) picture.parentNode.removeChild(picture);
                 });
-                shell.appendChild(picture);
+                return picture;
             }
+            if (stacked && card.photo) shell.appendChild(attachPhoto());
+            else if (!card.photo || !stacked) shell.appendChild(portalIcon(card));
+            var body = el('div', 'asset-tree-picker-preview-copy');
+            var row = el('div', 'asset-tree-picker-preview-title');
+            row.appendChild(el('strong', null, card.name || ''));
+            if (card.objectKey) row.appendChild(el('span', 'asset-tree-picker-preview-key', card.objectKey));
+            body.appendChild(row);
+            if (card.statusLabel) {
+                var tone = card.statusCategory ? ('cat-' + card.statusCategory) : (card.status || '');
+                body.appendChild(el('span', 'asset-tree-lozenge ' + tone, card.statusLabel));
+            }
+            var facts = el('div', 'asset-tree-picker-preview-lines');
+            var place = card.location || card.place || '';
+            addPreviewLine(facts, phrase('previewCustodian'), personName(card.custodian), true);
+            addPreviewLine(facts, phrase('previewIssued'), personName(card.issued), false);
+            addPreviewLine(facts, phrase('previewType'), card.typeName || '', false);
+            addPreviewLine(facts, phrase('previewPlace'), place, false);
+            var lineLimit = layout === 'list' ? 3 : (layout === 'tiles' ? 4 : 6);
+            var extra = 0;
+            var seen = {};
+            (card.lines || []).forEach(function (line) {
+                if (!line || !line.value || extra >= lineLimit) return;
+                var key = String(line.label || '') + '\u0001' + String(line.value);
+                if (seen[key]) return;
+                if (place && line.value === place) return;
+                if (card.typeName && line.value === card.typeName) return;
+                if (card.description && line.value === card.description) return;
+                seen[key] = true;
+                addPreviewLine(facts, line.label || '', line.value, false);
+                extra += 1;
+            });
+            if (facts.childNodes.length) body.appendChild(facts);
+            if (stacked && card.description) {
+                body.appendChild(el('p', 'asset-tree-picker-preview-note', card.description));
+            }
+            body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+            shell.appendChild(body);
+            if (!stacked && card.photo) shell.appendChild(attachPhoto());
             host.appendChild(shell);
         }
 
