@@ -23545,7 +23545,8 @@
                 }
             }
             function syncField() {
-                fieldRow.hidden = source.value === 'done' || group.value !== 'field';
+                fieldRow.hidden = source.value === 'done'
+                    || (group.value !== 'field' && !extraOn.field);
             }
             group.addEventListener('change', function () {
                 if (extraOn[group.value]) delete extraOn[group.value];
@@ -23580,6 +23581,15 @@
             syncMetric();
             syncField();
             var fieldRules = unpackFieldRules(editing ? existing.filterValue : '', editing ? existing.attrKey : '', editing ? existing.attrValue : '');
+            if (editing && existing.fieldKey) {
+                var hasBreakdown = false;
+                fieldRules.forEach(function (rule) {
+                    if (rule && rule.key === existing.fieldKey) hasBreakdown = true;
+                });
+                if (!hasBreakdown && fieldRules.length === 1 && !fieldRules[0].key && !fieldRules[0].value) {
+                    fieldRules[0] = { key: existing.fieldKey, value: '' };
+                }
+            }
             var fieldHost = el('div', 'asset-tree-report-fields');
             function paintFieldRules() {
                 fieldHost.innerHTML = '';
@@ -23633,6 +23643,9 @@
                     if (extraOn[pair[0]] && pair[0] !== group.value) parts.push(pair[0]);
                 });
                 if (extra && parts.indexOf(extra) < 0) parts.push(extra);
+                if (extraOn.field && parts.indexOf('field') < 0 && group.value !== 'field') {
+                    parts.push('field');
+                }
                 if (source.value === 'done') {
                     if (parts.length === 1 && parts[0] === 'kind') return 'done';
                     return 'done+' + parts.join('+');
@@ -23783,14 +23796,16 @@
                 var statusKeys = Object.keys(pickedStatuses);
                 var holderKeys = Object.keys(pickedHolders);
                 var placeKeys = Object.keys(pickedPlaces);
-                var breakdownKey = group.value === 'field' ? (field.value || '') : '';
+                var breakdownKey = field.value || '';
                 var completeRules = [];
                 var brokenRule = false;
+                var emptyFieldKeys = [];
                 fieldRules.forEach(function (rule) {
                     var key = rule.key || '';
                     var text = (rule.value || '').replace(/^\s+|\s+$/g, '');
                     if (!key && !text) return;
                     if (key && !text) {
+                        emptyFieldKeys.push(key);
                         if (!breakdownKey) breakdownKey = key;
                         return;
                     }
@@ -23805,7 +23820,12 @@
                 var groupValue = plannedGroup();
                 var fieldHost = { type: 1, status: 1, place: 1, branch: 1, holder: 1, issued: 1 };
                 if (breakdownKey && groupValue.indexOf('field') < 0 && source.value !== 'done' && !reportOpsSource(source.value)) {
-                    if (fieldHost[group.value]) {
+                    // Empty "all values" row: break down by that field. Prefer pure field
+                    // grouping so every RAM/model variant is counted across the park.
+                    if (emptyFieldKeys.length && group.value !== 'field' && !Object.keys(extraOn).length) {
+                        groupValue = 'field';
+                        if (field) field.value = breakdownKey;
+                    } else if (fieldHost[group.value]) {
                         var withField = groupValue + '+field';
                         if (withField.length > 16) {
                             save.disabled = false;
@@ -23813,8 +23833,10 @@
                             return;
                         }
                         groupValue = withField;
+                        extraOn.field = true;
                     } else if (group.value !== 'field') {
                         groupValue = 'field';
+                        if (field) field.value = breakdownKey;
                     }
                 }
                 if ((group.value === 'field' || groupValue.indexOf('field') >= 0) && !breakdownKey) {

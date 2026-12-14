@@ -139,6 +139,12 @@ public final class ReportCatalog {
         return DONE.equals(group) || (group != null && group.startsWith(DONE + "+"));
     }
 
+    /** True when the saved report groups by a type field, alone or with another axis. */
+    public static boolean groupsField(String group) {
+        return FIELD.equals(group)
+                || (group != null && (group.startsWith(FIELD + "+") || group.contains("+" + FIELD)));
+    }
+
     public static String savedKey(int id) {
         return "s" + id;
     }

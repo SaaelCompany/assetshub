@@ -3,6 +3,8 @@ package com.assetstree.jira.model;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class ReportCatalogTest {
     @Test
@@ -13,6 +15,11 @@ public class ReportCatalogTest {
         assertEquals("field", ReportCatalog.group("field"));
         assertEquals("type+status", ReportCatalog.group("type+status"));
         assertEquals("type+field", ReportCatalog.group("type+field"));
+        assertTrue(ReportCatalog.groupsField("field"));
+        assertTrue(ReportCatalog.groupsField("type+field"));
+        assertTrue(ReportCatalog.groupsField("field+type"));
+        assertFalse(ReportCatalog.groupsField("type"));
+        assertFalse(ReportCatalog.groupsField("type+status"));
         assertEquals("bar,pie", ReportCatalog.chart("bar,pie"));
         assertEquals("histogram,scatter", ReportCatalog.chart("histogram,scatter"));
         assertEquals("donut,pie,bar,bars,line,area,histogram,scatter,radar,gantt,venn",
