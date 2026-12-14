@@ -1970,7 +1970,9 @@
 
     function portalIcon(card) {
         var wrap = el('span', 'asset-tree-portal-mine-icon');
-        wrap.style.background = safeColor(card.color);
+        var tone = safeColor(card.color);
+        wrap.style.setProperty('background', tone, 'important');
+        wrap.style.setProperty('background-color', tone, 'important');
         var path = PORTAL_ICONS[card.icon];
         if (path) {
             var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
