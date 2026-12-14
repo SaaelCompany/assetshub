@@ -9499,7 +9499,7 @@
                 card.appendChild(el('div', 'asset-tree-attach-name', file.name || ''));
                 list.appendChild(card);
             });
-            list.appendChild(tipText(t('attachDropHint')));
+            if (!queued.length) list.appendChild(el('p', 'asset-tree-attach-hint', t('attachDropHint')));
         }
         function take(files) {
             var index;
@@ -9571,8 +9571,8 @@
                 });
             });
         }
+        dialog.appendChild(drop);
         dialog.appendChild(composer.root);
-        composer.root.insertBefore(drop, composer.foot);
         paintQueue();
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);

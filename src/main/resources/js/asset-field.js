@@ -2784,6 +2784,20 @@
             name.addEventListener('click', function () { openPortalPreview(file, shown); });
             row.appendChild(name);
             if (file.size) row.appendChild(el('span', 'asset-tree-portal-file-meta', portalSize(file.size)));
+            var remove = el('button', 'asset-tree-portal-file-remove', '\u00d7');
+            remove.type = 'button';
+            remove.title = 'Удалить';
+            remove.setAttribute('aria-label', 'Удалить');
+            remove.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!window.confirm('Удалить вложение «' + (file.fileName || '') + '»?')) return;
+                sendJson('DELETE', '/portal/assets/' + card.id + '/files/' + file.id, null, function (status, payload) {
+                    if (status >= 200 && status < 300) openPortalCard(card.id);
+                    else window.alert((payload && payload.message) || 'Не удалось удалить файл');
+                });
+            });
+            row.appendChild(remove);
             section.appendChild(row);
         });
         var drop = el('button', 'asset-tree-portal-drop', 'Добавить вложения');
@@ -2798,13 +2812,19 @@
         var overlay = el('div', 'asset-tree-attach-overlay');
         var dialog = el('div', 'asset-tree-attach-dialog');
         dialog.appendChild(el('h2', null, 'Добавить вложения'));
-        var composer = portalComposer('Вставьте здесь комментарий...');
         var list = el('div', 'asset-tree-attach-list');
         function paint() {
             list.innerHTML = '';
             queued.forEach(function (file, index) {
                 var cardNode = el('div', 'asset-tree-attach-card');
-                cardNode.appendChild(el('span', 'asset-tree-attach-glyph', (file.name || 'file').slice(0, 4)));
+                if (file.type && file.type.indexOf('image/') === 0) {
+                    var img = el('img', 'asset-tree-attach-thumb');
+                    img.alt = file.name || '';
+                    img.src = URL.createObjectURL(file);
+                    cardNode.appendChild(img);
+                } else {
+                    cardNode.appendChild(el('span', 'asset-tree-attach-glyph', (file.name || 'file').slice(0, 4).toUpperCase()));
+                }
                 var remove = el('button', 'asset-tree-attach-remove', '\u00d7');
                 remove.type = 'button';
                 remove.addEventListener('click', function (event) {
@@ -2817,7 +2837,9 @@
                 cardNode.appendChild(el('div', 'asset-tree-attach-name', file.name || ''));
                 list.appendChild(cardNode);
             });
-            list.appendChild(el('p', 'asset-tree-attach-hint', 'Перетащите файлы или вставьте снимки экрана, чтобы приложить их'));
+            if (!queued.length) {
+                list.appendChild(el('p', 'asset-tree-attach-hint', 'Перетащите файлы сюда или нажмите, чтобы выбрать. Можно вставить снимок экрана (Ctrl+V).'));
+            }
         }
         var zone = el('label', 'asset-tree-attach-drop');
         var input = el('input');
@@ -2831,15 +2853,21 @@
         });
         zone.appendChild(input);
         zone.appendChild(list);
-        zone.addEventListener('dragover', function (event) { event.preventDefault(); });
+        zone.addEventListener('dragover', function (event) {
+            event.preventDefault();
+            zone.classList.add('is-over');
+        });
+        zone.addEventListener('dragleave', function () { zone.classList.remove('is-over'); });
         zone.addEventListener('drop', function (event) {
             event.preventDefault();
+            zone.classList.remove('is-over');
             var files = event.dataTransfer && event.dataTransfer.files;
             var index;
             if (!files) return;
             for (index = 0; index < files.length; index++) queued.push(files[index]);
             paint();
         });
+        var composer = portalComposer('Комментарий к вложениям (необязательно)');
         function close() {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
@@ -2857,20 +2885,28 @@
             xhr.onreadystatechange = function () {
                 if (xhr.readyState !== 4) return;
                 if (xhr.status >= 200 && xhr.status < 300) uploadAt(index + 1, done);
+                else done(false);
             };
             xhr.send(data);
         }
-        var send = el('button', 'asset-tree-btn primary', 'Сделать доступным клиенту');
+        var send = el('button', 'asset-tree-btn primary', 'Добавить');
         send.type = 'button';
         send.addEventListener('click', function () {
             var text = composer.read();
-            uploadAt(0, function () {
+            if (!queued.length && !text) return;
+            send.disabled = true;
+            uploadAt(0, function (ok) {
+                if (!ok) {
+                    send.disabled = false;
+                    return;
+                }
                 if (!text) {
                     close();
                     openPortalCard(card.id);
                     return;
                 }
                 sendJson('POST', '/portal/assets/' + card.id + '/comments', { body: text }, function (status) {
+                    send.disabled = false;
                     if (status >= 200 && status < 300) {
                         close();
                         openPortalCard(card.id);
@@ -2883,8 +2919,25 @@
         cancel.addEventListener('click', close);
         composer.actions.appendChild(send);
         composer.actions.appendChild(cancel);
+        dialog.appendChild(zone);
         dialog.appendChild(composer.root);
-        composer.root.insertBefore(zone, composer.foot);
+        dialog.addEventListener('paste', function (event) {
+            var items = event.clipboardData && event.clipboardData.items;
+            if (!items) return;
+            var added = false;
+            var index;
+            for (index = 0; index < items.length; index++) {
+                if (items[index].kind !== 'file') continue;
+                var file = items[index].getAsFile();
+                if (!file) continue;
+                queued.push(file);
+                added = true;
+            }
+            if (added) {
+                event.preventDefault();
+                paint();
+            }
+        });
         paint();
         overlay.appendChild(dialog);
         overlay.addEventListener('click', function (event) { if (event.target === overlay) close(); });
@@ -2911,21 +2964,23 @@
             note.appendChild(text);
             section.appendChild(note);
         });
-        var box = el('textarea', 'asset-tree-portal-comment-box');
-        box.placeholder = 'Комментарий';
-        var row = el('div', 'asset-tree-portal-comment-send');
-        var submit = el('button', 'asset-tree-portal-send', 'Отправить');
+        var composer = portalComposer('Напишите комментарий…');
+        var submit = el('button', 'asset-tree-btn primary', 'Отправить');
         submit.type = 'button';
         submit.addEventListener('click', function () {
-            var text = String(box.value || '').replace(/^\s+|\s+$/g, '');
-            if (!text) return;
+            var text = composer.read();
+            if (!text) {
+                composer.focus();
+                return;
+            }
+            submit.disabled = true;
             sendJson('POST', '/portal/assets/' + card.id + '/comments', { body: text }, function (status) {
+                submit.disabled = false;
                 if (status >= 200 && status < 300) openPortalCard(card.id);
             });
         });
-        row.appendChild(submit);
-        section.appendChild(box);
-        section.appendChild(row);
+        composer.actions.appendChild(submit);
+        section.appendChild(composer.root);
         return section;
     }
 
@@ -3100,21 +3155,21 @@
     }
 
     function presetAssetId() {
+        // Only honor an explicit ?asset= deep link. Do not restore the last pick after
+        // refresh or when opening another request type.
         if (/\/portal\/\d+\/[A-Z][A-Z0-9_]*-\d+/.test(location.pathname || '')) return '';
-        var stored = null;
-        try {
-            var raw = sessionStorage.getItem('asset-tree-portal-asset');
-            if (raw) stored = JSON.parse(raw);
-        } catch (error) {
-            stored = null;
-        }
         var urlMatch = /(?:\?|&)asset=(\d+)/.exec(location.search || '');
         var urlId = urlMatch ? urlMatch[1] : '';
-        var id = urlId || (stored && stored.id ? String(stored.id) : '') || cookieAssetId();
-        if (!id || !/^\d+$/.test(id)) return '';
-        var project = projectFromPage();
-        if (!urlId && stored && stored.projectKey && project && stored.projectKey !== project) return '';
-        return id;
+        if (!urlId || !/^\d+$/.test(urlId)) return '';
+        return urlId;
+    }
+
+    function forgetStickyAsset() {
+        if (/(?:\?|&)asset=\d+/.test(location.search || '')) return;
+        document.cookie = 'assethub-portal-asset=; path=/; max-age=0';
+        try { sessionStorage.removeItem('asset-tree-portal-asset'); } catch (error) {}
+        if (holdPortalChoice.sent) holdPortalChoice.sent = '';
+        if (rememberPortalAsset.sent) rememberPortalAsset.sent = '';
     }
 
     function portalRequestBack(restore, label) {
@@ -3300,7 +3355,7 @@
     }
 
     function stampPortalForms() {
-        var id = presetAssetId() || cookieAssetId();
+        var id = presetAssetId();
         if (!id) return;
         var forms = document.getElementsByTagName('form');
         for (var i = 0; i < forms.length; i++) {
@@ -3317,6 +3372,7 @@
     }
 
     function boot() {
+        forgetStickyAsset();
         rememberPortalAsset();
         stampPortalForms();
         claimPortalRequest();
