@@ -6528,14 +6528,26 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-portal-mine-settings {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     margin-bottom: 0;
 }
 
+#asset-tree-app .asset-tree-portal-mine-settings > .asset-tree-settings-subtitle {
+    margin: 8px 0 0;
+    color: #42526e;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
 #asset-tree-app .asset-tree-portal-layouts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px 12px;
+}
+
+#asset-tree-app .asset-tree-portal-pick-layouts {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
 
 #asset-tree-app .asset-tree-portal-layouts .asset-tree-check {
@@ -6546,9 +6558,9 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-portal-mine-fields {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 4px 12px;
     margin-top: 0;
 }
 
@@ -6574,8 +6586,15 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-portal-mine-fields .asset-tree-check {
     display: inline-flex !important;
-    align-items: center;
+    align-items: flex-start;
+    gap: 8px !important;
     margin: 0;
+    padding: 4px 0;
+    line-height: 18px;
+}
+
+#asset-tree-app .asset-tree-portal-mine-fields .asset-tree-check > span {
+    min-width: 0;
 }
 
 #asset-tree-app .asset-tree-jira-field {

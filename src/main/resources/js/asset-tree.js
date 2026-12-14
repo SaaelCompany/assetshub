@@ -32817,6 +32817,29 @@
         return { id: null, assetId: '', conditions: [{ field: '', option: '' }] };
     }
 
+    function portalFieldNorm(label) {
+        var text = String(label || '').replace(/^\s+|\s+$/g, '').replace(/[:.\s]+$/g, '');
+        var key = text.toLowerCase().replace(/\s+/g, ' ');
+        if (!key || key.length < 2) return '';
+        if (key === 's/n' || key === 'sn' || key === 's.n' || key === 'serial'
+            || key === 'serial number' || key === 'серийный номер' || key === 'серийный №'
+            || key === 'с/н' || key === 'сн') {
+            return 'serial';
+        }
+        if (key === 'inv' || key === 'inventory' || key === 'inventory number'
+            || key === 'инвентарный номер' || key === 'инвентарный номер оборудования'
+            || key === 'инв' || key === 'инв. номер' || key === 'инв номер') {
+            return 'inventory';
+        }
+        return key;
+    }
+
+    function portalFieldLabel(label, fallbackKey) {
+        var text = String(label || '').replace(/^\s+|\s+$/g, '').replace(/[:.\s]+$/g, '');
+        if (text) return text;
+        return String(fallbackKey || '').replace(/^\s+|\s+$/g, '');
+    }
+
     function portalMineChoices() {
         var standard = [
             ['key', t('keyLabel')],
@@ -32827,20 +32850,23 @@
             ['created', t('created')],
             ['updated', t('updated')]
         ];
-        var byLabel = {};
+        var byNorm = {};
         var custom = [];
         (state.types || []).forEach(function (type) {
             if (!type || type.location) return;
             (type.fields || []).forEach(function (field) {
                 if (!field || !field.fieldKey) return;
-                var label = String(field.label || field.fieldKey).replace(/^\s+|\s+$/g, '');
-                if (!label) return;
+                var label = portalFieldLabel(field.label, field.fieldKey);
+                var norm = portalFieldNorm(label);
+                if (!norm) return;
                 var token = 'f:' + String(field.fieldKey).toLowerCase();
-                var bucket = byLabel[label.toLowerCase()];
+                var bucket = byNorm[norm];
                 if (!bucket) {
                     bucket = { label: label, keys: [] };
-                    byLabel[label.toLowerCase()] = bucket;
+                    byNorm[norm] = bucket;
                     custom.push(bucket);
+                } else if (label.length > bucket.label.length && label.indexOf(':') < 0) {
+                    bucket.label = label;
                 }
                 if (bucket.keys.indexOf(token) < 0) bucket.keys.push(token);
             });
@@ -32868,6 +32894,12 @@
         show.appendChild(toggle);
         show.appendChild(el('span', null, t('portalMineShow')));
         box.appendChild(show);
+        if (state.canAdmin) {
+            var layoutTitle = el('h4', 'asset-tree-settings-subtitle', t('portalLayoutTitle'));
+            tipOn(layoutTitle, t('portalLayoutHint'));
+            box.appendChild(layoutTitle);
+            box.appendChild(portalLayoutRadios());
+        }
         var fields = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
         fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalMineFields')));
         tipOn(fields.querySelector('.asset-tree-settings-title'), t('portalMineFieldsHint'));
@@ -33085,10 +33117,7 @@
         return box;
     }
 
-    function portalLayoutSettings() {
-        var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
-        box.appendChild(el('h3', 'asset-tree-settings-title', t('portalLayoutTitle')));
-        tipOn(box.querySelector('.asset-tree-settings-title'), t('portalLayoutHint'));
+    function portalLayoutRadios() {
         var choices = el('div', 'asset-tree-portal-layouts');
         var current = projectPortalLayout();
         [
@@ -33115,7 +33144,7 @@
                         }
                         return;
                     }
-                    var radios = box.querySelectorAll('input');
+                    var radios = choices.querySelectorAll('input');
                     for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === projectPortalLayout();
                     notify((payload && payload.message) || t('errorTitle'));
                 });
@@ -33124,13 +33153,11 @@
             row.appendChild(el('span', null, t(item[1])));
             choices.appendChild(row);
         });
-        box.appendChild(choices);
-        return box;
+        return choices;
     }
 
     function portalPickLayoutSettings() {
-        var wrap = el('div', 'asset-tree-portal-pick-settings');
-        var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
+        var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings asset-tree-portal-pick-settings');
         box.appendChild(el('h3', 'asset-tree-settings-title', t('portalPickLayoutTitle')));
         tipOn(box.querySelector('.asset-tree-settings-title'), t('portalPickLayoutHint'));
         var choices = el('div', 'asset-tree-portal-layouts asset-tree-portal-pick-layouts');
@@ -33163,11 +33190,10 @@
             choices.appendChild(row);
         });
         box.appendChild(choices);
-        wrap.appendChild(box);
 
-        var fields = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
-        fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalPickFieldsTitle')));
-        tipOn(fields.querySelector('.asset-tree-settings-title'), t('portalPickFieldsHint'));
+        var fieldsTitle = el('h4', 'asset-tree-settings-subtitle', t('portalPickFieldsTitle'));
+        tipOn(fieldsTitle, t('portalPickFieldsHint'));
+        box.appendChild(fieldsTitle);
         var grid = el('div', 'asset-tree-portal-mine-fields');
         var pickChoices = portalPickChoices();
         var selected = portalPickSelected();
@@ -33200,17 +33226,20 @@
 
         pickChoices.standard.forEach(function (pair) { paint([pair[0]], pair[1]); });
         pickChoices.custom.forEach(function (item) { paint(item.keys, item.label); });
-        fields.appendChild(grid);
-        wrap.appendChild(fields);
-        return wrap;
+        box.appendChild(grid);
+        return box;
     }
 
     function portalPickChoices() {
         var base = portalMineChoices();
         var standard = [
             ['custodian', t('portalPickFieldCustodian')],
-            ['issued', t('portalPickFieldIssued')]
-        ].concat(base.standard);
+            ['issued', t('portalPickFieldIssued')],
+            ['type', t('type')],
+            ['status', t('status')],
+            ['location', t('columnLocation')],
+            ['description', t('description')]
+        ];
         return { standard: standard, custom: base.custom };
     }
 
@@ -33293,7 +33322,6 @@
         var mine = portalMineSettings();
         portalStack.appendChild(mine.show);
         if (state.canAdmin) {
-            portalStack.appendChild(portalLayoutSettings());
             portalStack.appendChild(portalPickLayoutSettings());
         }
         portalStack.appendChild(mine.fields);

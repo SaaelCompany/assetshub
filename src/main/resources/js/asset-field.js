@@ -1344,7 +1344,7 @@
         function pickFacts(card, stacked) {
             var facts = el('div', 'asset-tree-picker-preview-lines');
             var place = card.location || card.place || '';
-            if (wantsPick('custodian')) addPreviewLine(facts, phrase('previewCustodian'), personName(card.custodian), true);
+            if (wantsPick('custodian')) addPreviewLine(facts, phrase('previewCustodian'), personName(card.custodian), false);
             if (wantsPick('issued')) addPreviewLine(facts, phrase('previewIssued'), personName(card.issued), false);
             if (wantsPick('type')) addPreviewLine(facts, phrase('previewType'), card.typeName || '', false);
             if (wantsPick('location')) addPreviewLine(facts, phrase('previewPlace'), place, false);
