@@ -23373,19 +23373,49 @@
         return [];
     }
 
+    function reportFieldTitleNorm(value) {
+        var text = String(value || '').trim().toLowerCase().replace(/ё/g, 'е');
+        while (/[:.;]$/.test(text)) text = text.slice(0, -1).trim();
+        return text;
+    }
+
     function reportFieldOptions() {
         var seen = {};
         var list = [];
         (state.types || []).forEach(function (type) {
             if (!type || type.location) return;
             (type.fields || []).forEach(function (field) {
-                if (!field || !field.fieldKey || seen[field.fieldKey]) return;
-                seen[field.fieldKey] = true;
-                list.push({ key: field.fieldKey, label: field.label || field.fieldKey });
+                if (!field || !field.fieldKey) return;
+                var label = field.label || field.fieldKey;
+                var mark = reportFieldTitleNorm(label);
+                if (!mark || seen[mark]) return;
+                seen[mark] = true;
+                list.push({ key: field.fieldKey, label: label });
             });
         });
         list.sort(function (left, right) { return left.label.localeCompare(right.label); });
         return list;
+    }
+
+    function pickReportFieldSelect(select, fieldKey, fieldTitle) {
+        if (!select) return;
+        var want = reportFieldTitleNorm(fieldTitle);
+        var i;
+        if (want) {
+            for (i = 0; i < select.options.length; i++) {
+                if (reportFieldTitleNorm(select.options[i].text) === want) {
+                    select.selectedIndex = i;
+                    return;
+                }
+            }
+        }
+        if (fieldKey) select.value = fieldKey;
+    }
+
+    function selectedReportFieldTitle(select) {
+        if (!select || select.selectedIndex < 0) return '';
+        var opt = select.options[select.selectedIndex];
+        return opt && opt.value ? String(opt.text || '').trim() : '';
     }
 
     function mixRaw(value, name) {
@@ -23576,7 +23606,9 @@
             reportFieldOptions().forEach(function (item) {
                 field.appendChild(new Option(item.label, item.key));
             });
-            if (editing && existing.fieldKey) field.value = existing.fieldKey;
+            if (editing && (existing.fieldKey || existing.fieldTitle)) {
+                pickReportFieldSelect(field, existing.fieldKey, existing.fieldTitle);
+            }
             var fieldRow = el('div', 'asset-tree-report-picks');
             fieldRow.appendChild(planField(t('reportField'), field));
             fillGroups(false);
@@ -23603,8 +23635,11 @@
                     reportFieldOptions().forEach(function (item) {
                         select.appendChild(new Option(item.label, item.key));
                     });
-                    select.value = rule.key || '';
-                    select.addEventListener('change', function () { rule.key = select.value; });
+                    pickReportFieldSelect(select, rule.key, rule.title);
+                    select.addEventListener('change', function () {
+                        rule.key = select.value;
+                        rule.title = selectedReportFieldTitle(select);
+                    });
                     var value = document.createElement('input');
                     value.type = 'text';
                     value.maxLength = 80;
@@ -23803,13 +23838,17 @@
                 var completeRules = [];
                 var brokenRule = false;
                 var emptyBreakdown = '';
+                var emptyBreakdownTitle = '';
                 fieldRules.forEach(function (rule) {
                     var key = rule.key || '';
                     var text = (rule.value || '').replace(/^\s+|\s+$/g, '');
                     if (!key && !text) return;
                     if (key && !text) {
                         // Empty value = count every variant of THIS field, not a type+field mash-up.
-                        if (!emptyBreakdown) emptyBreakdown = key;
+                        if (!emptyBreakdown) {
+                            emptyBreakdown = key;
+                            emptyBreakdownTitle = rule.title || '';
+                        }
                         return;
                     }
                     if (!key || text.length > 80) brokenRule = true;
@@ -23825,7 +23864,7 @@
                     breakdownKey = breakdownKey || emptyBreakdown;
                     groupValue = 'field';
                     group.value = 'field';
-                    field.value = breakdownKey;
+                    pickReportFieldSelect(field, breakdownKey, emptyBreakdownTitle || selectedReportFieldTitle(field));
                     delete extraOn.field;
                     syncField();
                 } else if (breakdownKey && groupValue.indexOf('field') < 0 && source.value !== 'done' && !reportOpsSource(source.value)) {
@@ -23853,6 +23892,7 @@
                     filterField: '',
                     filterValue: '',
                     fieldKey: breakdownKey,
+                    fieldTitle: breakdownKey ? selectedReportFieldTitle(field) : '',
                     attrKey: '',
                     attrValue: ''
                 };

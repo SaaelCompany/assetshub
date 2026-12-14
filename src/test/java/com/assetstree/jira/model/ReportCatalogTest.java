@@ -48,5 +48,10 @@ public class ReportCatalogTest {
         assertEquals("model", ReportCatalog.fieldKey("Model"));
         assertEquals("", ReportCatalog.fieldKey("1bad"));
         assertEquals("", ReportCatalog.fieldKey("has space"));
+        assertEquals("Инвентарный номер", ReportCatalog.fieldTitle(" Инвентарный номер "));
+        assertEquals("", ReportCatalog.fieldTitle("   "));
+        String longTitle = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"
+                + "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";
+        assertEquals(120, ReportCatalog.fieldTitle(longTitle).length());
     }
 }

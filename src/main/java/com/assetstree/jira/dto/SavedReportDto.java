@@ -13,6 +13,7 @@ public class SavedReportDto {
     private String chart;
     private String metric;
     private String fieldKey;
+    private String fieldTitle;
     private String attrKey;
     private String attrValue;
     private boolean standard;
@@ -33,6 +34,8 @@ public class SavedReportDto {
     public void setMetric(String metric) { this.metric = metric; }
     public String getFieldKey() { return fieldKey; }
     public void setFieldKey(String fieldKey) { this.fieldKey = fieldKey; }
+    public String getFieldTitle() { return fieldTitle; }
+    public void setFieldTitle(String fieldTitle) { this.fieldTitle = fieldTitle; }
     public String getAttrKey() { return attrKey; }
     public void setAttrKey(String attrKey) { this.attrKey = attrKey; }
     public String getAttrValue() { return attrValue; }

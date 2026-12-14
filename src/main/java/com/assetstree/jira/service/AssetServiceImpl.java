@@ -15341,6 +15341,7 @@ public class AssetServiceImpl implements AssetService {
         final String value = draft.getFilterValue() == null ? "" : draft.getFilterValue().trim();
         final String chart = ReportCatalog.chart(draft.getChart());
         final String fieldKey = ReportCatalog.groupsField(group) ? ReportCatalog.fieldKey(draft.getFieldKey()) : "";
+        final String fieldTitle = ReportCatalog.groupsField(group) ? ReportCatalog.fieldTitle(draft.getFieldTitle()) : "";
         final String attrKey = ReportCatalog.fieldKey(draft.getAttrKey());
         final String attrValue = draft.getAttrValue() == null ? "" : draft.getAttrValue().trim();
         checkReportDraft(name, group, filter, value, fieldKey, attrKey, attrValue);
@@ -15363,6 +15364,7 @@ public class AssetServiceImpl implements AssetService {
                 writeChart(row, chart);
                 row.setMetric(storedMetric);
                 row.setFieldKey(fieldKey);
+                row.setFieldTitle(fieldTitle);
                 row.setAttrKey(attrKey);
                 row.setAttrValue(attrValue);
                 row.save();
@@ -15375,6 +15377,7 @@ public class AssetServiceImpl implements AssetService {
                 writeChart(stored, chart);
                 stored.setMetric(storedMetric);
                 stored.setFieldKey(fieldKey);
+                stored.setFieldTitle(fieldTitle);
                 stored.setAttrKey(attrKey);
                 stored.setAttrValue(attrValue);
                 stored.save();
@@ -15397,6 +15400,7 @@ public class AssetServiceImpl implements AssetService {
         final String value = draft.getFilterValue() == null ? "" : draft.getFilterValue().trim();
         final String chart = ReportCatalog.chart(draft.getChart());
         final String fieldKey = ReportCatalog.groupsField(group) ? ReportCatalog.fieldKey(draft.getFieldKey()) : "";
+        final String fieldTitle = ReportCatalog.groupsField(group) ? ReportCatalog.fieldTitle(draft.getFieldTitle()) : "";
         final String attrKey = ReportCatalog.fieldKey(draft.getAttrKey());
         final String attrValue = draft.getAttrValue() == null ? "" : draft.getAttrValue().trim();
         checkReportDraft(name, group, filter, value, fieldKey, attrKey, attrValue);
@@ -15422,6 +15426,7 @@ public class AssetServiceImpl implements AssetService {
                 row.setMetric(ReportCatalog.ops(metric) ? metric
                         : (ReportCatalog.doneReport(group) || "kind".equals(group) ? "count" : metric));
                 row.setFieldKey(fieldKey);
+                row.setFieldTitle(fieldTitle);
                 row.setAttrKey(attrKey);
                 row.setAttrValue(attrValue);
                 row.save();
@@ -15728,6 +15733,7 @@ public class AssetServiceImpl implements AssetService {
         String fieldKey = "";
         String attrKey = "";
         String attrValue = "";
+        String fieldTitle = "";
         String title;
         boolean standard = true;
         String key = reportKey == null ? "" : reportKey.trim().toLowerCase(Locale.ROOT);
@@ -15752,6 +15758,7 @@ public class AssetServiceImpl implements AssetService {
             chart = storedChart(saved);
             metric = reportMetric(saved.getMetric());
             fieldKey = saved.getFieldKey() == null ? "" : saved.getFieldKey();
+            fieldTitle = saved.getFieldTitle() == null ? "" : saved.getFieldTitle();
             attrKey = saved.getAttrKey() == null ? "" : saved.getAttrKey();
             attrValue = saved.getAttrValue() == null ? "" : saved.getAttrValue();
             key = ReportCatalog.savedKey(saved.getID());
@@ -15759,7 +15766,7 @@ public class AssetServiceImpl implements AssetService {
         if (!ReportCatalog.ops(metric) && ("kind".equals(group) || ReportCatalog.doneReport(group) || ReportCatalog.DONE.equals(key))) {
             metric = "count";
         }
-        ReportViewDto view = buildReport(project, key, title, standard, group, filter, value, metric, lineFrom, allLines, bucket, fieldKey, attrKey, attrValue, chart, start, end, branchScope);
+        ReportViewDto view = buildReport(project, key, title, standard, group, filter, value, metric, lineFrom, allLines, bucket, fieldKey, fieldTitle, attrKey, attrValue, chart, start, end, branchScope);
         view.setGroupBy(group);
         view.setFieldKey(fieldKey);
         view.setChart(chart);
@@ -15817,6 +15824,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setChart(storedChart(row));
         dto.setMetric(reportMetric(row.getMetric()));
         dto.setFieldKey(row.getFieldKey() == null ? "" : row.getFieldKey());
+        dto.setFieldTitle(row.getFieldTitle() == null ? "" : row.getFieldTitle());
         dto.setAttrKey(row.getAttrKey() == null ? "" : row.getAttrKey());
         dto.setAttrValue(row.getAttrValue() == null ? "" : row.getAttrValue());
         dto.setStandard(false);
@@ -15948,7 +15956,7 @@ public class AssetServiceImpl implements AssetService {
 
     private ReportViewDto buildReport(Project project, String key, String title, boolean standard,
             String group, String filter, String value, String metric, int lineFrom, boolean allLines, String onlyBucket,
-            String fieldKey, String attrKey, String attrValue, String chartList, String start, String end, Integer branchScope) {
+            String fieldKey, String fieldTitle, String attrKey, String attrValue, String chartList, String start, String end, Integer branchScope) {
         AssetEntity[] assets = forViewer(authenticationContext().getLoggedInUser(), project, assetsIn(project.getKey()));
         Map<String, AssetTypeDto> types = indexTypes(typeDtos(project.getKey(), assets));
         Map<Integer, AssetEntity> index = new HashMap<Integer, AssetEntity>();
@@ -15970,7 +15978,7 @@ public class AssetServiceImpl implements AssetService {
         boolean needAttrs = byField || groupsField || (attrKey != null && !attrKey.isEmpty()) || mixHasFieldRules(filter, value);
         Map<Integer, List<AssetAttributeEntity>> attributes = needAttrs
                 ? attributesByAsset(idsOf(assets)) : new HashMap<Integer, List<AssetAttributeEntity>>();
-        String valueKind = byField ? fieldKind(types, fieldKey) : "";
+        String valueKind = byField ? fieldKind(types, fieldKey, fieldTitle) : "";
         if (ReportCatalog.ops(key) || ReportCatalog.ops(metric)) {
             String opsKey = ReportCatalog.ops(key) ? key : metric;
             String axis = ReportCatalog.ops(key) ? standardGroup(key) : group;
@@ -16038,7 +16046,7 @@ public class AssetServiceImpl implements AssetService {
         for (AssetEntity asset : chosen) {
             List<String> bucketKeys = new ArrayList<String>();
             if (byField) {
-                bucketKeys.addAll(fieldParts(attributeText(attributes, asset.getID(), fieldKey), valueKind));
+                bucketKeys.addAll(fieldParts(reportFieldText(attributes, types, asset, fieldKey, fieldTitle), valueKind));
             } else if (composite) {
                 String[] parts = group.split("\\+");
                 StringBuilder keyBuf = new StringBuilder();
@@ -16048,7 +16056,7 @@ public class AssetServiceImpl implements AssetService {
                     String piece;
                     String pieceLabel;
                     if (ReportCatalog.FIELD.equals(part)) {
-                        piece = attributeText(attributes, asset.getID(), fieldKey).trim();
+                        piece = reportFieldText(attributes, types, asset, fieldKey, fieldTitle).trim();
                         pieceLabel = piece.isEmpty() ? i18n().getText("asset-tree.ui.reportBlank") : piece;
                     } else {
                         piece = reportBucketKey(key, part, asset, types, index, lives, nextPlan, today);
@@ -16116,7 +16124,11 @@ public class AssetServiceImpl implements AssetService {
         ReportViewDto view = finishReport(key, title, standard, group, money, byField ? memberships : chosen.size(), sum, buckets, lines, lineKeys, onlyBucket, lineFrom, allLines, truncated,
                 emptyReason(key, group, money, anyPurchase), placeSort);
         view.setFieldKey(fieldKey == null ? "" : fieldKey);
-        view.setFieldLabel(fieldLabel(types, fieldKey));
+        String shownField = fieldTitle == null ? "" : fieldTitle.trim();
+        if (shownField.isEmpty()) {
+            shownField = fieldLabel(types, fieldKey);
+        }
+        view.setFieldLabel(shownField);
         return view;
     }
 
@@ -16236,7 +16248,27 @@ public class AssetServiceImpl implements AssetService {
     }
 
     private String fieldKind(Map<String, AssetTypeDto> types, String fieldKey) {
-        if (types == null || fieldKey == null) {
+        return fieldKind(types, fieldKey, "");
+    }
+
+    private String fieldKind(Map<String, AssetTypeDto> types, String fieldKey, String fieldTitle) {
+        if (types == null) {
+            return FieldKinds.TEXT;
+        }
+        String want = reportFieldTitleNorm(fieldTitle);
+        if (!want.isEmpty()) {
+            for (AssetTypeDto type : types.values()) {
+                if (type == null || type.getFields() == null) {
+                    continue;
+                }
+                for (FieldDto field : type.getFields()) {
+                    if (field != null && want.equals(reportFieldTitleNorm(field.getLabel())) && field.getKind() != null) {
+                        return field.getKind();
+                    }
+                }
+            }
+        }
+        if (fieldKey == null) {
             return FieldKinds.TEXT;
         }
         for (AssetTypeDto type : types.values()) {
@@ -16269,6 +16301,58 @@ public class AssetServiceImpl implements AssetService {
             }
         }
         return fieldKey;
+    }
+
+    /** Normalize a field title so "Инвентарный номер:" matches "Инвентарный номер". */
+    private String reportFieldTitleNorm(String value) {
+        String text = EquipmentExchange.norm(value);
+        while (text.endsWith(":") || text.endsWith(".") || text.endsWith(";")) {
+            text = text.substring(0, text.length() - 1).trim();
+        }
+        return text;
+    }
+
+    /**
+     * Resolve the attribute key for one asset type. Prefer the saved field title so shared
+     * keys (e.g. type-2) do not mix inventory numbers with manufacturers across types.
+     */
+    private String reportFieldAttrKey(Map<String, AssetTypeDto> types, String typeKey, String fieldKey, String fieldTitle) {
+        AssetTypeDto type = types == null || typeKey == null ? null : types.get(typeKey);
+        if (type == null || type.getFields() == null) {
+            return fieldKey == null ? "" : fieldKey;
+        }
+        String want = reportFieldTitleNorm(fieldTitle);
+        if (!want.isEmpty()) {
+            for (FieldDto field : type.getFields()) {
+                if (field != null && want.equals(reportFieldTitleNorm(field.getLabel()))
+                        && field.getFieldKey() != null && !field.getFieldKey().isEmpty()) {
+                    return field.getFieldKey();
+                }
+            }
+            // Title known but this type has no such field — blank, do not fall into a wrong key.
+            return "";
+        }
+        if (fieldKey == null || fieldKey.isEmpty()) {
+            return "";
+        }
+        for (FieldDto field : type.getFields()) {
+            if (field != null && fieldKey.equalsIgnoreCase(field.getFieldKey())) {
+                return field.getFieldKey();
+            }
+        }
+        return fieldKey;
+    }
+
+    private String reportFieldText(Map<Integer, List<AssetAttributeEntity>> attributes, Map<String, AssetTypeDto> types,
+            AssetEntity asset, String fieldKey, String fieldTitle) {
+        if (asset == null) {
+            return "";
+        }
+        String attrKey = reportFieldAttrKey(types, asset.getTypeKey(), fieldKey, fieldTitle);
+        if (attrKey == null || attrKey.isEmpty()) {
+            return "";
+        }
+        return attributeText(attributes, asset.getID(), attrKey);
     }
 
     private List<String> fieldParts(String raw, String kind) {
