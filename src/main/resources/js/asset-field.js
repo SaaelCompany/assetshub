@@ -3000,7 +3000,7 @@
             foot: actions,
             actions: actions,
             read: function () {
-                if (!portalPlain(visual)) return '';
+                if (portalEditorEmpty(visual)) return '';
                 return portalSerialize(visual).replace(/^\s+|\s+$/g, '');
             },
             clear: function () {
