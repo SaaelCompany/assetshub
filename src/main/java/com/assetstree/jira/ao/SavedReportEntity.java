@@ -62,6 +62,12 @@ public interface SavedReportEntity extends Entity {
 
     void setFieldKey(String fieldKey);
 
+    /** Display label of the type field; used when the same key means different fields on different types. */
+    @StringLength(120)
+    String getFieldTitle();
+
+    void setFieldTitle(String fieldTitle);
+
     /** Optional type field the objects must match. */
     @StringLength(40)
     String getAttrKey();

@@ -3,6 +3,26 @@
     if (window.__assetTreeFieldBoot) return;
     window.__assetTreeFieldBoot = true;
 
+    // Block Jira global shortcuts (., /, g, c, …) while typing in comment editors.
+    if (!window.__assetTreeCommentKeyGuard) {
+        window.__assetTreeCommentKeyGuard = true;
+        function commentEditorTarget(node) {
+            if (!node) return null;
+            if (node.nodeType === 3) node = node.parentNode;
+            if (!node || !node.closest) return null;
+            return node.closest('.asset-tree-portal-note-visual, .asset-tree-comment-write [contenteditable="true"], .asset-tree-jira-editor [contenteditable="true"]');
+        }
+        function guardCommentKeys(event) {
+            var hit = commentEditorTarget(event.target) || commentEditorTarget(document.activeElement);
+            if (!hit) return;
+            event.stopPropagation();
+            if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+        }
+        ['keydown', 'keypress', 'keyup'].forEach(function (type) {
+            window.addEventListener(type, guardCommentKeys, true);
+        });
+    }
+
     function cookieAssetId() {
         var parts = (document.cookie || '').split(';');
         var prefix = 'assethub-portal-asset=';
@@ -635,6 +655,136 @@
         return best;
     }
 
+    /* Inverse of chooseRule: given a selected asset, pick the portal rule that covers it. */
+    function ruleForAsset(rules, assetId, byId) {
+        if (!assetId || !rules || !rules.length) return null;
+        var node = byId && byId[assetId] ? byId[assetId] : null;
+        var best = null;
+        var bestScore = -1;
+        var bestDepth = -1;
+        (rules || []).forEach(function (rule) {
+            if (!rule || !rule.assetId || !rule.conditions || !rule.conditions.length) return;
+            var root = rule.assetId;
+            if (byId && byId[assetId]) {
+                if (root !== assetId && !contains(byId, root, assetId)) return;
+            } else if (root !== assetId) {
+                return;
+            }
+            if (rule.typeKey && node && node.typeKey && norm(rule.typeKey) !== norm(node.typeKey)) return;
+            var score = rule.conditions.length;
+            var depth = depthOf(root, byId || {}) + (rule.typeKey ? 1 : 0);
+            if (score > bestScore || (score === bestScore && depth > bestDepth)) {
+                best = rule;
+                bestScore = score;
+                bestDepth = depth;
+            }
+        });
+        return best;
+    }
+
+    function fireControlChange(control) {
+        try {
+            if (window.AJS && AJS.$) {
+                AJS.$(control).trigger('change');
+                return;
+            }
+        } catch (ignore) {}
+        try {
+            control.dispatchEvent(new Event('change', { bubbles: true }));
+            control.dispatchEvent(new Event('input', { bubbles: true }));
+        } catch (error) {
+            try {
+                var typed = document.createEvent('Event');
+                typed.initEvent('change', true, true);
+                control.dispatchEvent(typed);
+            } catch (ignore) {}
+        }
+    }
+
+    function controlIsEmpty(control) {
+        var tag = control.tagName ? control.tagName.toLowerCase() : '';
+        if (tag === 'select') {
+            if (!control.options || control.selectedIndex < 0) return true;
+            var chosen = control.options[control.selectedIndex];
+            return blankChoice(chosen ? chosen.text : '', control.value || '');
+        }
+        var type = (control.type || '').toLowerCase();
+        if (type === 'radio' || type === 'checkbox') return !control.checked;
+        return blankChoice(control.value, control.value);
+    }
+
+    function fillSelectOption(select, optionText) {
+        var want = norm(optionText);
+        if (!want || !select.options) return false;
+        var i;
+        for (i = 0; i < select.options.length; i++) {
+            var opt = select.options[i];
+            if (norm(opt.text) === want || norm(opt.value) === want) {
+                if (select.selectedIndex === i) return false;
+                select.selectedIndex = i;
+                select.value = opt.value;
+                fireControlChange(select);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function fillFormCondition(form, condition) {
+        if (!form || !condition) return false;
+        var field = tidy(condition.field);
+        var option = condition.option || '';
+        if (!field || !norm(option)) return false;
+        var controls = form.querySelectorAll('select, input, textarea');
+        var i;
+        var changed = false;
+        for (i = 0; i < controls.length; i++) {
+            var control = controls[i];
+            var tag = control.tagName ? control.tagName.toLowerCase() : '';
+            if (insidePicker(control) || control.getAttribute('data-asset-tree') === '1') continue;
+            if (tag !== 'select' && insideSelect2(control)) continue;
+            var answer = answerOf(control, control.value || '', control.value || '');
+            answer.label = fieldCaption(control);
+            if (!sameName(condition.field, answer)) continue;
+            if (tag === 'select') {
+                if (!controlIsEmpty(control)) {
+                    // Already filled — only skip if it already matches.
+                    var cur = control.options && control.selectedIndex >= 0 ? control.options[control.selectedIndex] : null;
+                    if (cur && sameOption(option, { text: cur.text || '', value: control.value || '' })) return false;
+                    return false;
+                }
+                if (fillSelectOption(control, option)) changed = true;
+                return changed;
+            }
+            var type = (control.type || '').toLowerCase();
+            if (type === 'radio' || type === 'checkbox') {
+                var choice = captionFor(control) || control.value || '';
+                if (!sameOption(option, { text: choice, value: control.value || '' })) continue;
+                if (control.checked) return false;
+                control.checked = true;
+                fireControlChange(control);
+                return true;
+            }
+            if (type === 'hidden' || type === 'password' || type === 'file' || type === 'submit' || type === 'button') continue;
+            if (!controlIsEmpty(control)) return false;
+            control.value = option;
+            fireControlChange(control);
+            return true;
+        }
+        return changed;
+    }
+
+    function applyReverseConditions(picker, rule) {
+        if (!picker || !rule || !rule.conditions || !rule.conditions.length) return false;
+        var form = formOf(picker);
+        var changed = false;
+        var i;
+        for (i = 0; i < rule.conditions.length; i++) {
+            if (fillFormCondition(form, rule.conditions[i])) changed = true;
+        }
+        return changed;
+    }
+
     function typeGroupId(nodes, placeId, typeKey) {
         if (!placeId || !typeKey) return null;
         var byId = indexOf(nodes);
@@ -785,7 +935,18 @@
         function applyPortal(force) {
             if (!nodesReady || !rulesReady || !pickLayoutReady) return;
             var pinned = presetAssetId();
-            if (pinned && byId[parseInt(pinned, 10)] && !hidden.value) commitValue(pinned);
+            // Always apply card/deep-link pin to the field value, even if the node is not
+            // yet in the picker list (permissions/rules); form + intake still need the id.
+            if (pinned && !hidden.value) commitValue(pinned);
+            // From profile/card create: fill request fields from the reverse portal rule once.
+            if (pinned && rules.length && picker.getAttribute('data-rule-filled') !== '1') {
+                var reverse = ruleForAsset(rules, parseInt(pinned, 10), byId);
+                if (reverse && applyReverseConditions(picker, reverse)) {
+                    picker.setAttribute('data-rule-filled', '1');
+                } else if (reverse) {
+                    picker.setAttribute('data-rule-filled', '1');
+                }
+            }
             var locked = rules.length > 0;
             var rule = locked ? chooseRule(rules, readAnswers(picker), byId) : null;
             var rootId = rule ? rule.assetId : null;
@@ -2438,7 +2599,11 @@
             var showDetails = details.childNodes.length > 1;
             if (card.photo) {
                 var row = el('div', 'asset-tree-portal-detail-row');
-                if (showDetails) row.appendChild(details);
+                var main = el('div', 'asset-tree-portal-detail-main');
+                while (details.childNodes.length > 1) {
+                    main.appendChild(details.childNodes[1]);
+                }
+                if (main.childNodes.length) row.appendChild(main);
                 var frame = el('div', 'asset-tree-portal-photo-frame');
                 var picture = el('img', 'asset-tree-portal-photo');
                 picture.alt = '';
@@ -2448,13 +2613,16 @@
                 });
                 frame.appendChild(picture);
                 row.appendChild(frame);
-                body.appendChild(row);
+                details.appendChild(row);
+                body.appendChild(details);
             } else if (showDetails) {
                 body.appendChild(details);
             }
             var people = portalSection('Люди');
-            people.appendChild(portalPerson('МОЛ', card.custodian));
-            people.appendChild(portalPerson('Кому выдано', card.issued));
+            var peopleGrid = el('div', 'asset-tree-portal-people-grid');
+            peopleGrid.appendChild(portalPerson('МОЛ', card.custodian));
+            peopleGrid.appendChild(portalPerson('Кому выдано', card.issued));
+            people.appendChild(peopleGrid);
             people.appendChild(portalShareBlock(card));
             body.appendChild(people);
             body.appendChild(portalFiles(card));
@@ -2671,6 +2839,14 @@
         return field;
     }
 
+    function portalHtmlEscape(value) {
+        return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     function portalPlain(node) {
         var text = '';
         function walk(current) {
@@ -2679,7 +2855,7 @@
                 if (child.nodeType === 3) text += child.nodeValue;
                 else if (child.nodeType === 1) {
                     var name = child.tagName.toLowerCase();
-                    if ((name === 'br' || name === 'p' || name === 'div') && text && text.charAt(text.length - 1) !== '\n') text += '\n';
+                    if ((name === 'br' || name === 'p' || name === 'div' || name === 'li' || name === 'h2' || name === 'h3' || name === 'tr') && text && text.charAt(text.length - 1) !== '\n') text += '\n';
                     walk(child);
                 }
                 child = child.nextSibling;
@@ -2689,81 +2865,308 @@
         return text.replace(/^\s+|\s+$/g, '');
     }
 
-    function portalComposer(placeholder) {
-        var box = el('div', 'asset-tree-jira-editor');
-        var bar = el('div', 'asset-tree-jira-bar');
-        var visual = el('div', 'asset-tree-jira-visual is-empty');
+    function portalEditorEmpty(node) {
+        if (!node) return true;
+        if (portalPlain(node)) return false;
+        // Lists / tables / images count as content even before typing text.
+        if (node.querySelector && node.querySelector('ul, ol, table, img, pre, blockquote, hr')) return false;
+        var html = String(node.innerHTML || '')
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .replace(/<br\s*\/?>/gi, '')
+            .replace(/&nbsp;|&#160;/gi, ' ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/[\u200B\uFEFF]/g, '')
+            .replace(/\s+/g, '');
+        return !html;
+    }
+
+    function portalSerialize(node) {
+        var html = '';
+        var child = node.firstChild;
+        while (child) {
+            if (child.nodeType === 3) html += portalHtmlEscape(child.nodeValue);
+            else if (child.nodeType === 1) {
+                var name = child.tagName.toLowerCase();
+                var inner = portalSerialize(child);
+                if (name === 'br') html += '<br>';
+                else if (name === 'b' || name === 'strong') html += '<strong>' + inner + '</strong>';
+                else if (name === 'i' || name === 'em') html += '<em>' + inner + '</em>';
+                else if (name === 'u') html += '<u>' + inner + '</u>';
+                else if (name === 'ul' || name === 'ol' || name === 'li' || name === 'h2' || name === 'h3' || name === 'p'
+                    || name === 'table' || name === 'thead' || name === 'tbody' || name === 'tr' || name === 'th' || name === 'td') {
+                    html += '<' + name + '>' + inner + '</' + name + '>';
+                } else if (name === 'div') html += '<p>' + inner + '</p>';
+                else if (name === 'a') {
+                    var href = child.getAttribute('href') || '';
+                    if (/^(https?:|mailto:)/i.test(href)) html += '<a href="' + portalHtmlEscape(href) + '">' + inner + '</a>';
+                    else html += inner;
+                } else if (name === 'img') {
+                    var src = child.getAttribute('src') || '';
+                    if (/^(https?:\/\/|\/rest\/asset-tree\/|\/plugins\/servlet\/asset-tree-file)/i.test(src)) {
+                        html += '<img src="' + portalHtmlEscape(src) + '">';
+                    }
+                } else if (name === 'font' || name === 'span') {
+                    var style = '';
+                    var color = name === 'font' ? (child.getAttribute('color') || '') : '';
+                    if (!color) {
+                        var found = /color\s*:\s*(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i.exec(child.getAttribute('style') || '');
+                        if (found) color = found[1].replace(/\s+/g, '');
+                    }
+                    if (/^#[0-9a-f]{3,8}$/i.test(color) || /^rgb\(\d{1,3},\d{1,3},\d{1,3}\)$/i.test(color)) style += 'color:' + color + ';';
+                    var font = /font-family\s*:\s*([^;]+)/i.exec(child.getAttribute('style') || '');
+                    if (font) {
+                        var family = font[1].replace(/['"]/g, '').trim().toLowerCase();
+                        if (/^(arial|helvetica|georgia|times new roman|courier new|verdana|tahoma|segoe ui|sans-serif|serif|monospace)$/.test(family)) {
+                            style += 'font-family:' + family + ';';
+                        }
+                    }
+                    html += style ? ('<span style="' + style + '">' + inner + '</span>') : inner;
+                } else html += inner;
+            }
+            child = child.nextSibling;
+        }
+        return html;
+    }
+
+    function portalAppendHtml(parent, html) {
+        var raw = String(html || '');
+        if (raw.indexOf('<') < 0) {
+            raw.split('\n').forEach(function (line, index) {
+                if (index) parent.appendChild(document.createElement('br'));
+                parent.appendChild(document.createTextNode(line));
+            });
+            return;
+        }
+        var parsed = new DOMParser().parseFromString('<div>' + raw + '</div>', 'text/html');
+        var source = parsed.body && parsed.body.firstChild;
+        function copy(from, to) {
+            var node = from.firstChild;
+            while (node) {
+                if (node.nodeType === 3) to.appendChild(document.createTextNode(node.nodeValue || ''));
+                else if (node.nodeType === 1) {
+                    var name = node.tagName.toLowerCase();
+                    var next = null;
+                    if (name === 'br') next = document.createElement('br');
+                    else if (name === 'strong' || name === 'b' || name === 'em' || name === 'i' || name === 'u'
+                        || name === 'ul' || name === 'ol' || name === 'li' || name === 'p' || name === 'h2' || name === 'h3'
+                        || name === 'table' || name === 'thead' || name === 'tbody' || name === 'tr' || name === 'th' || name === 'td') {
+                        next = document.createElement(name === 'b' ? 'strong' : (name === 'i' ? 'em' : name));
+                    } else if (name === 'a') {
+                        var href = node.getAttribute('href') || '';
+                        if (/^(https?:|mailto:)/i.test(href)) {
+                            next = document.createElement('a');
+                            next.setAttribute('href', href);
+                            next.setAttribute('rel', 'nofollow');
+                            next.setAttribute('target', '_blank');
+                        }
+                    } else if (name === 'img') {
+                        var src = node.getAttribute('src') || '';
+                        if (/^(https?:\/\/|\/rest\/asset-tree\/|\/plugins\/servlet\/asset-tree-file)/i.test(src)) {
+                            next = document.createElement('img');
+                            next.setAttribute('src', src);
+                            next.alt = '';
+                            next.className = 'asset-tree-portal-comment-img';
+                        }
+                    } else if (name === 'span') {
+                        var style = node.getAttribute('style') || '';
+                        var color = /color\s*:\s*(#[0-9a-f]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i.exec(style);
+                        var font = /font-family\s*:\s*([^;]+)/i.exec(style);
+                        if (color || font) {
+                            next = document.createElement('span');
+                            if (color) next.style.color = color[1].replace(/\s+/g, '');
+                            if (font) next.style.fontFamily = font[1].replace(/['"]/g, '').trim();
+                        }
+                    }
+                    if (next) {
+                        if (name !== 'br' && name !== 'img') copy(node, next);
+                        to.appendChild(next);
+                    } else copy(node, to);
+                }
+                node = node.nextSibling;
+            }
+        }
+        if (source) copy(source, parent);
+    }
+
+    function portalComposer(placeholder, options) {
+        options = options || {};
+        var box = el('div', 'asset-tree-portal-note is-rich');
+        var bar = el('div', 'asset-tree-portal-note-bar');
+        var visual = el('div', 'asset-tree-portal-note-visual is-empty');
         visual.contentEditable = 'true';
-        visual.setAttribute('data-placeholder', placeholder);
-        var source = el('textarea', 'asset-tree-jira-source');
-        source.hidden = true;
-        var textMode = false;
+        visual.setAttribute('role', 'textbox');
+        visual.setAttribute('aria-multiline', 'true');
+        var hint = el('div', 'asset-tree-portal-note-hint', placeholder || 'Напишите комментарий…');
+        function markEmpty() {
+            var empty = portalEditorEmpty(visual);
+            if (empty) visual.classList.add('is-empty');
+            else visual.classList.remove('is-empty');
+            hint.hidden = !empty;
+        }
         function command(name, value) {
-            if (textMode) return;
             visual.focus();
             try { document.execCommand(name, false, value || null); } catch (ignore) {}
-            if (portalPlain(visual)) visual.classList.remove('is-empty');
-            else visual.classList.add('is-empty');
+            markEmpty();
         }
-        function tool(label, action) {
-            var node = el('button', 'asset-tree-jira-tool', label);
+        function tool(label, title, action) {
+            var node = el('button', 'asset-tree-portal-note-tool', label);
             node.type = 'button';
+            node.title = title;
+            node.setAttribute('aria-label', title);
             node.addEventListener('mousedown', function (event) { event.preventDefault(); });
             node.addEventListener('click', function (event) {
                 event.preventDefault();
                 action();
             });
             bar.appendChild(node);
+            return node;
         }
-        tool('B', function () { command('bold'); });
-        tool('I', function () { command('italic'); });
-        tool('U', function () { command('underline'); });
-        tool('•', function () { command('insertUnorderedList'); });
-        tool('1.', function () { command('insertOrderedList'); });
-        box.appendChild(bar);
-        box.appendChild(visual);
-        box.appendChild(source);
-        var foot = el('div', 'asset-tree-jira-foot');
-        var tabs = el('div', 'asset-tree-jira-tabs');
-        var visualTab = el('button', 'asset-tree-jira-tab is-on', 'Визуальный');
-        var textTab = el('button', 'asset-tree-jira-tab', 'Текст');
-        visualTab.type = 'button';
-        textTab.type = 'button';
-        visualTab.addEventListener('click', function () {
-            if (!textMode) return;
-            textMode = false;
-            visual.innerHTML = '';
-            String(source.value || '').split('\n').forEach(function (line, index) {
-                if (index) visual.appendChild(document.createElement('br'));
-                visual.appendChild(document.createTextNode(line));
+        function iconTool(path, title, action) {
+            var node = el('button', 'asset-tree-portal-note-tool is-icon');
+            node.type = 'button';
+            node.title = title;
+            node.setAttribute('aria-label', title);
+            node.appendChild(portalGlyph(path));
+            node.addEventListener('mousedown', function (event) { event.preventDefault(); });
+            node.addEventListener('click', function (event) {
+                event.preventDefault();
+                action();
             });
-            source.hidden = true;
-            visual.hidden = false;
-            visualTab.classList.add('is-on');
-            textTab.classList.remove('is-on');
+            bar.appendChild(node);
+            return node;
+        }
+        var style = document.createElement('select');
+        style.className = 'asset-tree-portal-note-select is-style';
+        style.title = 'Стиль абзаца';
+        style.setAttribute('aria-label', 'Стиль абзаца');
+        [['p', 'Обычный текст'], ['h2', 'Крупный заголовок'], ['h3', 'Подзаголовок']].forEach(function (pair) {
+            var option = document.createElement('option');
+            option.value = pair[0];
+            option.textContent = pair[1];
+            style.appendChild(option);
         });
-        textTab.addEventListener('click', function () {
-            if (textMode) return;
-            textMode = true;
-            source.value = portalPlain(visual);
-            visual.hidden = true;
-            source.hidden = false;
-            textTab.classList.add('is-on');
-            visualTab.classList.remove('is-on');
+        style.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        style.addEventListener('change', function () {
+            command('formatBlock', style.value === 'p' ? 'p' : style.value);
+            style.value = 'p';
         });
-        tabs.appendChild(visualTab);
-        tabs.appendChild(textTab);
-        var actions = el('div', 'asset-tree-jira-actions');
-        foot.appendChild(tabs);
-        foot.appendChild(actions);
-        box.appendChild(foot);
+        bar.appendChild(style);
+        var font = document.createElement('select');
+        font.className = 'asset-tree-portal-note-select is-font';
+        font.title = 'Шрифт текста';
+        font.setAttribute('aria-label', 'Шрифт текста');
+        [
+            ['', 'Шрифт текста'],
+            ['Arial', 'Arial — без засечек'],
+            ['Verdana', 'Verdana — экранный'],
+            ['Georgia', 'Georgia — с засечками'],
+            ['Times New Roman', 'Times — книжный'],
+            ['Courier New', 'Courier — моноширинный']
+        ].forEach(function (pair) {
+            var option = document.createElement('option');
+            option.value = pair[0];
+            option.textContent = pair[1];
+            font.appendChild(option);
+        });
+        font.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        font.addEventListener('change', function () {
+            if (font.value) command('fontName', font.value);
+            font.selectedIndex = 0;
+        });
+        bar.appendChild(font);
+        tool('B', 'Жирный', function () { command('bold'); });
+        tool('I', 'Курсив', function () { command('italic'); });
+        tool('U', 'Подчёркнутый', function () { command('underline'); });
+        var color = document.createElement('input');
+        color.type = 'color';
+        color.className = 'asset-tree-portal-note-color';
+        color.value = '#172b4d';
+        color.title = 'Цвет текста';
+        color.setAttribute('aria-label', 'Цвет текста');
+        color.addEventListener('mousedown', function (event) { event.stopPropagation(); });
+        color.addEventListener('change', function () { command('foreColor', color.value); });
+        bar.appendChild(color);
+        iconTool('M8 6h8M8 12h8M8 18h5', 'Маркированный список', function () { command('insertUnorderedList'); });
+        iconTool('M10 6h10M10 12h10M10 18h10M4 6h1M4 12h1M4 18h1', 'Нумерованный список', function () { command('insertOrderedList'); });
+        iconTool('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71', 'Вставить ссылку', function () {
+            var href = window.prompt('Адрес ссылки', 'https://');
+            if (!href || !/^(https?:|mailto:)/i.test(href)) return;
+            command('createLink', href);
+        });
+        iconTool('M4 6h16v12H4zM4 10h16M10 6v12', 'Вставить таблицу', function () {
+            command('insertHTML', '<table><tbody><tr><td> </td><td> </td></tr><tr><td> </td><td> </td></tr></tbody></table><p></p>');
+        });
+        if (options.assetId) {
+            var pick = el('input');
+            pick.type = 'file';
+            pick.accept = 'image/*';
+            pick.hidden = true;
+            function uploadImage(file) {
+                if (!file) return;
+                var data = new FormData();
+                data.append('file', file, file.name || 'image.png');
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', contextPath() + '/plugins/servlet/asset-tree-file?assetId=' + options.assetId + '&portal=1', true);
+                xhr.setRequestHeader('Accept', 'application/json');
+                xhr.setRequestHeader('X-Atlassian-Token', 'no-check');
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4) return;
+                    if (xhr.status < 200 || xhr.status >= 300) return;
+                    var payload = null;
+                    try { payload = JSON.parse(xhr.responseText); } catch (ignore) {}
+                    var id = payload && (payload.id || (payload.file && payload.file.id));
+                    if (!id) return;
+                    command('insertHTML', '<p><img src="' + portalHtmlEscape(portalFileUrl(id, '&inline=1')) + '"></p><p></p>');
+                };
+                xhr.send(data);
+            }
+            pick.addEventListener('change', function () {
+                var file = pick.files && pick.files[0];
+                pick.value = '';
+                uploadImage(file);
+            });
+            box.appendChild(pick);
+            iconTool('M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM8 14l2.2-2.8L13 14l2-2.5L18 15M9 10.5a1 1 0 1 0 0.01 0', 'Вставить картинку', function () { pick.click(); });
+            options._uploadImage = uploadImage;
+        }
+        var editor = el('div', 'asset-tree-portal-note-editor');
+        visual.addEventListener('input', markEmpty);
+        visual.addEventListener('keyup', markEmpty);
+        visual.addEventListener('focus', markEmpty);
+        visual.addEventListener('blur', markEmpty);
+        visual.addEventListener('paste', function (event) {
+            var items = event.clipboardData && event.clipboardData.items;
+            if (!items || !options._uploadImage) return;
+            var index;
+            for (index = 0; index < items.length; index++) {
+                if (items[index].kind !== 'file' || (items[index].type || '').indexOf('image/') !== 0) continue;
+                var file = items[index].getAsFile();
+                if (!file) continue;
+                event.preventDefault();
+                options._uploadImage(file);
+                return;
+            }
+        });
+        markEmpty();
+        editor.appendChild(hint);
+        editor.appendChild(visual);
+        var field = el('div', 'asset-tree-portal-note-field');
+        field.appendChild(bar);
+        field.appendChild(editor);
+        var actions = el('div', 'asset-tree-portal-note-actions');
+        box.appendChild(field);
+        box.appendChild(actions);
         return {
             root: box,
-            foot: foot,
+            foot: actions,
             actions: actions,
             read: function () {
-                if (textMode) return String(source.value || '').replace(/^\s+|\s+$/g, '');
-                return portalPlain(visual);
+                if (portalEditorEmpty(visual)) return '';
+                return portalSerialize(visual).replace(/^\s+|\s+$/g, '');
+            },
+            clear: function () {
+                visual.innerHTML = '';
+                markEmpty();
             },
             focus: function () { visual.focus(); }
         };
@@ -2771,37 +3174,44 @@
 
     function portalFiles(card) {
         var section = portalSection('Вложения');
+        section.classList.add('is-files');
         var shown = (card.files || []).filter(function (file) { return file && !file.slot; });
-        shown.forEach(function (file) {
-            var row = el('div', 'asset-tree-portal-file');
-            var kind = String(file.fileName || '').split('.').pop().toLowerCase();
-            var icon = el('button', 'asset-tree-portal-file-icon is-' + kind, (kind || 'file').slice(0, 4).toUpperCase());
-            icon.type = 'button';
-            icon.addEventListener('click', function () { openPortalPreview(file, shown); });
-            row.appendChild(icon);
-            var name = el('button', 'asset-tree-portal-file-name', file.fileName || '');
-            name.type = 'button';
-            name.addEventListener('click', function () { openPortalPreview(file, shown); });
-            row.appendChild(name);
-            if (file.size) row.appendChild(el('span', 'asset-tree-portal-file-meta', portalSize(file.size)));
-            var remove = el('button', 'asset-tree-portal-file-remove', '\u00d7');
-            remove.type = 'button';
-            remove.title = 'Удалить';
-            remove.setAttribute('aria-label', 'Удалить');
-            remove.addEventListener('click', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!window.confirm('Удалить вложение «' + (file.fileName || '') + '»?')) return;
-                sendJson('DELETE', '/portal/assets/' + card.id + '/files/' + file.id, null, function (status, payload) {
-                    if (status >= 200 && status < 300) openPortalCard(card.id);
-                    else window.alert((payload && payload.message) || 'Не удалось удалить файл');
+        if (shown.length) {
+            var list = el('div', 'asset-tree-portal-file-list');
+            shown.forEach(function (file) {
+                var row = el('div', 'asset-tree-portal-file');
+                var kind = String(file.fileName || '').split('.').pop().toLowerCase();
+                var icon = el('button', 'asset-tree-portal-file-icon is-' + kind, (kind || 'file').slice(0, 4).toUpperCase());
+                icon.type = 'button';
+                icon.addEventListener('click', function () { openPortalPreview(file, shown); });
+                row.appendChild(icon);
+                var name = el('button', 'asset-tree-portal-file-name', file.fileName || '');
+                name.type = 'button';
+                name.addEventListener('click', function () { openPortalPreview(file, shown); });
+                row.appendChild(name);
+                if (file.size) row.appendChild(el('span', 'asset-tree-portal-file-meta', portalSize(file.size)));
+                var remove = el('button', 'asset-tree-portal-file-remove', '\u00d7');
+                remove.type = 'button';
+                remove.title = 'Удалить';
+                remove.setAttribute('aria-label', 'Удалить');
+                remove.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!window.confirm('Удалить вложение «' + (file.fileName || '') + '»?')) return;
+                    sendJson('DELETE', '/portal/assets/' + card.id + '/files/' + file.id, null, function (status, payload) {
+                        if (status >= 200 && status < 300) openPortalCard(card.id);
+                        else window.alert((payload && payload.message) || 'Не удалось удалить файл');
+                    });
                 });
+                row.appendChild(remove);
+                list.appendChild(row);
             });
-            row.appendChild(remove);
-            section.appendChild(row);
-        });
-        var drop = el('button', 'asset-tree-portal-drop', 'Добавить вложения');
+            section.appendChild(list);
+        }
+        var drop = el('button', 'asset-tree-portal-drop-zone');
         drop.type = 'button';
+        drop.appendChild(portalGlyph('M12 16V8M8 11l4-4 4 4M6 20h12'));
+        drop.appendChild(el('span', null, 'Добавить вложения'));
         drop.addEventListener('click', function () { openPortalAttach(card); });
         section.appendChild(drop);
         return section;
@@ -2867,7 +3277,7 @@
             for (index = 0; index < files.length; index++) queued.push(files[index]);
             paint();
         });
-        var composer = portalComposer('Комментарий к вложениям (необязательно)');
+        var composer = portalComposer('Комментарий к вложениям (необязательно)', { assetId: card.id });
         function close() {
             if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
@@ -2952,20 +3362,53 @@
         return (size / 1048576).toFixed(1) + ' MB';
     }
 
+    function portalWhen(raw) {
+        var text = String(raw || '').trim();
+        if (!text) return '';
+        var stamp = Date.parse(text);
+        if (!isFinite(stamp)) return text;
+        var then = new Date(stamp);
+        var now = new Date();
+        var sec = Math.max(0, Math.floor((now.getTime() - then.getTime()) / 1000));
+        if (sec < 60) return 'только что';
+        if (sec < 3600) return Math.floor(sec / 60) + ' мин назад';
+        if (sec < 86400) return Math.floor(sec / 3600) + ' ч назад';
+        if (sec < 604800) return Math.floor(sec / 86400) + ' дн назад';
+        var day = then.getDate();
+        var month = then.getMonth() + 1;
+        var year = then.getFullYear();
+        return (day < 10 ? '0' : '') + day + '.' + (month < 10 ? '0' : '') + month + '.' + year;
+    }
+
     function portalComments(card) {
         var section = portalSection('Комментарии');
-        (card.comments || []).forEach(function (comment) {
-            var note = el('div', 'asset-tree-portal-comment');
+        section.classList.add('is-comments');
+        var feed = el('div', 'asset-tree-portal-comment-feed');
+        var list = card.comments || [];
+        if (!list.length) {
+            feed.appendChild(el('p', 'asset-tree-portal-comment-empty', 'Пока нет комментариев'));
+        }
+        list.forEach(function (comment) {
+            var note = el('article', 'asset-tree-portal-comment');
             note.appendChild(portalAvatar(comment.author));
-            var text = el('div');
-            var author = comment.author && comment.author.displayName ? comment.author.displayName : '';
-            text.appendChild(el('strong', null, author));
-            text.appendChild(el('p', null, comment.body || ''));
-            note.appendChild(text);
-            section.appendChild(note);
+            var main = el('div', 'asset-tree-portal-comment-main');
+            var head = el('header', 'asset-tree-portal-comment-head');
+            var author = comment.author && comment.author.displayName ? comment.author.displayName : 'Участник';
+            head.appendChild(el('span', 'asset-tree-portal-comment-author', author));
+            var when = portalWhen(comment.created);
+            if (when) head.appendChild(el('time', 'asset-tree-portal-comment-time', when));
+            main.appendChild(head);
+            var body = el('div', 'asset-tree-portal-comment-body');
+            if ((comment.body || '').trim()) portalAppendHtml(body, comment.body);
+            else body.appendChild(document.createTextNode('—'));
+            main.appendChild(body);
+            note.appendChild(main);
+            feed.appendChild(note);
         });
-        var composer = portalComposer('Напишите комментарий…');
-        var submit = el('button', 'asset-tree-btn primary', 'Отправить');
+        section.appendChild(feed);
+        var write = el('div', 'asset-tree-portal-comment-write is-stack');
+        var composer = portalComposer('Напишите комментарий…', { assetId: card.id });
+        var submit = el('button', 'asset-tree-portal-send is-wide', 'Отправить');
         submit.type = 'button';
         submit.addEventListener('click', function () {
             var text = composer.read();
@@ -2980,7 +3423,8 @@
             });
         });
         composer.actions.appendChild(submit);
-        section.appendChild(composer.root);
+        write.appendChild(composer.root);
+        section.appendChild(write);
         return section;
     }
 
@@ -3091,7 +3535,9 @@
                 id: id,
                 projectKey: card.projectKey || '',
                 name: card.name || '',
-                objectKey: card.objectKey || ''
+                objectKey: card.objectKey || '',
+                intent: true,
+                at: Date.now()
             }));
         } catch (error) {}
         document.cookie = 'assethub-portal-asset=' + encodeURIComponent(id) + '; path=/; max-age=7200; SameSite=Lax';
@@ -3154,18 +3600,39 @@
         });
     }
 
+    function intentAssetId() {
+        try {
+            var raw = sessionStorage.getItem('asset-tree-portal-asset');
+            if (!raw) return '';
+            var stored = JSON.parse(raw);
+            if (!stored || !stored.intent || !stored.id || !/^\d+$/.test(String(stored.id))) return '';
+            var age = Date.now() - (stored.at || 0);
+            // Keep card→request intent for two hours (same as cookie max-age).
+            if (stored.at && age > 7200000) return '';
+            return String(stored.id);
+        } catch (error) {
+            return '';
+        }
+    }
+
     function presetAssetId() {
-        // Only honor an explicit ?asset= deep link. Do not restore the last pick after
-        // refresh or when opening another request type.
+        // Prefer ?asset= deep link. Also keep an explicit intent from "Create request"
+        // on a portal card — JSM often drops the query string when picking a request type.
         if (/\/portal\/\d+\/[A-Z][A-Z0-9_]*-\d+/.test(location.pathname || '')) return '';
         var urlMatch = /(?:\?|&)asset=(\d+)/.exec(location.search || '');
         var urlId = urlMatch ? urlMatch[1] : '';
-        if (!urlId || !/^\d+$/.test(urlId)) return '';
-        return urlId;
+        if (urlId && /^\d+$/.test(urlId)) return urlId;
+        return intentAssetId();
     }
 
     function forgetStickyAsset() {
         if (/(?:\?|&)asset=\d+/.test(location.search || '')) return;
+        if (intentAssetId()) {
+            // Keep cookie in sync with the card intent while the create form is open.
+            var keep = intentAssetId();
+            document.cookie = 'assethub-portal-asset=' + encodeURIComponent(keep) + '; path=/; max-age=7200; SameSite=Lax';
+            return;
+        }
         document.cookie = 'assethub-portal-asset=; path=/; max-age=0';
         try { sessionStorage.removeItem('asset-tree-portal-asset'); } catch (error) {}
         if (holdPortalChoice.sent) holdPortalChoice.sent = '';

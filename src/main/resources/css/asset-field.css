@@ -1139,11 +1139,13 @@ button.asset-tree-portal-mine-fold:hover {
 .asset-tree-portal-sheet {
     display: flex;
     flex-direction: column;
-    width: min(840px, 100%);
-    max-height: calc(100vh - 80px);
-    border-radius: 3px;
+    width: min(780px, 100%);
+    max-width: 100%;
+    max-height: calc(100vh - 64px);
+    border: 1px solid #dfe1e6;
+    border-radius: 6px;
     background: #fff;
-    box-shadow: 0 8px 16px rgba(9, 30, 66, 0.25);
+    box-shadow: 0 16px 40px rgba(9, 30, 66, 0.22);
     overflow: hidden;
 }
 
@@ -1154,12 +1156,13 @@ button.asset-tree-portal-mine-fold:hover {
 
 .asset-tree-portal-sheet-head {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 16px 16px 20px;
-    border-bottom: 1px solid #ebecf0;
-    background: #fff;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px 20px 18px;
+    border-bottom: 1px solid #d6e6ff;
+    background: #f0f6ff;
     color: #172b4d;
+    min-width: 0;
 }
 
 .asset-tree-portal-head-actions {
@@ -1184,9 +1187,11 @@ button.asset-tree-portal-mine-fold:hover {
 .asset-tree-portal-sheet-titles h2 {
     margin: 0;
     color: #172b4d;
-    font-size: 20px;
-    font-weight: 500;
-    line-height: 1.25;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .asset-tree-portal-sheet-meta {
@@ -1194,15 +1199,17 @@ button.asset-tree-portal-mine-fold:hover {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 8px;
     color: #6b778c;
     font-size: 12px;
 }
 
 .asset-tree-portal-sheet-head .asset-tree-portal-mine-icon {
-    width: 40px;
-    height: 40px;
-    flex: 0 0 40px;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 50%;
+    margin-top: 2px;
 }
 
 button.asset-tree-portal-close {
@@ -1223,7 +1230,7 @@ button.asset-tree-portal-close {
 }
 
 button.asset-tree-portal-close:hover {
-    background: #f4f5f7 !important;
+    background: #ebecf0 !important;
     color: #172b4d !important;
 }
 
@@ -1233,39 +1240,84 @@ button.asset-tree-portal-close:hover {
 }
 
 .asset-tree-portal-sheet-body {
-    overflow: auto;
-    padding: 4px 20px 20px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 16px 20px 24px;
+    background: #f4f5f7;
+    min-width: 0;
 }
 
 .asset-tree-portal-section {
-    margin: 0;
-    padding: 16px 0;
-    border-bottom: 1px solid #ebecf0;
+    margin: 12px 0 0;
+    padding: 16px 16px 14px;
+    border: 1px solid #ebecf0;
+    border-radius: 6px;
+    background: #fff;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.asset-tree-portal-section:first-child {
+    margin-top: 0;
 }
 
 .asset-tree-portal-section:last-child {
-    border-bottom: 0;
+    margin-bottom: 0;
 }
 
 .asset-tree-portal-section h3 {
-    margin: 0 0 12px;
-    color: #6b778c;
+    margin: 0 0 14px;
+    color: #5e6c84;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
+}
+
+.asset-tree-portal-people-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 640px) {
+    .asset-tree-portal-people-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .asset-tree-portal-detail-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 220px;
-    gap: 16px 24px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 220px);
+    gap: 12px 16px;
+    align-items: center;
+    margin-top: 10px;
+    min-width: 0;
+}
+
+.asset-tree-portal-detail-main {
+    min-width: 0;
+}
+
+.asset-tree-portal-detail-row > .asset-tree-portal-photo-frame {
+    align-self: center;
+    width: 100%;
+    max-width: 220px;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    overflow: hidden;
+    line-height: 0;
 }
 
 .asset-tree-portal-photo-frame {
     width: 100%;
-    max-width: 240px;
+    max-width: 220px;
     line-height: 0;
     background: transparent;
 }
@@ -1273,8 +1325,10 @@ button.asset-tree-portal-close:hover {
 .asset-tree-portal-photo {
     display: block;
     width: 100%;
-    max-width: 240px;
+    max-width: 100%;
     height: auto;
+    vertical-align: top;
+    object-fit: cover;
     background: transparent;
 }
 
@@ -1541,6 +1595,45 @@ button.asset-tree-portal-drop input {
     color: #0052cc;
 }
 
+.asset-tree-portal-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 12px;
+}
+
+button.asset-tree-portal-drop-zone {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100% !important;
+    min-height: 88px !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    border: 2px dashed #b3d4ff !important;
+    border-radius: 6px !important;
+    background: #f7fbff !important;
+    color: #0052cc !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+button.asset-tree-portal-drop-zone:hover {
+    border-color: #4c9aff !important;
+    background: #e9f2ff !important;
+}
+
+button.asset-tree-portal-drop-zone svg {
+    width: 28px;
+    height: 28px;
+}
+
 .asset-tree-portal-share-tools {
     margin-top: 8px;
 }
@@ -1549,18 +1642,21 @@ button.asset-tree-portal-drop input {
     display: block;
     width: 100%;
     box-sizing: border-box;
-    height: 32px;
+    height: 36px;
     margin: 8px 0 0;
-    padding: 0 8px;
-    border: 2px solid #dfe1e6;
-    border-radius: 3px;
-    background: #fff;
+    padding: 0 12px;
+    border: 1px solid #dfe1e6;
+    border-radius: 4px;
+    background: #fafbfc;
     color: #172b4d;
     font: inherit;
+    transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
 
 .asset-tree-portal-share-tools input[type="search"]:focus {
     border-color: #4c9aff;
+    background: #fff;
+    box-shadow: 0 0 0 2px rgba(76, 154, 255, 0.25);
     outline: none;
 }
 
@@ -1581,14 +1677,341 @@ button.asset-tree-portal-drop input {
     background: #deebff;
 }
 
-.asset-tree-portal-comment {
-    display: flex;
-    gap: 10px;
-    margin: 0 0 12px;
+.asset-tree-portal-section.is-comments {
+    background: #fff;
 }
 
-.asset-tree-portal-comment p {
-    margin: 2px 0 0;
+.asset-tree-portal-comment-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0 0 14px;
+}
+
+.asset-tree-portal-comment-empty {
+    margin: 0 0 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #6b778c;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.asset-tree-portal-comment {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid #ebecf0;
+    border-radius: 6px;
+    background: #f7f8fa;
+}
+
+.asset-tree-portal-comment:last-child {
+    margin-bottom: 0;
+}
+
+.asset-tree-portal-comment .asset-tree-portal-avatar,
+.asset-tree-portal-comment img.asset-tree-portal-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    margin-top: 2px;
+    font-size: 12px;
+}
+
+.asset-tree-portal-comment-main {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.asset-tree-portal-comment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+    margin: 0 0 6px;
+}
+
+.asset-tree-portal-comment-author {
+    color: #172b4d;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.asset-tree-portal-comment-time {
+    color: #6b778c;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.3;
+}
+
+.asset-tree-portal-comment-body {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #172b4d;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.asset-tree-portal-comment-write {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.asset-tree-portal-comment-write.is-stack {
+    display: block;
+}
+
+.asset-tree-portal-comment-write > .asset-tree-portal-avatar,
+.asset-tree-portal-comment-write > img.asset-tree-portal-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    margin-top: 10px;
+}
+
+.asset-tree-portal-note {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.asset-tree-portal-comment-write.is-stack .asset-tree-portal-note-actions {
+    display: flex;
+    width: 100%;
+    justify-content: stretch;
+}
+
+button.asset-tree-portal-send.is-wide {
+    flex: 1 1 auto;
+    width: 100% !important;
+    justify-content: center;
+    height: 36px !important;
+    border-radius: 4px !important;
+}
+
+.asset-tree-portal-note-field {
+    border: 1px solid #dfe1e6;
+    border-radius: 4px;
+    background: #fff;
+    overflow: hidden;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.asset-tree-portal-note-field:focus-within {
+    border-color: #4c9aff;
+    box-shadow: 0 0 0 3px rgba(76, 154, 255, 0.22);
+}
+
+.asset-tree-portal-note-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 6px 8px;
+    border-bottom: 1px solid #ebecf0;
+    background: #fafbfc;
+    box-sizing: border-box;
+}
+
+.asset-tree-portal-note-select {
+    max-width: 100%;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid #dfe1e6;
+    border-radius: 3px;
+    background: #fff;
+    color: #172b4d;
+    font: 12px/28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.asset-tree-portal-note-select.is-style {
+    min-width: 132px;
+    max-width: 168px;
+}
+
+.asset-tree-portal-note-select.is-font {
+    min-width: 150px;
+    max-width: 200px;
+}
+
+.asset-tree-portal-note-color {
+    width: 28px;
+    height: 28px;
+    margin: 0 2px;
+    padding: 2px;
+    border: 1px solid #dfe1e6;
+    border-radius: 3px;
+    background: #fff;
+    cursor: pointer;
+}
+
+button.asset-tree-portal-note-tool {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    height: 28px !important;
+    min-width: 28px;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    border: 0 !important;
+    border-radius: 3px !important;
+    background: transparent !important;
+    color: #172b4d !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+button.asset-tree-portal-note-tool.is-icon {
+    width: 28px !important;
+    padding: 0 !important;
+}
+
+button.asset-tree-portal-note-tool.is-icon svg {
+    width: 16px;
+    height: 16px;
+}
+
+button.asset-tree-portal-note-tool:hover {
+    background: #ebecf0 !important;
+}
+
+.asset-tree-portal-note-editor {
+    position: relative;
+    min-width: 0;
+}
+
+.asset-tree-portal-note-hint {
+    position: absolute;
+    left: 14px;
+    top: 12px;
+    right: 14px;
+    z-index: 1;
+    color: #97a0af;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    pointer-events: none;
+    user-select: none;
+}
+
+.asset-tree-portal-note-visual {
+    box-sizing: border-box;
+    position: relative;
+    z-index: 0;
+    width: 100%;
+    min-height: 96px;
+    max-height: 280px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 0;
+    background: #fff;
+    color: #172b4d;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    outline: none;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.asset-tree-portal-note-visual table {
+    width: 100%;
+    margin: 8px 0;
+    border-collapse: collapse;
+}
+
+.asset-tree-portal-note-visual th,
+.asset-tree-portal-note-visual td,
+.asset-tree-portal-comment-body th,
+.asset-tree-portal-comment-body td {
+    padding: 6px 8px;
+    border: 1px solid #dfe1e6;
+    vertical-align: top;
+}
+
+.asset-tree-portal-note-visual img,
+.asset-tree-portal-comment-img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 8px 0;
+    border-radius: 3px;
+}
+
+.asset-tree-portal-comment-body a {
+    color: #0052cc;
+}
+
+.asset-tree-portal-comment-body p,
+.asset-tree-portal-comment-body ul,
+.asset-tree-portal-comment-body ol {
+    margin: 0 0 8px;
+}
+
+.asset-tree-portal-comment-body h2,
+.asset-tree-portal-comment-body h3 {
+    margin: 0 0 8px;
+    color: #172b4d;
+}
+
+textarea.asset-tree-portal-note-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 72px;
+    max-height: 180px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #172b4d;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    resize: none;
+    outline: none;
+}
+
+.asset-tree-portal-note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.asset-tree-portal-note-actions .asset-tree-btn.primary,
+.asset-tree-attach-dialog .asset-tree-portal-note-actions .asset-tree-btn.primary {
+    height: 32px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 14px !important;
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: #0052cc !important;
+    color: #fff !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+}
+
+.asset-tree-attach-dialog .asset-tree-portal-note {
+    margin-top: 4px;
 }
 
 textarea.asset-tree-portal-comment-box {
@@ -1598,8 +2021,8 @@ textarea.asset-tree-portal-comment-box {
     min-height: 72px;
     margin: 0;
     padding: 8px 10px;
-    border: 2px solid #dfe1e6;
-    border-radius: 3px;
+    border: 1px solid #dfe1e6;
+    border-radius: 4px;
     background: #fff;
     color: #172b4d;
     font: inherit;
@@ -1642,19 +2065,24 @@ button.asset-tree-portal-send {
     height: 32px !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 0 12px !important;
+    padding: 0 14px !important;
     border: 0 !important;
-    border-radius: 3px !important;
+    border-radius: 4px !important;
     background: #0052cc !important;
     color: #fff !important;
     font-size: 14px !important;
-    font-weight: 500 !important;
+    font-weight: 600 !important;
     box-shadow: none !important;
     cursor: pointer;
 }
 
 button.asset-tree-portal-send:hover {
     background: #0747a6 !important;
+}
+
+button.asset-tree-portal-send:disabled {
+    opacity: 0.55 !important;
+    cursor: default;
 }
 
 .asset-tree-portal-actions {

@@ -210,4 +210,16 @@ public final class ReportCatalog {
         }
         return value;
     }
+
+    /** Human field label stored with a field report so shared keys stay distinct across types. */
+    public static String fieldTitle(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String value = raw.trim();
+        if (value.length() > 120) {
+            return value.substring(0, 120);
+        }
+        return value;
+    }
 }
