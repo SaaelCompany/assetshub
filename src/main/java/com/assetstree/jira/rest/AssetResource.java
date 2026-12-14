@@ -1819,11 +1819,17 @@ public class AssetResource {
         return invoke(new Callable<Response>() {
             @Override
             public Response call() {
+                String layout = draft == null ? "" : draft.getLayout();
+                String columns = draft == null ? null : draft.getColumns();
+                // Empty columns means "layout only" — do not wipe the stored field list.
+                if (columns != null && columns.trim().isEmpty()) {
+                    columns = null;
+                }
                 return Response.ok(assetService.savePortalPickSettings(
                         user(),
                         projectKey,
-                        draft == null ? "" : draft.getLayout(),
-                        draft == null ? null : draft.getColumns())).build();
+                        layout == null ? "" : layout,
+                        columns)).build();
             }
         });
     }

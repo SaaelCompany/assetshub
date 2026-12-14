@@ -33202,8 +33202,13 @@
         input.value = value;
         input.checked = value === current;
         input.setAttribute('aria-label', label);
-        input.addEventListener('change', function () {
-            if (!input.checked) return;
+        row.addEventListener('click', function (event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            if (input.checked && row.classList.contains('is-active')) return;
+            input.checked = true;
             onPick(value, row);
         });
         var face = el('span', 'asset-tree-layout-choice-face');
@@ -33234,9 +33239,14 @@
             ['list', 'portalLayoutList']
         ].forEach(function (item) {
             choices.appendChild(portalLayoutChoice('asset-tree-portal-layout', item[0], t(item[1]), current, function (want) {
+                markLayoutChoice(choices, want);
+                var project = currentProject();
+                if (project) {
+                    project.setup = project.setup || {};
+                    project.setup.portalLayout = want;
+                }
                 ajax('PUT', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-layout', { layout: want }, function (status, payload) {
                     if (status >= 200 && status < 300 && payload && knownPortalLayout(payload.layout) === payload.layout) {
-                        var project = currentProject();
                         if (project) {
                             project.setup = project.setup || {};
                             project.setup.portalLayout = payload.layout;
@@ -33244,6 +33254,7 @@
                         markLayoutChoice(choices, payload.layout);
                         return;
                     }
+                    if (project && project.setup) delete project.setup.portalLayout;
                     markLayoutChoice(choices, projectPortalLayout());
                     notify((payload && payload.message) || t('errorTitle'));
                 });
@@ -33266,11 +33277,23 @@
             ['fold', 'portalPickLayoutFold']
         ].forEach(function (item) {
             choices.appendChild(portalLayoutChoice('asset-tree-portal-pick-layout', item[0], t(item[1]), current, function (want) {
+                markLayoutChoice(choices, want);
+                var project = currentProject();
+                if (project) {
+                    project.setup = project.setup || {};
+                    project.setup.portalPickLayout = want;
+                }
                 savePortalPickSettings(want, null, function (ok, payload) {
                     if (ok) {
-                        markLayoutChoice(choices, knownPortalPickLayout(payload && payload.layout));
+                        var got = knownPortalPickLayout((payload && payload.layout) || want);
+                        if (project) {
+                            project.setup = project.setup || {};
+                            project.setup.portalPickLayout = got;
+                        }
+                        markLayoutChoice(choices, got);
                         return;
                     }
+                    if (project && project.setup) delete project.setup.portalPickLayout;
                     markLayoutChoice(choices, projectPortalPickLayout());
                     notify((payload && payload.message) || t('errorTitle'));
                 });
@@ -33282,15 +33305,18 @@
 
     function savePortalPickSettings(layout, columns, done) {
         var body = {};
-        if (layout) body.layout = layout;
-        if (columns != null) body.columns = columns;
+        if (layout) body.layout = String(layout);
+        if (columns != null) body.columns = String(columns);
         ajax('PUT', '/projects/' + encodeURIComponent(state.projectKey) + '/portal-pick-layout', body, function (status, payload) {
             if (status >= 200 && status < 300 && payload) {
                 var project = currentProject();
                 if (project) {
                     project.setup = project.setup || {};
                     if (payload.layout) project.setup.portalPickLayout = knownPortalPickLayout(payload.layout);
-                    if (payload.columns != null) project.setup.portalPickColumns = payload.columns;
+                    else if (layout) project.setup.portalPickLayout = knownPortalPickLayout(layout);
+                    if (payload.columns != null && String(payload.columns) !== '') {
+                        project.setup.portalPickColumns = payload.columns;
+                    }
                 }
                 if (done) done(true, payload);
                 return;

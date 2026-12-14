@@ -6601,6 +6601,12 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-layout-choice > input {
     position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
     opacity: 0;
     pointer-events: none;
 }
@@ -6616,6 +6622,7 @@ a.asset-tree-preview-icon:focus {
     border-radius: 6px;
     background: #fafbfc;
     transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    pointer-events: none;
 }
 
 #asset-tree-app .asset-tree-layout-choices.is-mine .asset-tree-layout-choice-face {
