@@ -1139,11 +1139,12 @@ button.asset-tree-portal-mine-fold:hover {
 .asset-tree-portal-sheet {
     display: flex;
     flex-direction: column;
-    width: min(760px, 100%);
+    width: min(780px, 100%);
     max-height: calc(100vh - 64px);
-    border-radius: 12px;
+    border: 1px solid #dfe1e6;
+    border-radius: 16px;
     background: #fff;
-    box-shadow: 0 12px 32px rgba(9, 30, 66, 0.28);
+    box-shadow: 0 16px 40px rgba(9, 30, 66, 0.22);
     overflow: hidden;
 }
 
@@ -1156,9 +1157,9 @@ button.asset-tree-portal-mine-fold:hover {
     display: flex;
     align-items: flex-start;
     gap: 14px;
-    padding: 20px 20px 16px;
-    border-bottom: 1px solid #ebecf0;
-    background: linear-gradient(180deg, #f7f8fa 0%, #fff 100%);
+    padding: 20px 20px 18px;
+    border-bottom: 1px solid #d6e6ff;
+    background: #e9f2ff;
     color: #172b4d;
 }
 
@@ -1203,7 +1204,7 @@ button.asset-tree-portal-mine-fold:hover {
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
-    border-radius: 10px;
+    border-radius: 50%;
     margin-top: 2px;
 }
 
@@ -1236,24 +1237,24 @@ button.asset-tree-portal-close:hover {
 
 .asset-tree-portal-sheet-body {
     overflow: auto;
-    padding: 8px 20px 24px;
-    background: #fff;
+    padding: 16px 20px 24px;
+    background: #f4f5f7;
 }
 
 .asset-tree-portal-section {
     margin: 12px 0 0;
     padding: 16px 16px 14px;
     border: 1px solid #ebecf0;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #fff;
 }
 
 .asset-tree-portal-section:first-child {
-    margin-top: 8px;
+    margin-top: 0;
 }
 
 .asset-tree-portal-section:last-child {
-    margin-bottom: 4px;
+    margin-bottom: 0;
 }
 
 .asset-tree-portal-section h3 {
@@ -1263,6 +1264,19 @@ button.asset-tree-portal-close:hover {
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+}
+
+.asset-tree-portal-people-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 640px) {
+    .asset-tree-portal-people-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .asset-tree-portal-detail-row {
@@ -1563,6 +1577,45 @@ button.asset-tree-portal-drop input {
     color: #0052cc;
 }
 
+.asset-tree-portal-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 12px;
+}
+
+button.asset-tree-portal-drop-zone {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100% !important;
+    min-height: 88px !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    border: 2px dashed #b3d4ff !important;
+    border-radius: 12px !important;
+    background: #f7fbff !important;
+    color: #0052cc !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+button.asset-tree-portal-drop-zone:hover {
+    border-color: #4c9aff !important;
+    background: #e9f2ff !important;
+}
+
+button.asset-tree-portal-drop-zone svg {
+    width: 28px;
+    height: 28px;
+}
+
 .asset-tree-portal-share-tools {
     margin-top: 8px;
 }
@@ -1607,13 +1660,13 @@ button.asset-tree-portal-drop input {
 }
 
 .asset-tree-portal-section.is-comments {
-    background: #fafbfc;
+    background: #fff;
 }
 
 .asset-tree-portal-comment-feed {
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: 10px;
     margin: 0 0 14px;
 }
 
@@ -1632,13 +1685,14 @@ button.asset-tree-portal-drop input {
     gap: 12px;
     align-items: flex-start;
     margin: 0;
-    padding: 12px 0;
-    border-bottom: 1px solid #ebecf0;
+    padding: 12px 14px;
+    border: 1px solid #ebecf0;
+    border-radius: 12px;
+    background: #f7f8fa;
 }
 
 .asset-tree-portal-comment:last-child {
-    border-bottom: 0;
-    padding-bottom: 4px;
+    margin-bottom: 0;
 }
 
 .asset-tree-portal-comment .asset-tree-portal-avatar,
@@ -1697,6 +1751,10 @@ button.asset-tree-portal-drop input {
     margin-top: 4px;
 }
 
+.asset-tree-portal-comment-write.is-stack {
+    display: block;
+}
+
 .asset-tree-portal-comment-write > .asset-tree-portal-avatar,
 .asset-tree-portal-comment-write > img.asset-tree-portal-avatar {
     width: 32px;
@@ -1711,6 +1769,20 @@ button.asset-tree-portal-drop input {
     display: flex;
     flex-direction: column;
     gap: 10px;
+}
+
+.asset-tree-portal-comment-write.is-stack .asset-tree-portal-note-actions {
+    display: flex;
+    width: 100%;
+    justify-content: stretch;
+}
+
+button.asset-tree-portal-send.is-wide {
+    flex: 1 1 auto;
+    width: 100% !important;
+    justify-content: center;
+    height: 36px !important;
+    border-radius: 10px !important;
 }
 
 .asset-tree-portal-note-field {

@@ -2453,8 +2453,10 @@
                 body.appendChild(details);
             }
             var people = portalSection('Люди');
-            people.appendChild(portalPerson('МОЛ', card.custodian));
-            people.appendChild(portalPerson('Кому выдано', card.issued));
+            var peopleGrid = el('div', 'asset-tree-portal-people-grid');
+            peopleGrid.appendChild(portalPerson('МОЛ', card.custodian));
+            peopleGrid.appendChild(portalPerson('Кому выдано', card.issued));
+            people.appendChild(peopleGrid);
             people.appendChild(portalShareBlock(card));
             body.appendChild(people);
             body.appendChild(portalFiles(card));
@@ -2960,37 +2962,44 @@
 
     function portalFiles(card) {
         var section = portalSection('Вложения');
+        section.classList.add('is-files');
         var shown = (card.files || []).filter(function (file) { return file && !file.slot; });
-        shown.forEach(function (file) {
-            var row = el('div', 'asset-tree-portal-file');
-            var kind = String(file.fileName || '').split('.').pop().toLowerCase();
-            var icon = el('button', 'asset-tree-portal-file-icon is-' + kind, (kind || 'file').slice(0, 4).toUpperCase());
-            icon.type = 'button';
-            icon.addEventListener('click', function () { openPortalPreview(file, shown); });
-            row.appendChild(icon);
-            var name = el('button', 'asset-tree-portal-file-name', file.fileName || '');
-            name.type = 'button';
-            name.addEventListener('click', function () { openPortalPreview(file, shown); });
-            row.appendChild(name);
-            if (file.size) row.appendChild(el('span', 'asset-tree-portal-file-meta', portalSize(file.size)));
-            var remove = el('button', 'asset-tree-portal-file-remove', '\u00d7');
-            remove.type = 'button';
-            remove.title = 'Удалить';
-            remove.setAttribute('aria-label', 'Удалить');
-            remove.addEventListener('click', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!window.confirm('Удалить вложение «' + (file.fileName || '') + '»?')) return;
-                sendJson('DELETE', '/portal/assets/' + card.id + '/files/' + file.id, null, function (status, payload) {
-                    if (status >= 200 && status < 300) openPortalCard(card.id);
-                    else window.alert((payload && payload.message) || 'Не удалось удалить файл');
+        if (shown.length) {
+            var list = el('div', 'asset-tree-portal-file-list');
+            shown.forEach(function (file) {
+                var row = el('div', 'asset-tree-portal-file');
+                var kind = String(file.fileName || '').split('.').pop().toLowerCase();
+                var icon = el('button', 'asset-tree-portal-file-icon is-' + kind, (kind || 'file').slice(0, 4).toUpperCase());
+                icon.type = 'button';
+                icon.addEventListener('click', function () { openPortalPreview(file, shown); });
+                row.appendChild(icon);
+                var name = el('button', 'asset-tree-portal-file-name', file.fileName || '');
+                name.type = 'button';
+                name.addEventListener('click', function () { openPortalPreview(file, shown); });
+                row.appendChild(name);
+                if (file.size) row.appendChild(el('span', 'asset-tree-portal-file-meta', portalSize(file.size)));
+                var remove = el('button', 'asset-tree-portal-file-remove', '\u00d7');
+                remove.type = 'button';
+                remove.title = 'Удалить';
+                remove.setAttribute('aria-label', 'Удалить');
+                remove.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!window.confirm('Удалить вложение «' + (file.fileName || '') + '»?')) return;
+                    sendJson('DELETE', '/portal/assets/' + card.id + '/files/' + file.id, null, function (status, payload) {
+                        if (status >= 200 && status < 300) openPortalCard(card.id);
+                        else window.alert((payload && payload.message) || 'Не удалось удалить файл');
+                    });
                 });
+                row.appendChild(remove);
+                list.appendChild(row);
             });
-            row.appendChild(remove);
-            section.appendChild(row);
-        });
-        var drop = el('button', 'asset-tree-portal-drop', 'Добавить вложения');
+            section.appendChild(list);
+        }
+        var drop = el('button', 'asset-tree-portal-drop-zone');
         drop.type = 'button';
+        drop.appendChild(portalGlyph('M12 16V8M8 11l4-4 4 4M6 20h12'));
+        drop.appendChild(el('span', null, 'Добавить вложения'));
         drop.addEventListener('click', function () { openPortalAttach(card); });
         section.appendChild(drop);
         return section;
@@ -3185,10 +3194,9 @@
             feed.appendChild(note);
         });
         section.appendChild(feed);
-        var write = el('div', 'asset-tree-portal-comment-write');
-        write.appendChild(portalAvatar({ displayName: 'Вы' }));
-        var composer = portalComposer('Добавьте комментарий…', { assetId: card.id });
-        var submit = el('button', 'asset-tree-portal-send', 'Отправить');
+        var write = el('div', 'asset-tree-portal-comment-write is-stack');
+        var composer = portalComposer('Напишите комментарий…', { assetId: card.id });
+        var submit = el('button', 'asset-tree-portal-send is-wide', 'Отправить');
         submit.type = 'button';
         submit.addEventListener('click', function () {
             var text = composer.read();
