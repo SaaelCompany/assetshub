@@ -32887,8 +32887,20 @@
 
     function portalMineSettings() {
         var box = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
-        box.appendChild(el('h3', 'asset-tree-settings-title', t('portalMineTitle')));
-        tipOn(box.querySelector('.asset-tree-settings-title'), t('portalMineHint'));
+        var head = el('div', 'asset-tree-portal-card-head');
+        var title = el('h3', 'asset-tree-settings-title', t('portalMineTitle'));
+        tipOn(title, t('portalMineHint'));
+        head.appendChild(title);
+        var pencil = button('', 'asset-tree-btn slim asset-tree-portal-fields-pencil', function () {
+            openPortalCardFieldsModal(function () {
+                return !!toggle.checked;
+            });
+        });
+        pencil.title = t('portalCardFieldsTitle');
+        pencil.setAttribute('aria-label', t('portalCardFieldsTitle'));
+        pencil.appendChild(toolIcon('edit'));
+        head.appendChild(pencil);
+        box.appendChild(head);
         var show = el('label', 'asset-tree-check asset-tree-portal-mine-toggle');
         var toggle = el('input');
         toggle.type = 'checkbox';
@@ -32902,46 +32914,59 @@
             box.appendChild(layoutTitle);
             box.appendChild(portalLayoutRadios());
         }
-        var fields = el('section', 'asset-tree-project-card asset-tree-portal-mine-settings');
-        fields.appendChild(el('h3', 'asset-tree-settings-title', t('portalCardFieldsTitle')));
-        tipOn(fields.querySelector('.asset-tree-settings-title'), t('portalCardFieldsHint'));
-        var grid = el('div', 'asset-tree-portal-mine-fields');
-        var choices = portalMineChoices();
-        var selected = portalMineSelected();
-
-        function checked(keys) {
-            for (var i = 0; i < keys.length; i++) {
-                if (selected.indexOf(keys[i]) >= 0) return true;
-            }
-            return false;
-        }
-
-        function paint(keys, label) {
-            var row = el('label', 'asset-tree-check');
-            var input = el('input');
-            input.type = 'checkbox';
-            input.checked = checked(keys);
-            input.setAttribute('aria-label', label);
-            input.addEventListener('change', function () {
-                keys.forEach(function (key) {
-                    var at = selected.indexOf(key);
-                    if (input.checked && at < 0) selected.push(key);
-                    if (!input.checked && at >= 0) selected.splice(at, 1);
-                });
-                savePortalMine(toggle.checked, selected);
-            });
-            row.appendChild(input);
-            row.appendChild(el('span', null, label));
-            grid.appendChild(row);
-        }
-
-        choices.standard.forEach(function (pair) { paint([pair[0]], pair[1]); });
-        choices.custom.forEach(function (item) { paint(item.keys, item.label); });
         toggle.addEventListener('change', function () {
-            savePortalMine(toggle.checked, selected);
+            savePortalMine(toggle.checked, portalMineSelected());
         });
-        fields.appendChild(grid);
-        return { show: box, fields: fields };
+        return { show: box };
+    }
+
+    function openPortalCardFieldsModal(showMine) {
+        openModal(function (dialog) {
+            dialog.className += ' is-wide';
+            dialog.appendChild(el('h2', null, t('portalCardFieldsTitle')));
+            dialog.appendChild(tipText(t('portalCardFieldsHint')));
+            var grid = el('div', 'asset-tree-portal-mine-fields');
+            var choices = portalMineChoices();
+            var selected = portalMineSelected().slice();
+
+            function checked(keys) {
+                for (var i = 0; i < keys.length; i++) {
+                    if (selected.indexOf(keys[i]) >= 0) return true;
+                }
+                return false;
+            }
+
+            function paint(keys, label) {
+                var row = el('label', 'asset-tree-check');
+                var input = el('input');
+                input.type = 'checkbox';
+                input.checked = checked(keys);
+                input.setAttribute('aria-label', label);
+                input.addEventListener('change', function () {
+                    keys.forEach(function (key) {
+                        var at = selected.indexOf(key);
+                        if (input.checked && at < 0) selected.push(key);
+                        if (!input.checked && at >= 0) selected.splice(at, 1);
+                    });
+                });
+                row.appendChild(input);
+                row.appendChild(el('span', null, label));
+                grid.appendChild(row);
+            }
+
+            choices.standard.forEach(function (pair) { paint([pair[0]], pair[1]); });
+            choices.custom.forEach(function (item) { paint(item.keys, item.label); });
+            dialog.appendChild(grid);
+            var actions = el('div', 'asset-tree-dialog-actions is-footer');
+            actions.appendChild(button(t('cancel'), 'asset-tree-btn subtle', function () {
+                closeModal(dialog.parentNode);
+            }));
+            actions.appendChild(button(t('save'), 'asset-tree-btn primary', function () {
+                savePortalMine(typeof showMine === 'function' ? showMine() : !!moduleSetup().portalMine, selected);
+                closeModal(dialog.parentNode);
+            }));
+            dialog.appendChild(actions);
+        });
     }
 
     function savePortalMine(show, selected) {
@@ -33288,7 +33313,6 @@
         if (state.canAdmin) {
             portalStack.appendChild(portalPickLayoutSettings());
         }
-        portalStack.appendChild(mine.fields);
         portalStack.appendChild(renderClinicAccess());
         panel.appendChild(portalStack);
         var layout = el('div', 'asset-tree-settings-block asset-tree-portal-layout');

@@ -6532,6 +6532,27 @@ a.asset-tree-preview-icon:focus {
     margin-bottom: 0;
 }
 
+#asset-tree-app .asset-tree-portal-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#asset-tree-app .asset-tree-portal-card-head > .asset-tree-settings-title {
+    flex: 1;
+    margin: 0;
+}
+
+#asset-tree-app button.asset-tree-portal-fields-pencil {
+    flex: 0 0 auto;
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
 #asset-tree-app .asset-tree-portal-mine-settings > .asset-tree-settings-subtitle {
     margin: 8px 0 0;
     color: #42526e;
