@@ -1143,7 +1143,7 @@ button.asset-tree-portal-mine-fold:hover {
     max-width: 100%;
     max-height: calc(100vh - 64px);
     border: 1px solid #dfe1e6;
-    border-radius: 16px;
+    border-radius: 6px;
     background: #fff;
     box-shadow: 0 16px 40px rgba(9, 30, 66, 0.22);
     overflow: hidden;
@@ -1222,7 +1222,7 @@ button.asset-tree-portal-close {
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
-    border-radius: 8px !important;
+    border-radius: 3px !important;
     background: transparent !important;
     color: #6b778c !important;
     box-shadow: none !important;
@@ -1251,7 +1251,7 @@ button.asset-tree-portal-close:hover {
     margin: 12px 0 0;
     padding: 16px 16px 14px;
     border: 1px solid #ebecf0;
-    border-radius: 12px;
+    border-radius: 6px;
     background: #fff;
     min-width: 0;
     max-width: 100%;
@@ -1309,7 +1309,7 @@ button.asset-tree-portal-close:hover {
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: 4px;
     background: transparent;
     overflow: hidden;
     line-height: 0;
@@ -1613,7 +1613,7 @@ button.asset-tree-portal-drop-zone {
     margin: 0 !important;
     padding: 16px !important;
     border: 2px dashed #b3d4ff !important;
-    border-radius: 12px !important;
+    border-radius: 6px !important;
     background: #f7fbff !important;
     color: #0052cc !important;
     font-size: 14px !important;
@@ -1646,7 +1646,7 @@ button.asset-tree-portal-drop-zone svg {
     margin: 8px 0 0;
     padding: 0 12px;
     border: 1px solid #dfe1e6;
-    border-radius: 8px;
+    border-radius: 4px;
     background: #fafbfc;
     color: #172b4d;
     font: inherit;
@@ -1705,7 +1705,7 @@ button.asset-tree-portal-drop-zone svg {
     margin: 0;
     padding: 12px 14px;
     border: 1px solid #ebecf0;
-    border-radius: 12px;
+    border-radius: 6px;
     background: #f7f8fa;
 }
 
@@ -1800,12 +1800,12 @@ button.asset-tree-portal-send.is-wide {
     width: 100% !important;
     justify-content: center;
     height: 36px !important;
-    border-radius: 10px !important;
+    border-radius: 4px !important;
 }
 
 .asset-tree-portal-note-field {
     border: 1px solid #dfe1e6;
-    border-radius: 10px;
+    border-radius: 4px;
     background: #fff;
     overflow: hidden;
     transition: border-color 0.12s ease, box-shadow 0.12s ease;
@@ -1834,7 +1834,7 @@ button.asset-tree-portal-send.is-wide {
     margin: 0;
     padding: 0 8px;
     border: 1px solid #dfe1e6;
-    border-radius: 6px;
+    border-radius: 3px;
     background: #fff;
     color: #172b4d;
     font: 12px/28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -1856,7 +1856,7 @@ button.asset-tree-portal-send.is-wide {
     margin: 0 2px;
     padding: 2px;
     border: 1px solid #dfe1e6;
-    border-radius: 6px;
+    border-radius: 3px;
     background: #fff;
     cursor: pointer;
 }
@@ -1871,7 +1871,7 @@ button.asset-tree-portal-note-tool {
     margin: 0 !important;
     padding: 0 8px !important;
     border: 0 !important;
-    border-radius: 6px !important;
+    border-radius: 3px !important;
     background: transparent !important;
     color: #172b4d !important;
     font-size: 12px !important;
@@ -1952,7 +1952,7 @@ button.asset-tree-portal-note-tool:hover {
     max-width: 100%;
     height: auto;
     margin: 8px 0;
-    border-radius: 6px;
+    border-radius: 3px;
 }
 
 .asset-tree-portal-comment-body a {
@@ -1980,7 +1980,7 @@ textarea.asset-tree-portal-note-input {
     margin: 0;
     padding: 12px 14px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 4px;
     background: transparent;
     color: #172b4d;
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -2003,7 +2003,7 @@ textarea.asset-tree-portal-note-input {
     margin: 0 !important;
     padding: 0 14px !important;
     border: 0 !important;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     background: #0052cc !important;
     color: #fff !important;
     font-size: 14px !important;
@@ -2022,7 +2022,7 @@ textarea.asset-tree-portal-comment-box {
     margin: 0;
     padding: 8px 10px;
     border: 1px solid #dfe1e6;
-    border-radius: 8px;
+    border-radius: 4px;
     background: #fff;
     color: #172b4d;
     font: inherit;
@@ -2067,7 +2067,7 @@ button.asset-tree-portal-send {
     margin: 0 !important;
     padding: 0 14px !important;
     border: 0 !important;
-    border-radius: 8px !important;
+    border-radius: 4px !important;
     background: #0052cc !important;
     color: #fff !important;
     font-size: 14px !important;
