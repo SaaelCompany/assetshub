@@ -20011,7 +20011,7 @@
                 day.style.left = 'calc(' + piece + ' * ((100% - ' + gaps + ' * var(--week-gap)) / ' + cols + ' + var(--week-gap)) + 4px)';
                 day.style.width = 'calc((100% - ' + gaps + ' * var(--week-gap)) / ' + cols + ' - 8px)';
                 day.style.background = tintColor(color, 0.84);
-                var open = button(piece === 0 ? (plan.name || kindName(plan.kind)) : '', 'asset-tree-span-label', function () {
+                var open = button(plan.name || kindName(plan.kind), 'asset-tree-span-label', function () {
                     if (state.scheduleSuppressClick) {
                         state.scheduleSuppressClick = false;
                         return;
