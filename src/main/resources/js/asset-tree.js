@@ -19972,15 +19972,13 @@
         card.style.setProperty('--kind', color);
         card.style.top = ((span.lane || 0) * laneHeight) + 'px';
         if (!done && !due) card.style.setProperty('background-color', tintColor(color, 0.84), 'important');
-        if (isStart) {
-            var title = plan.name || kindName(plan.kind);
-            var clock = occurrenceClock(plan, source);
-            if (clock.start) title = clock.start + ' ' + title;
-            card.appendChild(el('strong', null, title));
-        } else {
-            card.appendChild(el('span', 'asset-tree-span-gap', '\u00a0'));
-        }
-        card.title = (plan.name || kindLong(plan.kind))
+        var title = plan.name || kindName(plan.kind);
+        if (plan.assigneeName) title = plan.assigneeName + (title ? ' · ' + title : '');
+        var clock = occurrenceClock(plan, source);
+        if (isStart && clock.start) title = clock.start + ' ' + title;
+        card.appendChild(el('strong', null, title || '\u00a0'));
+        card.title = (plan.assigneeName ? plan.assigneeName + ' · ' : '')
+            + (plan.name || kindLong(plan.kind))
             + (plan.assetName ? ' · ' + plan.assetName : '')
             + ' · ' + formatFieldDate(span.start)
             + (span.end !== span.start ? ' – ' + formatFieldDate(span.end) : '');

@@ -12768,14 +12768,11 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-span.is-mid {
-    padding-left: 6px !important;
     border-radius: 2px;
-    box-shadow: inset 0 2px 0 var(--kind, #0052cc);
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-span.is-end:not(.is-start) {
-    padding-left: 6px !important;
-    box-shadow: inset 0 2px 0 var(--kind, #0052cc);
+    box-shadow: inset 3px 0 0 var(--kind, #0052cc);
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-span.is-start:not(.is-end) {
