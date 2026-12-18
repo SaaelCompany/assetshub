@@ -19568,14 +19568,95 @@
         return seg;
     }
 
+    function workFinish(shownStart, untilValue, anchorIso) {
+        if (!untilValue || !shownStart || untilValue <= shownStart) return '';
+        var start = parseIsoDate(shownStart);
+        var end = parseIsoDate(untilValue);
+        var anchor = parseIsoDate(anchorIso || shownStart);
+        if (!start || !end || !anchor) return '';
+        var span = dayNumber(end) - dayNumber(start);
+        if (span < 1) return '';
+        if (span > 370) span = 370;
+        return isoDate(shiftDays(anchor, span));
+    }
+
+    function spanLength(plan) {
+        var start = parseIsoDate(plan && plan.lastDone);
+        var end = parseIsoDate(plan && plan.finishOn);
+        if (!start || !end) return 0;
+        var diff = dayNumber(end) - dayNumber(start);
+        if (diff < 1) return 0;
+        return diff > 370 ? 370 : diff;
+    }
+
+    function occurrenceStarts(plan, year, month) {
+        var dates = [];
+        function add(list) {
+            (list || []).forEach(function (iso) {
+                if (dates.indexOf(iso) < 0) dates.push(iso);
+            });
+        }
+        add(monthDates(plan, year, month));
+        var back = spanLength(plan);
+        var cursor = new Date(year, month - 1, 1);
+        var guard = 0;
+        while (back > 0 && guard < 14) {
+            cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1);
+            add(monthDates(plan, cursor.getFullYear(), cursor.getMonth() + 1));
+            back -= 28;
+            guard++;
+        }
+        return dates;
+    }
+
+    function planCovers(plan, iso) {
+        var day = parseIsoDate(iso);
+        if (!day || !plan) return false;
+        var span = spanLength(plan);
+        var target = dayNumber(day);
+        var starts = occurrenceStarts(plan, day.getFullYear(), day.getMonth() + 1);
+        var index;
+        for (index = 0; index < starts.length; index++) {
+            var start = parseIsoDate(starts[index]);
+            if (!start) continue;
+            var from = dayNumber(start);
+            if (target >= from && target <= from + span) return true;
+        }
+        return false;
+    }
+
+    function samePlan(left, right) {
+        return !!left && !!right && left.id === right.id && (left.assetId || 0) === (right.assetId || 0);
+    }
+
+    function dayIsClash(iso) {
+        var rows = (state.scheduleRows || []).filter(scheduleVisible);
+        var count = 0;
+        var index;
+        for (index = 0; index < rows.length; index++) {
+            if (!planCovers(rows[index], iso)) continue;
+            count++;
+            if (count > 1) return true;
+        }
+        return false;
+    }
+
+    function clashesWith(plan, iso) {
+        var rows = (state.scheduleRows || []).filter(scheduleVisible);
+        var index;
+        for (index = 0; index < rows.length; index++) {
+            var other = rows[index];
+            if (samePlan(other, plan)) continue;
+            if (planCovers(other, iso)) return true;
+        }
+        return false;
+    }
+
     function plansOnIso(iso) {
-        var parsed = parseIsoDate(iso);
         var plans = [];
-        if (!parsed) return plans;
-        var year = parsed.getFullYear();
-        var month = parsed.getMonth() + 1;
+        if (!parseIsoDate(iso)) return plans;
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
-            if (monthDates(plan, year, month).indexOf(iso) >= 0) plans.push(plan);
+            if (planCovers(plan, iso)) plans.push(plan);
         });
         return sortDayPlans(plans, iso);
     }
@@ -19698,13 +19779,7 @@
             renderFrame();
         }));
         board.appendChild(head);
-        var plans = [];
-        (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
-            var parsed = parseIsoDate(iso);
-            if (!parsed) return;
-            if (monthDates(plan, parsed.getFullYear(), parsed.getMonth() + 1).indexOf(iso) >= 0) plans.push(plan);
-        });
-        sortDayPlans(plans, iso);
+        var plans = plansOnIso(iso);
         board.appendChild(clockLane(iso, '', t('schedulesAllDay'), plans));
         var first = 8;
         var last = 20;
@@ -19760,68 +19835,257 @@
     function scheduleCalendar() {
         var byDay = {};
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
+            if (spanLength(plan) > 0) return;
             monthDates(plan, state.scheduleYear, state.scheduleMonth).forEach(function (iso) {
                 if (!byDay[iso]) byDay[iso] = [];
                 byDay[iso].push(plan);
             });
         });
         var grid = el('div', 'asset-tree-calendar');
+        var heads = el('div', 'asset-tree-weekdays');
         weekdayLabels().forEach(function (label, index) {
-            grid.appendChild(el('div', 'asset-tree-weekday' + (index > 4 ? ' is-weekend' : ''), label));
+            heads.appendChild(el('div', 'asset-tree-weekday' + (index > 4 ? ' is-weekend' : ''), label));
         });
+        grid.appendChild(heads);
         var start = new Date(state.scheduleYear, state.scheduleMonth - 1, 1);
         var days = new Date(state.scheduleYear, state.scheduleMonth, 0).getDate();
         var lead = (start.getDay() + 6) % 7;
         var total = Math.ceil((lead + days) / 7) * 7;
         var today = isoDate(new Date());
         var index;
-        for (index = 0; index < total; index++) {
-            var date = shiftDays(start, index - lead);
-            var iso = isoDate(date);
-            var inMonth = date.getMonth() === start.getMonth();
-            var weekend = date.getDay() === 0 || date.getDay() === 6;
-            var cell = el('div', 'asset-tree-day' + (inMonth ? '' : ' is-out') + (weekend ? ' is-weekend' : '') + (iso === today ? ' is-today' : ''));
-            cell.setAttribute('data-day', iso);
-            if (inMonth) {
-                cell.appendChild(dayNumberButton(iso, date.getDate()));
-            } else {
-                cell.appendChild(el('span', 'asset-tree-day-num', String(date.getDate())));
+        for (index = 0; index < total; index += 7) {
+            var weekDates = [];
+            var week = el('div', 'asset-tree-week');
+            var dayIndex;
+            for (dayIndex = 0; dayIndex < 7; dayIndex++) {
+                var date = shiftDays(start, index + dayIndex - lead);
+                weekDates.push(isoDate(date));
             }
-            if (inMonth) {
-                var plans = sortDayPlans(byDay[iso] || [], iso);
-                var expanded = state.scheduleExpanded === iso;
-                var shown = !expanded && plans.length > 3 ? plans.slice(0, 2) : plans;
-                shown.forEach(function (plan) {
-                    var card = scheduleEventCard(plan, iso);
-                    card.classList.add('is-chip');
-                    paintEventChip(card);
-                    cell.appendChild(card);
-                });
-                if (!expanded && plans.length > shown.length) {
-                    cell.appendChild(dayMoreButton(iso, '+' + (plans.length - shown.length), true));
-                } else if (expanded && plans.length > 3) {
-                    cell.appendChild(dayMoreButton(iso, t('schedulesCollapse'), false));
+            var segments = weekSegments(weekDates);
+            var lanes = placeSpanLanes(segments);
+            for (dayIndex = 0; dayIndex < 7; dayIndex++) {
+                var date = shiftDays(start, index + dayIndex - lead);
+                var iso = weekDates[dayIndex];
+                var inMonth = date.getMonth() === start.getMonth();
+                var weekend = date.getDay() === 0 || date.getDay() === 6;
+                var cell = el('div', 'asset-tree-day' + (inMonth ? '' : ' is-out') + (weekend ? ' is-weekend' : '') + (iso === today ? ' is-today' : '') + (inMonth && dayIsClash(iso) ? ' is-clash' : ''));
+                cell.setAttribute('data-day', iso);
+                if (inMonth) {
+                    cell.appendChild(dayNumberButton(iso, date.getDate()));
+                } else {
+                    cell.appendChild(el('span', 'asset-tree-day-num', String(date.getDate())));
                 }
-                if (state.canEdit) {
-                    (function (dayIso, dayCell) {
-                        dayCell.addEventListener('click', function (event) {
-                            if (state.scheduleSuppressClick) {
-                                state.scheduleSuppressClick = false;
-                                return;
-                            }
-                            var node = event.target;
-                            while (node && node !== dayCell) {
-                                if (node.tagName === 'BUTTON') return;
-                                node = node.parentNode;
-                            }
-                            openScheduleDialog(dayIso);
-                        });
-                    })(iso, cell);
+                if (lanes > 0) cell.appendChild(lanePad(lanes));
+                if (inMonth) {
+                    var plans = sortDayPlans(byDay[iso] || [], iso);
+                    var expanded = state.scheduleExpanded === iso;
+                    var shown = !expanded && plans.length > 3 ? plans.slice(0, 2) : plans;
+                    shown.forEach(function (plan) {
+                        var card = scheduleEventCard(plan, iso);
+                        card.classList.add('is-chip');
+                        paintEventChip(card);
+                        cell.appendChild(card);
+                    });
+                    if (!expanded && plans.length > shown.length) {
+                        cell.appendChild(dayMoreButton(iso, '+' + (plans.length - shown.length), true));
+                    } else if (expanded && plans.length > 3) {
+                        cell.appendChild(dayMoreButton(iso, t('schedulesCollapse'), false));
+                    }
+                    if (state.canEdit) {
+                        (function (dayIso, dayCell) {
+                            dayCell.addEventListener('click', function (event) {
+                                if (state.scheduleSuppressClick) {
+                                    state.scheduleSuppressClick = false;
+                                    return;
+                                }
+                                var node = event.target;
+                                while (node && node !== dayCell) {
+                                    if (node.tagName === 'BUTTON') return;
+                                    node = node.parentNode;
+                                }
+                                openScheduleDialog(dayIso);
+                            });
+                        })(iso, cell);
+                    }
                 }
+                week.appendChild(cell);
             }
-            grid.appendChild(cell);
+            week.appendChild(weekBars(weekDates, segments));
+            grid.appendChild(week);
         }
         return grid;
+    }
+
+    function lanePad(lanes) {
+        var pad = el('div', 'asset-tree-lane-pad');
+        pad.style.height = (lanes * 24) + 'px';
+        return pad;
+    }
+
+    function weekSegments(dates) {
+        var segments = [];
+        var seen = {};
+        var first = parseIsoDate(dates[0]);
+        var last = parseIsoDate(dates[6]);
+        if (!first || !last) return segments;
+        (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
+            var span = spanLength(plan);
+            if (span < 1) return;
+            var starts = [];
+            [dates[0], dates[6]].forEach(function (iso) {
+                var day = parseIsoDate(iso);
+                if (!day) return;
+                occurrenceStarts(plan, day.getFullYear(), day.getMonth() + 1).forEach(function (startIso) {
+                    if (starts.indexOf(startIso) < 0) starts.push(startIso);
+                });
+            });
+            starts.forEach(function (startIso) {
+                var start = parseIsoDate(startIso);
+                if (!start) return;
+                var end = shiftDays(start, span);
+                if (dayNumber(end) < dayNumber(first) || dayNumber(start) > dayNumber(last)) return;
+                var key = (plan.id || 0) + ':' + (plan.assetId || 0) + ':' + startIso;
+                if (seen[key]) return;
+                seen[key] = true;
+                var startCol = 0;
+                var endCol = 6;
+                var column;
+                for (column = 0; column < 7; column++) {
+                    var day = parseIsoDate(dates[column]);
+                    if (!day) continue;
+                    if (dayNumber(day) < dayNumber(start)) startCol = column + 1;
+                    if (dayNumber(day) <= dayNumber(end)) endCol = column;
+                }
+                if (startCol > 6 || endCol < startCol) return;
+                var overlap = false;
+                for (column = startCol; column <= endCol; column++) {
+                    if (clashesWith(plan, dates[column])) overlap = true;
+                }
+                segments.push({
+                    plan: plan,
+                    startIso: startIso,
+                    endIso: isoDate(end),
+                    startCol: startCol,
+                    endCol: endCol,
+                    overlap: overlap
+                });
+            });
+        });
+        return segments;
+    }
+
+    function placeSpanLanes(segments) {
+        segments.sort(function (left, right) {
+            if (left.startCol !== right.startCol) return left.startCol - right.startCol;
+            return right.endCol - left.endCol;
+        });
+        var lanes = [];
+        segments.forEach(function (segment) {
+            var lane = 0;
+            while (lane < lanes.length && lanes[lane] >= segment.startCol) lane++;
+            lanes[lane] = segment.endCol;
+            segment.lane = lane;
+        });
+        return lanes.length;
+    }
+
+    function weekBars(dates, segments) {
+        var layer = el('div', 'asset-tree-week-bars');
+        segments.forEach(function (segment) {
+            var plan = segment.plan;
+            var cols = segment.endCol - segment.startCol + 1;
+            var color = kindColor(plan.kind);
+            var ended = dates[segment.endCol] === segment.endIso;
+            var bar = el('div', 'asset-tree-span');
+            bar.style.left = 'calc(' + segment.startCol + ' * ((100% - 6 * var(--week-gap)) / 7 + var(--week-gap)))';
+            bar.style.width = 'calc(' + cols + ' * (100% - 6 * var(--week-gap)) / 7 + ' + (cols - 1) + ' * var(--week-gap))';
+            bar.style.top = (segment.lane * 24) + 'px';
+            bar.style.setProperty('--kind', color);
+            var caption = (plan.name || kindName(plan.kind)) + ' · ' + segment.startIso + ' — ' + segment.endIso;
+            if (segment.overlap) caption = t('schedulesOverlap') + ' · ' + caption;
+            if (state.canEdit) caption += ' · ' + t('schedulesDragOne');
+            var piece;
+            for (piece = 0; piece < cols; piece++) {
+                var day = el('div', 'asset-tree-span-day');
+                var gaps = cols - 1;
+                day.style.left = 'calc(' + piece + ' * ((100% - ' + gaps + ' * var(--week-gap)) / ' + cols + ' + var(--week-gap)) + 4px)';
+                day.style.width = 'calc((100% - ' + gaps + ' * var(--week-gap)) / ' + cols + ' - 8px)';
+                day.style.background = tintColor(color, 0.84);
+                var open = button(plan.name || kindName(plan.kind), 'asset-tree-span-label', function () {
+                    if (state.scheduleSuppressClick) {
+                        state.scheduleSuppressClick = false;
+                        return;
+                    }
+                    openPlanEvent(plan, segment.startIso);
+                });
+                open.title = caption;
+                if (state.canEdit) {
+                    open.addEventListener('mousedown', function (event) {
+                        if (event.button !== 0) return;
+                        event.preventDefault();
+                        beginPlanDrag(plan, segment.startIso, bar, event);
+                    });
+                }
+                day.appendChild(open);
+                if (state.canEdit && ended && piece === cols - 1) {
+                    var grip = el('span', 'asset-tree-span-grip');
+                    grip.title = t('schedulesStretch');
+                    grip.addEventListener('mousedown', function (event) {
+                        if (event.button !== 0) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        beginSpanStretch(plan, segment.startIso, bar, event);
+                    });
+                    day.appendChild(grip);
+                }
+                bar.appendChild(day);
+            }
+            layer.appendChild(bar);
+        });
+        return layer;
+    }
+
+    function beginSpanStretch(plan, startIso, bar, event) {
+        if (!state.canEdit) return;
+        var dragging = false;
+        var target = null;
+        var startX = event.clientX;
+        function move(ev) {
+            if (!dragging && Math.abs(ev.clientX - startX) < 4) return;
+            dragging = true;
+            bar.classList.add('is-dragging');
+            var next = dropTargetAt(ev.clientX, ev.clientY);
+            var nextNode = next ? next.node : null;
+            if (target && target.node !== nextNode) target.node.classList.remove('is-drop');
+            target = next;
+            if (target) target.node.classList.add('is-drop');
+        }
+        function up() {
+            document.removeEventListener('mousemove', move);
+            document.removeEventListener('mouseup', up);
+            if (target) target.node.classList.remove('is-drop');
+            bar.classList.remove('is-dragging');
+            if (!dragging || !target || !target.day) return;
+            state.scheduleSuppressClick = true;
+            function eatClick(clickEvent) {
+                clickEvent.preventDefault();
+                clickEvent.stopPropagation();
+                state.scheduleSuppressClick = false;
+                document.removeEventListener('click', eatClick, true);
+            }
+            document.addEventListener('click', eatClick, true);
+            setTimeout(function () { document.removeEventListener('click', eatClick, true); }, 0);
+            var start = parseIsoDate(startIso);
+            var end = parseIsoDate(target.day);
+            if (!start || !end) return;
+            var span = dayNumber(end) - dayNumber(start);
+            if (span < 0) span = 0;
+            var anchor = parseIsoDate(plan.lastDone || startIso);
+            if (!anchor) return;
+            savePlan(plan, { finishOn: span < 1 ? '' : isoDate(shiftDays(anchor, span)) });
+        }
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', up);
     }
 
     function dayNumberButton(iso, day) {
@@ -20020,6 +20284,11 @@
         card.appendChild(mark);
         card.appendChild(text);
         card.title = (plan.name || kindLong(plan.kind)) + (plan.assetName ? ' · ' + plan.assetName : '');
+        if (spanLength(plan) > 0 && plan.finishOn) card.title += ' · ' + (plan.lastDone || iso) + ' — ' + plan.finishOn;
+        if (clashesWith(plan, iso)) {
+            card.classList.add('is-overlap');
+            card.title = t('schedulesOverlap') + ' · ' + card.title;
+        }
         if (state.canEdit) {
             card.title += ' · ' + t(onClock ? 'schedulesDragTime' : 'schedulesDragOne');
             card.addEventListener('mousedown', function (event) {
@@ -20070,6 +20339,7 @@
             note: patch.note != null ? patch.note : (plan.note || ''),
             startTime: patch.startTime != null ? patch.startTime : (plan.startTime || ''),
             endTime: patch.endTime != null ? patch.endTime : (plan.endTime || ''),
+            finishOn: patch.finishOn != null ? patch.finishOn : (plan.finishOn || ''),
             notify: patch.notify != null ? patch.notify === true : plan.notify === true,
             moves: patch.moves != null ? patch.moves : (plan.moves || '')
         };
@@ -20110,6 +20380,7 @@
             if (patch.note != null) row.note = patch.note;
             if (patch.startTime != null) row.startTime = patch.startTime;
             if (patch.endTime != null) row.endTime = patch.endTime;
+            if (patch.finishOn != null) row.finishOn = patch.finishOn;
         }
     }
 
@@ -20151,7 +20422,12 @@
         if (day === fromIso && start === (current.start || '') && end === (current.end || '')) return;
         if (!plan.everyUnit || plan.everyUnit === 'once') {
             var patch = {};
-            if (day && day !== fromIso) patch.lastDone = day;
+            if (day && day !== fromIso) {
+                patch.lastDone = day;
+                var span = spanLength(plan);
+                var moved = parseIsoDate(day);
+                if (span > 0 && moved) patch.finishOn = isoDate(shiftDays(moved, span));
+            }
             if (timed) {
                 patch.startTime = start;
                 patch.endTime = end;
@@ -20218,8 +20494,10 @@
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
             var row = el('tr');
             var when = plan.nextDue || plan.lastDone || '';
-            if (plan.startTime) when += ' ' + plan.startTime + (plan.endTime ? '–' + plan.endTime : '');
-            row.appendChild(el('td', null, formatFieldDate(when) || when));
+            var whenText = formatFieldDate(when) || when;
+            if (spanLength(plan) > 0 && plan.finishOn) whenText += ' — ' + (formatFieldDate(plan.finishOn) || plan.finishOn);
+            if (plan.startTime) whenText += ' ' + plan.startTime + (plan.endTime ? '–' + plan.endTime : '');
+            row.appendChild(el('td', null, whenText));
             row.appendChild(el('td', null, kindName(plan.kind)));
             var name = el('td');
             name.appendChild(button(plan.name || kindLong(plan.kind), 'asset-tree-linkish', function () {
@@ -20387,6 +20665,10 @@
                 var shownClock = occurrenceClock(plan, shownDay);
                 date.value = String(repeating ? shownDay : (plan.lastDone || shownDay)).slice(0, 10);
                 date.setAttribute('aria-label', repeating ? t('schedulesWhen') : t('schedulesFirst'));
+                var until = document.createElement('input');
+                until.type = 'date';
+                until.value = spanLength(plan) > 0 ? isoDate(shiftDays(parseIsoDate(date.value), spanLength(plan))) : '';
+                until.setAttribute('aria-label', t('schedulesUntil'));
                 var every = document.createElement('input');
                 every.type = 'number';
                 every.min = '1';
@@ -20415,6 +20697,7 @@
                 syncEvery();
                 var firstRow = el('div', 'asset-tree-time-row');
                 firstRow.appendChild(date);
+                firstRow.appendChild(until);
                 firstRow.appendChild(every);
                 firstRow.appendChild(repeat);
                 var person = document.createElement('input');
@@ -20493,6 +20776,7 @@
                 dialog.appendChild(planField(t('schedulesWhat'), note));
             } else {
                 var meta = formatFieldDate(when);
+                if (spanLength(plan) > 0 && plan.finishOn) meta += ' — ' + (formatFieldDate(plan.finishOn) || plan.finishOn);
                 var readClock = occurrenceClock(plan, String(when).slice(0, 10));
                 if (readClock.start) meta += ' · ' + readClock.start + (readClock.end ? '–' + readClock.end : '');
                 if (plan.assigneeName) meta += ' · ' + plan.assigneeName;
@@ -20510,6 +20794,10 @@
                         return;
                     }
                     if (!date.value) {
+                        notify(t('schedulesNeedDate'));
+                        return;
+                    }
+                    if (until.value && until.value < date.value) {
                         notify(t('schedulesNeedDate'));
                         return;
                     }
@@ -20531,14 +20819,17 @@
                     };
                     if (!repeating || unit === 'once') {
                         patch.lastDone = scheduleAnchor(date.value, count, unit);
+                        patch.finishOn = workFinish(date.value, until.value, patch.lastDone);
                         patch.moves = '';
                         patch.startTime = start;
                         patch.endTime = end;
                     } else if (String(count) !== String(plan.everyCount || 1) || unit !== (plan.everyUnit || 'once')) {
                         patch.lastDone = scheduleAnchor(plan.nextDue || plan.lastDone || shownDay, count, unit);
+                        patch.finishOn = workFinish(date.value, until.value, patch.lastDone);
                         patch.moves = '';
                     } else {
                         patch.moves = occurrenceMoves(plan, seriesSource(plan, shownDay), date.value, start, end);
+                        patch.finishOn = workFinish(shownDay, until.value, plan.lastDone || shownDay);
                     }
                     savePlan(plan, patch, function (ok) { if (ok) closeModal(); });
                 }));
@@ -20614,6 +20905,11 @@
             var first = document.createElement('input');
             first.type = 'date';
             first.value = draft.first;
+            first.setAttribute('aria-label', t('schedulesFirst'));
+            var until = document.createElement('input');
+            until.type = 'date';
+            until.value = '';
+            until.setAttribute('aria-label', t('schedulesUntil'));
             var allDay = document.createElement('input');
             allDay.type = 'radio';
             allDay.name = 'asset-tree-when';
@@ -20758,6 +21054,7 @@
             when.appendChild(el('span', null, t('schedulesFirst')));
             var whenRow = el('div', 'asset-tree-time-row');
             whenRow.appendChild(first);
+            whenRow.appendChild(until);
             whenRow.appendChild(everyCount);
             whenRow.appendChild(repeat);
             when.appendChild(whenRow);
@@ -20792,6 +21089,10 @@
                     notify(t('schedulesNeedDate'));
                     return;
                 }
+                if (until.value && until.value < first.value) {
+                    notify(t('schedulesNeedDate'));
+                    return;
+                }
                 var ids = [];
                 Object.keys(draft.assetIds).forEach(function (id) {
                     if (draft.assetIds[id]) ids.push(parseInt(id, 10));
@@ -20810,6 +21111,7 @@
                     lastDone: first.value,
                     everyCount: repeatCount,
                     everyUnit: repeatUnit,
+                    finishOn: workFinish(first.value, until.value, scheduleAnchor(first.value, repeatCount, repeatUnit)),
                     note: note.value,
                     notify: !!moduleSetup().scheduleNotify
                 };

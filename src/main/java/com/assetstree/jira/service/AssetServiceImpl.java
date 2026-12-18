@@ -282,6 +282,7 @@ import com.assetstree.jira.model.SavedReportDraft;
 import com.assetstree.jira.model.ScheduleAnchor;
 import com.assetstree.jira.model.ScheduleOccurrences;
 import com.assetstree.jira.model.ScheduleDraft;
+import com.assetstree.jira.model.WorkSpan;
 import com.assetstree.jira.model.ServiceDue;
 import com.assetstree.jira.model.WorkKind;
 import com.assetstree.jira.model.WriteoffDraft;
@@ -13941,6 +13942,9 @@ public class AssetServiceImpl implements AssetService {
             throw new AssetException(400, "asset-tree.error.service");
         }
         String markedDay = "";
+        String previousStart = row.getLastDone() == null ? "" : row.getLastDone();
+        String previousFinish = row.getFinishOn() == null ? "" : row.getFinishOn();
+        boolean startMoved = false;
         if (Boolean.TRUE.equals(draft.getDone())) {
             row.setCompletedOn(businessToday().toString());
             if (ServiceDue.ONCE.equals(row.getEveryUnit())) {
@@ -13953,6 +13957,7 @@ public class AssetServiceImpl implements AssetService {
                 row.setLastDone(doneOn);
                 row.setAppliedFor("");
                 markedDay = doneOn;
+                startMoved = true;
             }
         } else if (draft.getLastDone() != null || creating) {
             String last = FieldDates.canonical(draft.getLastDone());
@@ -13962,6 +13967,7 @@ public class AssetServiceImpl implements AssetService {
             if (!last.equals(row.getLastDone())) {
                 row.setLastDone(last);
                 row.setAppliedFor("");
+                startMoved = true;
             }
         }
         if (draft.getName() != null || creating) {
@@ -14030,6 +14036,11 @@ public class AssetServiceImpl implements AssetService {
         }
         if (draft.getEndTime() != null || creating) {
             row.setEndTime(clock(draft.getEndTime()));
+        }
+        if (draft.getFinishOn() != null || creating) {
+            row.setFinishOn(WorkSpan.finish(row.getLastDone(), draft.getFinishOn()));
+        } else if (startMoved) {
+            row.setFinishOn(WorkSpan.shift(previousStart, row.getLastDone(), previousFinish));
         }
         if (draft.getMoves() != null || creating) {
             row.setMoves(ServiceDue.keepDone(cleanMoves(draft.getMoves()), row.getMoves()));
@@ -14277,6 +14288,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setNote(row.getNote() == null ? "" : row.getNote());
         dto.setStartTime(row.getStartTime() == null ? "" : row.getStartTime());
         dto.setEndTime(row.getEndTime() == null ? "" : row.getEndTime());
+        dto.setFinishOn(row.getFinishOn() == null ? "" : row.getFinishOn());
         dto.setCompletedOn(row.getCompletedOn() == null ? "" : row.getCompletedOn());
         LocalDate next = ServiceDue.next(row.getLastDone(), row.getEveryCount(), row.getEveryUnit());
         boolean completed = planCompleted(row, next);
@@ -14434,6 +14446,7 @@ public class AssetServiceImpl implements AssetService {
         plan.setNote(draft.getNote());
         plan.setStartTime(draft.getStartTime());
         plan.setEndTime(draft.getEndTime());
+        plan.setFinishOn(draft.getFinishOn());
         return plan;
     }
 
@@ -14530,6 +14543,7 @@ public class AssetServiceImpl implements AssetService {
         row.setNote(source.getNote());
         row.setStartTime(source.getStartTime());
         row.setEndTime(source.getEndTime());
+        row.setFinishOn(source.getFinishOn() == null ? "" : source.getFinishOn());
         row.setCompletedOn(source.getCompletedOn());
         row.setCompleted(source.isCompleted());
         row.setNotify(source.isNotify());
