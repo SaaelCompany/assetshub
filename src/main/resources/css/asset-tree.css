@@ -12756,7 +12756,7 @@ a.asset-tree-preview-icon:focus {
     align-items: center;
     height: 18px;
     margin: 0;
-    padding: 0 6px 0 8px !important;
+    padding: 0 8px 0 8px !important;
     overflow: hidden;
     border: 0 !important;
     border-radius: 3px;
@@ -12765,6 +12765,40 @@ a.asset-tree-preview-icon:focus {
     text-align: left;
     cursor: grab;
     box-shadow: inset 3px 0 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    padding: 0;
+    cursor: ew-resize;
+    background: transparent;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip.is-start {
+    left: 0;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip.is-end {
+    right: 0;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip:hover,
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip:active {
+    background: rgba(9, 30, 66, 0.12);
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day.is-span-resize {
+    box-shadow: inset 0 0 0 2px #4c9aff;
+    background: #deebff;
+}
+
+body.asset-tree-span-resizing,
+body.asset-tree-span-resizing * {
+    cursor: ew-resize !important;
+    user-select: none !important;
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-span.is-mid {

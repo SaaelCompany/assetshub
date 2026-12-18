@@ -1854,6 +1854,7 @@ public final class UiCatalog {
             "schedulesEveryCount",
             "schedulesFirst",
             "schedulesUntil",
+            "schedulesStretch",
             "schedulesNeedUntil",
             "schedulesWhen",
             "schedulesAllDay",

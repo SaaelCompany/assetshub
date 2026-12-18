@@ -19983,14 +19983,142 @@
             + ' · ' + formatFieldDate(span.start)
             + (span.end !== span.start ? ' – ' + formatFieldDate(span.end) : '');
         if (state.canEdit) {
-            card.title += ' · ' + t('schedulesDragOne');
+            card.title += ' · ' + t('schedulesDragOne') + ' · ' + t('schedulesStretch');
+            if (isStart) {
+                var startGrip = el('i', 'asset-tree-span-grip is-start');
+                startGrip.title = t('schedulesStretch');
+                startGrip.addEventListener('mousedown', function (event) {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    beginSpanResize(plan, span, 'start', event);
+                });
+                card.appendChild(startGrip);
+            }
+            if (isEnd) {
+                var endGrip = el('i', 'asset-tree-span-grip is-end');
+                endGrip.title = t('schedulesStretch');
+                endGrip.addEventListener('mousedown', function (event) {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    beginSpanResize(plan, span, 'end', event);
+                });
+                card.appendChild(endGrip);
+            }
             card.addEventListener('mousedown', function (event) {
                 if (event.button !== 0) return;
+                if (event.target && event.target.classList && event.target.classList.contains('asset-tree-span-grip')) return;
                 event.preventDefault();
                 beginPlanDrag(plan, source, card, event);
             });
         }
         return card;
+    }
+
+    function clearSpanResizePreview() {
+        var nodes = document.querySelectorAll('.asset-tree-day.is-span-resize');
+        var i;
+        for (i = 0; i < nodes.length; i++) nodes[i].classList.remove('is-span-resize');
+    }
+
+    function paintSpanResizePreview(fromIso, toIso) {
+        clearSpanResizePreview();
+        var from = parseIsoDate(fromIso);
+        var to = parseIsoDate(toIso);
+        if (!from || !to) return;
+        if (dayNumber(from) > dayNumber(to)) {
+            var swap = from;
+            from = to;
+            to = swap;
+        }
+        var cursor = new Date(from.getTime());
+        while (dayNumber(cursor) <= dayNumber(to)) {
+            var cell = document.querySelector('.asset-tree-day[data-day="' + isoDate(cursor) + '"]');
+            if (cell) cell.classList.add('is-span-resize');
+            cursor = shiftDays(cursor, 1);
+        }
+    }
+
+    function applySpanResize(plan, span, newStart, newEnd) {
+        if (!plan || !newStart || !newEnd) return;
+        var startDay = parseIsoDate(newStart);
+        var endDay = parseIsoDate(newEnd);
+        if (!startDay || !endDay) return;
+        if (dayNumber(endDay) < dayNumber(startDay)) {
+            var swapIso = newStart;
+            newStart = newEnd;
+            newEnd = swapIso;
+            startDay = parseIsoDate(newStart);
+            endDay = parseIsoDate(newEnd);
+        }
+        var extra = dayNumber(endDay) - dayNumber(startDay);
+        if (extra > 365) {
+            endDay = shiftDays(startDay, 365);
+            newEnd = isoDate(endDay);
+            extra = 365;
+        }
+        if (!plan.everyUnit || plan.everyUnit === 'once') {
+            savePlan(plan, {
+                lastDone: newStart,
+                endsOn: extra > 0 ? newEnd : ''
+            });
+            return;
+        }
+        var first = firstShownDate(plan);
+        var patch = {
+            endsOn: first && extra > 0 ? isoDate(shiftDays(first, extra)) : ''
+        };
+        if (newStart !== span.start) {
+            var clock = occurrenceClock(plan, span.source || span.start);
+            patch.moves = occurrenceMoves(plan, seriesSource(plan, span.source || span.start), newStart, clock.start, clock.end);
+        }
+        savePlan(plan, patch);
+    }
+
+    function beginSpanResize(plan, span, edge, event) {
+        if (!state.canEdit || event.button !== 0) return;
+        var startX = event.clientX;
+        var startY = event.clientY;
+        var dragging = false;
+        var previewStart = span.start;
+        var previewEnd = span.end;
+        document.body.classList.add('asset-tree-span-resizing');
+        paintSpanResizePreview(previewStart, previewEnd);
+        function move(ev) {
+            if (!dragging && Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < 4) return;
+            dragging = true;
+            var next = dropTargetAt(ev.clientX, ev.clientY);
+            if (!next || !next.day) return;
+            if (edge === 'end') {
+                previewStart = span.start;
+                previewEnd = dayNumber(parseIsoDate(next.day)) < dayNumber(parseIsoDate(span.start)) ? span.start : next.day;
+            } else {
+                previewEnd = span.end;
+                previewStart = dayNumber(parseIsoDate(next.day)) > dayNumber(parseIsoDate(span.end)) ? span.end : next.day;
+            }
+            paintSpanResizePreview(previewStart, previewEnd);
+        }
+        function up() {
+            document.removeEventListener('mousemove', move);
+            document.removeEventListener('mouseup', up);
+            document.body.classList.remove('asset-tree-span-resizing');
+            clearSpanResizePreview();
+            if (!dragging) return;
+            state.scheduleSuppressClick = true;
+            function eatClick(clickEvent) {
+                clickEvent.preventDefault();
+                clickEvent.stopPropagation();
+                state.scheduleSuppressClick = false;
+                document.removeEventListener('click', eatClick, true);
+            }
+            document.addEventListener('click', eatClick, true);
+            setTimeout(function () { document.removeEventListener('click', eatClick, true); }, 0);
+            if (previewStart === span.start && previewEnd === span.end) return;
+            applySpanResize(plan, span, previewStart, previewEnd);
+        }
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', up);
     }
 
     function dayNumberButton(iso, day) {
