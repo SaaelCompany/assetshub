@@ -33062,32 +33062,167 @@
     function portalTargets() {
         var rows = [];
         var seen = {};
-        function add(value, label) {
-            if (!value || seen[value]) return;
-            seen[value] = true;
-            rows.push({ value: value, label: label });
+        function add(row) {
+            if (!row || !row.value || seen[row.value]) return;
+            seen[row.value] = true;
+            rows.push(row);
         }
-        function walk(place) {
-            add(String(place.id), assetPath(place));
+        function walk(place, depth) {
+            var placeLabel = assetPath(place);
+            add({
+                value: String(place.id),
+                label: placeLabel,
+                name: place.name || placeLabel,
+                kind: 'place',
+                depth: depth || 0
+            });
             var typePath = {};
             placeSlots(place.id).forEach(function (slot) {
                 var type = typeByKey(slot.typeKey);
                 if (!type) return;
-                var above = slot.parentKey ? typePath[slot.parentKey] : assetPath(place);
-                var label = (above || assetPath(place)) + ' / ' + (type.label || type.typeKey);
+                var above = slot.parentKey ? typePath[slot.parentKey] : placeLabel;
+                var label = (above || placeLabel) + ' / ' + (type.label || type.typeKey);
                 typePath[slot.typeKey] = label;
-                add(portalTargetValue(place.id, slot.typeKey), label);
+                add({
+                    value: portalTargetValue(place.id, slot.typeKey),
+                    label: label,
+                    name: type.label || type.typeKey,
+                    kind: 'type',
+                    depth: (depth || 0) + 1
+                });
                 equipmentIn(place.id, slot.typeKey).forEach(function (asset) {
-                    add(String(asset.id), label + ' / ' + (asset.name || ''));
+                    add({
+                        value: String(asset.id),
+                        label: label + ' / ' + (asset.name || ''),
+                        name: asset.name || asset.objectKey || String(asset.id),
+                        kind: 'equipment',
+                        depth: (depth || 0) + 2
+                    });
                 });
             });
-            treeChildren(place.id).forEach(walk);
+            treeChildren(place.id).forEach(function (child) {
+                walk(child, (depth || 0) + 1);
+            });
         }
-        treeChildren(null).forEach(walk);
+        treeChildren(null).forEach(function (place) {
+            walk(place, 0);
+        });
         childrenOf(null).forEach(function (asset) {
-            if (!isFolder(asset)) add(String(asset.id), assetPath(asset));
+            if (isFolder(asset)) return;
+            add({
+                value: String(asset.id),
+                label: assetPath(asset),
+                name: asset.name || asset.objectKey || String(asset.id),
+                kind: 'equipment',
+                depth: 0
+            });
         });
         return rows;
+    }
+
+    function portalTargetShowEquipment() {
+        if (state.portalTargetShowEquipment == null) {
+            try {
+                state.portalTargetShowEquipment = localStorage.getItem('asset-tree.portalTargetShowEquipment') === '1';
+            } catch (error) {
+                state.portalTargetShowEquipment = false;
+            }
+        }
+        return !!state.portalTargetShowEquipment;
+    }
+
+    function setPortalTargetShowEquipment(on) {
+        state.portalTargetShowEquipment = !!on;
+        try {
+            localStorage.setItem('asset-tree.portalTargetShowEquipment', on ? '1' : '0');
+        } catch (error) {
+            /* ignore */
+        }
+    }
+
+    function portalTargetLabelOf(value) {
+        var rows = portalTargets();
+        var i;
+        for (i = 0; i < rows.length; i++) {
+            if (rows[i].value === value) return rows[i].label;
+        }
+        return value || '—';
+    }
+
+    function portalTargetPicker(draft) {
+        var wrap = el('div', 'asset-tree-portal-target-pick');
+        var tools = el('div', 'asset-tree-portal-target-tools');
+        var search = el('input', 'asset-tree-schema-search');
+        search.type = 'search';
+        search.placeholder = t('portalTargetSearch');
+        search.setAttribute('aria-label', t('portalTargetSearch'));
+        search.value = state.portalTargetQuery || '';
+        var showBox = el('label', 'asset-tree-check asset-tree-portal-target-equip');
+        var showEq = document.createElement('input');
+        showEq.type = 'checkbox';
+        showEq.checked = portalTargetShowEquipment();
+        showBox.appendChild(showEq);
+        showBox.appendChild(document.createTextNode(t('portalTargetShowEquipment')));
+        tipOn(showBox, t('portalTargetShowEquipmentHint'));
+        tools.appendChild(search);
+        tools.appendChild(showBox);
+        wrap.appendChild(tools);
+        var chosen = el('div', 'asset-tree-portal-target-chosen');
+        wrap.appendChild(chosen);
+        var list = el('div', 'asset-tree-portal-target-list');
+        wrap.appendChild(list);
+        var empty = el('p', 'asset-tree-hint', t('schemaNoMatch'));
+        empty.hidden = true;
+        wrap.appendChild(empty);
+
+        function paintChosen() {
+            chosen.innerHTML = '';
+            if (!draft.assetId) {
+                chosen.appendChild(el('span', 'asset-tree-portal-target-empty', '—'));
+                return;
+            }
+            chosen.appendChild(el('strong', null, portalTargetLabelOf(draft.assetId)));
+            chosen.appendChild(button('×', 'asset-tree-btn slim', function () {
+                draft.assetId = '';
+                paint();
+            }));
+        }
+
+        function paint() {
+            paintChosen();
+            list.innerHTML = '';
+            var needle = String(search.value || '').trim().toLowerCase();
+            state.portalTargetQuery = search.value || '';
+            var showEquipment = showEq.checked;
+            var shown = 0;
+            portalTargets().forEach(function (row) {
+                if ((row.kind === 'equipment' || row.kind === 'type') && !showEquipment && row.value !== draft.assetId) return;
+                var hay = ((row.name || '') + ' ' + (row.label || '')).toLowerCase();
+                if (needle && hay.indexOf(needle) < 0) return;
+                var hit = button('', 'asset-tree-portal-target-hit is-' + row.kind + (row.value === draft.assetId ? ' is-on' : ''), function () {
+                    draft.assetId = row.value;
+                    paint();
+                });
+                hit.style.paddingLeft = (8 + Math.min(row.depth || 0, 8) * 14) + 'px';
+                hit.appendChild(el('strong', null, row.name || row.label));
+                if (row.kind !== 'place' && row.label && row.label !== row.name) {
+                    hit.appendChild(el('span', null, row.label));
+                } else if (row.kind === 'place' && row.label && row.label !== row.name) {
+                    hit.appendChild(el('span', null, row.label));
+                }
+                list.appendChild(hit);
+                shown++;
+            });
+            empty.hidden = shown > 0;
+        }
+
+        search.addEventListener('input', paint);
+        showEq.addEventListener('change', function () {
+            setPortalTargetShowEquipment(showEq.checked);
+            paint();
+        });
+        paint();
+        return wrap;
     }
 
     /** Nearest place of a portal rule target (place, type-on-place, or object). */
@@ -33992,18 +34127,7 @@
         }
         paintConditions();
 
-        var target = el('select', 'asset-tree-text');
-        target.setAttribute('aria-label', t('portalThen'));
-        var emptyOption = el('option', null, '—');
-        emptyOption.value = '';
-        target.appendChild(emptyOption);
-        portalTargets().forEach(function (row) {
-            var option = el('option', null, row.label);
-            option.value = row.value;
-            target.appendChild(option);
-        });
-        target.value = draft.assetId || '';
-        target.addEventListener('change', function () { draft.assetId = target.value; });
+        var targetPick = portalTargetPicker(draft);
 
         var form = el('form', 'asset-tree-portal-add');
         form.appendChild(el('h4', 'asset-tree-portal-form-title', editing ? t('portalEditRule') : t('portalNewRule')));
@@ -34015,7 +34139,7 @@
             paintConditions();
         }));
         form.appendChild(el('p', 'asset-tree-portal-lead', t('portalThen')));
-        form.appendChild(target);
+        form.appendChild(targetPick);
         form.appendChild(error);
         var submit = button(editing ? t('portalSaveRule') : t('portalAddRule'), 'asset-tree-btn primary', function () {
             var cleaned = [];
@@ -34024,12 +34148,12 @@
                 var optionName = condition.option.replace(/^\s+|\s+$/g, '');
                 if (fieldName && optionName) cleaned.push({ field: fieldName, option: optionName });
             });
-            if (!cleaned.length || !target.value) {
+            if (!cleaned.length || !draft.assetId) {
                 error.hidden = false;
                 error.textContent = t('portalConditionRequired');
                 return;
             }
-            var picked = parsePortalTarget(target.value);
+            var picked = parsePortalTarget(draft.assetId);
             var body = { assetId: picked.assetId, typeKey: picked.typeKey, conditions: cleaned };
             var editingId = draft.id;
             var method = editingId ? 'PUT' : 'POST';
