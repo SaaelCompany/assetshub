@@ -19918,7 +19918,7 @@
 
     function lanePad(lanes) {
         var pad = el('div', 'asset-tree-lane-pad');
-        pad.style.height = (lanes * 22) + 'px';
+        pad.style.height = (lanes * 24) + 'px';
         return pad;
     }
 
@@ -19995,42 +19995,50 @@
             var plan = segment.plan;
             var cols = segment.endCol - segment.startCol + 1;
             var color = kindColor(plan.kind);
-            var started = dates[segment.startCol] === segment.startIso;
             var ended = dates[segment.endCol] === segment.endIso;
-            var bar = el('div', 'asset-tree-span' + (started ? ' is-start' : '') + (ended ? ' is-end' : ''));
-            bar.style.left = 'calc(' + segment.startCol + ' * ((100% - 6 * var(--week-gap)) / 7 + var(--week-gap)) + 8px)';
-            bar.style.width = 'calc(' + cols + ' * (100% - 6 * var(--week-gap)) / 7 + ' + (cols - 1) + ' * var(--week-gap) - 16px)';
-            bar.style.top = (segment.lane * 22) + 'px';
+            var bar = el('div', 'asset-tree-span');
+            bar.style.left = 'calc(' + segment.startCol + ' * ((100% - 6 * var(--week-gap)) / 7 + var(--week-gap)))';
+            bar.style.width = 'calc(' + cols + ' * (100% - 6 * var(--week-gap)) / 7 + ' + (cols - 1) + ' * var(--week-gap))';
+            bar.style.top = (segment.lane * 24) + 'px';
             bar.style.setProperty('--kind', color);
-            bar.style.background = tintColor(color, 0.86);
-            var open = button(plan.name || kindName(plan.kind), 'asset-tree-span-label', function () {
-                if (state.scheduleSuppressClick) {
-                    state.scheduleSuppressClick = false;
-                    return;
-                }
-                openPlanEvent(plan, segment.startIso);
-            });
             var caption = (plan.name || kindName(plan.kind)) + ' · ' + segment.startIso + ' — ' + segment.endIso;
             if (segment.overlap) caption = t('schedulesOverlap') + ' · ' + caption;
-            open.title = caption + (state.canEdit ? ' · ' + t('schedulesDragOne') : '');
-            if (state.canEdit) {
-                open.addEventListener('mousedown', function (event) {
-                    if (event.button !== 0) return;
-                    event.preventDefault();
-                    beginPlanDrag(plan, segment.startIso, bar, event);
+            if (state.canEdit) caption += ' · ' + t('schedulesDragOne');
+            var piece;
+            for (piece = 0; piece < cols; piece++) {
+                var day = el('div', 'asset-tree-span-day');
+                var gaps = cols - 1;
+                day.style.left = 'calc(' + piece + ' * ((100% - ' + gaps + ' * var(--week-gap)) / ' + cols + ' + var(--week-gap)) + 4px)';
+                day.style.width = 'calc((100% - ' + gaps + ' * var(--week-gap)) / ' + cols + ' - 8px)';
+                day.style.background = tintColor(color, 0.84);
+                var open = button(piece === 0 ? (plan.name || kindName(plan.kind)) : '', 'asset-tree-span-label', function () {
+                    if (state.scheduleSuppressClick) {
+                        state.scheduleSuppressClick = false;
+                        return;
+                    }
+                    openPlanEvent(plan, segment.startIso);
                 });
-            }
-            bar.appendChild(open);
-            if (state.canEdit && dates[segment.endCol] === segment.endIso) {
-                var grip = el('span', 'asset-tree-span-grip');
-                grip.title = t('schedulesStretch');
-                grip.addEventListener('mousedown', function (event) {
-                    if (event.button !== 0) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    beginSpanStretch(plan, segment.startIso, bar, event);
-                });
-                bar.appendChild(grip);
+                open.title = caption;
+                if (state.canEdit) {
+                    open.addEventListener('mousedown', function (event) {
+                        if (event.button !== 0) return;
+                        event.preventDefault();
+                        beginPlanDrag(plan, segment.startIso, bar, event);
+                    });
+                }
+                day.appendChild(open);
+                if (state.canEdit && ended && piece === cols - 1) {
+                    var grip = el('span', 'asset-tree-span-grip');
+                    grip.title = t('schedulesStretch');
+                    grip.addEventListener('mousedown', function (event) {
+                        if (event.button !== 0) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        beginSpanStretch(plan, segment.startIso, bar, event);
+                    });
+                    day.appendChild(grip);
+                }
+                bar.appendChild(day);
             }
             layer.appendChild(bar);
         });

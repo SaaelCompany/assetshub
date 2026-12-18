@@ -9236,36 +9236,25 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-span {
     position: absolute;
-    height: 18px;
-    border-radius: 9px;
-    color: #172b4d;
+    height: 20px;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    pointer-events: none;
+}
+
+#asset-tree-app .asset-tree-span-day {
+    position: absolute;
+    top: 0;
+    height: 20px;
+    border-radius: 6px;
     overflow: hidden;
     pointer-events: auto;
-    box-shadow: inset 0 0 0 1px rgba(9, 30, 66, 0.06);
+    box-shadow: inset 3px 0 0 var(--kind, #0052cc);
 }
 
-#asset-tree-app .asset-tree-span:not(.is-start) {
-    border-top-left-radius: 4px;
-    border-bottom-left-radius: 4px;
-}
-
-#asset-tree-app .asset-tree-span:not(.is-end) {
-    border-top-right-radius: 4px;
-    border-bottom-right-radius: 4px;
-}
-
-#asset-tree-app .asset-tree-span.is-start:before {
-    content: "";
-    position: absolute;
-    left: 7px;
-    top: 5px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--kind, #0052cc);
-}
-
-#asset-tree-app .asset-tree-span.is-dragging {
+#asset-tree-app .asset-tree-span.is-dragging,
+#asset-tree-app .asset-tree-span.is-dragging .asset-tree-span-day {
     opacity: 0.45;
     pointer-events: none;
 }
@@ -9274,16 +9263,16 @@ a.asset-tree-preview-icon:focus {
     display: block !important;
     visibility: visible !important;
     width: 100%;
-    height: 18px !important;
+    height: 20px !important;
     min-height: 0 !important;
     margin: 0;
-    padding: 0 10px 0 8px !important;
+    padding: 0 8px 0 10px !important;
     border: 0 !important;
     background: transparent !important;
     color: #172b4d !important;
     font-size: 11px;
     font-weight: 600;
-    line-height: 18px;
+    line-height: 20px;
     text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -9292,29 +9281,25 @@ a.asset-tree-preview-icon:focus {
     box-shadow: none !important;
 }
 
-#asset-tree-app .asset-tree-span.is-start button.asset-tree-span-label {
-    padding-left: 20px !important;
-}
-
 #asset-tree-app .asset-tree-span-grip {
     position: absolute;
     top: 0;
     right: 0;
-    width: 12px;
-    height: 18px;
+    width: 10px;
+    height: 20px;
     cursor: ew-resize;
 }
 
 #asset-tree-app .asset-tree-span-grip:after {
     content: "";
     position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 3px;
+    top: 5px;
+    right: 3px;
+    width: 2px;
     height: 10px;
-    border-radius: 2px;
+    border-radius: 1px;
     background: var(--kind, #0052cc);
-    opacity: 0.35;
+    opacity: 0.45;
 }
 
 #asset-tree-app .asset-tree-sheet-table {
