@@ -21,6 +21,7 @@ public class ScheduleDraft {
     private String note;
     private String startTime;
     private String endTime;
+    private String finishOn;
 
     public List<Integer> getAssetIds() { return assetIds; }
     public void setAssetIds(List<Integer> assetIds) { this.assetIds = assetIds; }
@@ -48,4 +49,6 @@ public class ScheduleDraft {
     public void setStartTime(String startTime) { this.startTime = startTime; }
     public String getEndTime() { return endTime; }
     public void setEndTime(String endTime) { this.endTime = endTime; }
+    public String getFinishOn() { return finishOn; }
+    public void setFinishOn(String finishOn) { this.finishOn = finishOn; }
 }

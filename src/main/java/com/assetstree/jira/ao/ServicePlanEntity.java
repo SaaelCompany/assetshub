@@ -80,6 +80,12 @@ public interface ServicePlanEntity extends Entity {
 
     void setEndTime(String endTime);
 
+    /** Inclusive last day. Empty means the work is only the start day. */
+    @StringLength(16)
+    String getFinishOn();
+
+    void setFinishOn(String finishOn);
+
     /** The day a person marked the work done. Empty until then. */
     @StringLength(16)
     String getCompletedOn();

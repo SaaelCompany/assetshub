@@ -9213,6 +9213,92 @@ a.asset-tree-preview-icon:focus {
     outline-offset: 1px;
 }
 
+#asset-tree-app .asset-tree-calendar {
+    --week-gap: 0px;
+}
+
+#asset-tree-app .asset-tree-weekdays,
+#asset-tree-app .asset-tree-week {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    position: relative;
+}
+
+#asset-tree-app .asset-tree-week-bars {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 26px;
+    z-index: 3;
+    pointer-events: none;
+}
+
+#asset-tree-app .asset-tree-span {
+    position: absolute;
+    height: 20px;
+    border-radius: 4px;
+    color: #fff;
+    overflow: hidden;
+    pointer-events: auto;
+}
+
+#asset-tree-app .asset-tree-span.is-overlap {
+    box-shadow: inset 0 0 0 2px #ff8b00;
+    background-image: repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(255, 139, 0, 0.55) 4px, rgba(255, 139, 0, 0.55) 8px);
+}
+
+#asset-tree-app .asset-tree-span.is-dragging {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+#asset-tree-app button.asset-tree-span-label {
+    display: block !important;
+    visibility: visible !important;
+    width: 100%;
+    height: 20px !important;
+    min-height: 0 !important;
+    margin: 0;
+    padding: 0 12px 0 6px !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #fff !important;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: grab;
+    box-shadow: none !important;
+}
+
+#asset-tree-app .asset-tree-span-grip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 10px;
+    height: 20px;
+    cursor: ew-resize;
+}
+
+#asset-tree-app .asset-tree-span-grip:after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 3px;
+    width: 2px;
+    height: 12px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.9);
+}
+
+#asset-tree-app button.asset-tree-event.is-overlap {
+    box-shadow: inset 0 0 0 2px #ff8b00;
+}
+
 #asset-tree-app .asset-tree-sheet-table {
     width: 100%;
     border-collapse: collapse;
@@ -12394,12 +12480,22 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-board .asset-tree-calendar {
+    --week-gap: 6px;
     gap: 6px;
     padding: 10px;
     background: #f4f5f7;
     border: 0;
     border-radius: 18px;
     overflow: hidden;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-weekdays,
+#asset-tree-app .asset-tree-board .asset-tree-week {
+    gap: 6px;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-week-bars {
+    top: 36px;
 }
 
 #asset-tree-app .asset-tree-board .asset-tree-weekday {
@@ -12748,6 +12844,11 @@ a.asset-tree-preview-icon:focus {
     border-radius: 6px;
     background: #deebff !important;
     box-shadow: inset 3px 0 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-event.is-chip.is-overlap,
+#asset-tree-app .asset-tree-board button.asset-tree-event.is-outlook.is-overlap {
+    box-shadow: inset 3px 0 0 var(--kind, #0052cc), inset 0 0 0 2px #ff8b00;
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-event.is-outlook {

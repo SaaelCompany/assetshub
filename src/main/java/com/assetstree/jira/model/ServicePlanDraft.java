@@ -23,6 +23,8 @@ public class ServicePlanDraft {
     private String note;
     private String startTime;
     private String endTime;
+    /** Inclusive last day. Null leaves the stored end alone. Empty clears it. */
+    private String finishOn;
 
     public String getName() {
         return name;
@@ -102,6 +104,8 @@ public class ServicePlanDraft {
     public void setStartTime(String startTime) { this.startTime = startTime; }
     public String getEndTime() { return endTime; }
     public void setEndTime(String endTime) { this.endTime = endTime; }
+    public String getFinishOn() { return finishOn; }
+    public void setFinishOn(String finishOn) { this.finishOn = finishOn; }
     public String getDoneOn() { return doneOn; }
     public void setDoneOn(String doneOn) { this.doneOn = doneOn; }
     public String getMoves() { return moves; }

@@ -22,6 +22,7 @@ public class ScheduleRowDto {
     private String note;
     private String startTime;
     private String endTime;
+    private String finishOn;
     private String completedOn;
     private boolean completed;
     private boolean notify;
@@ -61,6 +62,8 @@ public class ScheduleRowDto {
     public void setStartTime(String startTime) { this.startTime = startTime; }
     public String getEndTime() { return endTime; }
     public void setEndTime(String endTime) { this.endTime = endTime; }
+    public String getFinishOn() { return finishOn; }
+    public void setFinishOn(String finishOn) { this.finishOn = finishOn; }
     public String getCompletedOn() { return completedOn; }
     public void setCompletedOn(String completedOn) { this.completedOn = completedOn; }
     public boolean isCompleted() { return completed; }
