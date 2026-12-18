@@ -33199,17 +33199,19 @@
                 if ((row.kind === 'equipment' || row.kind === 'type') && !showEquipment && row.value !== draft.assetId) return;
                 var hay = ((row.name || '') + ' ' + (row.label || '')).toLowerCase();
                 if (needle && hay.indexOf(needle) < 0) return;
-                var hit = button('', 'asset-tree-portal-target-hit is-' + row.kind + (row.value === draft.assetId ? ' is-on' : ''), function () {
+                var hit = document.createElement('button');
+                hit.type = 'button';
+                hit.className = 'asset-tree-user-hit asset-tree-portal-target-hit is-' + row.kind
+                    + (row.value === draft.assetId ? ' is-on' : '');
+                hit.style.paddingLeft = (10 + Math.min(row.depth || 0, 8) * 14) + 'px';
+                hit.appendChild(el('strong', null, row.name || row.label));
+                if (row.label && row.label !== row.name) {
+                    hit.appendChild(el('span', null, row.label));
+                }
+                hit.addEventListener('click', function () {
                     draft.assetId = row.value;
                     paint();
                 });
-                hit.style.paddingLeft = (8 + Math.min(row.depth || 0, 8) * 14) + 'px';
-                hit.appendChild(el('strong', null, row.name || row.label));
-                if (row.kind !== 'place' && row.label && row.label !== row.name) {
-                    hit.appendChild(el('span', null, row.label));
-                } else if (row.kind === 'place' && row.label && row.label !== row.name) {
-                    hit.appendChild(el('span', null, row.label));
-                }
                 list.appendChild(hit);
                 shown++;
             });

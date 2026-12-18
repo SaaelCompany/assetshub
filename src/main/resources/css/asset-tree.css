@@ -7254,62 +7254,81 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-portal-target-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    align-items: stretch;
+    gap: 4px;
     max-height: 280px;
     overflow: auto;
-    padding: 6px;
+    padding: 8px;
     border: 1px solid #dfe1e6;
     border-radius: 3px;
     background: #fff;
 }
 
+#asset-tree-app .asset-tree-portal-target-list > button.asset-tree-portal-target-hit,
 #asset-tree-app button.asset-tree-portal-target-hit {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    float: none !important;
+    clear: both !important;
     display: flex !important;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 1px;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 2px;
     width: 100% !important;
+    max-width: 100% !important;
     height: auto !important;
-    min-height: 0 !important;
-    margin: 0;
-    padding: 6px 8px !important;
-    border: 0 !important;
-    border-radius: 3px;
-    background: transparent !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 7px 10px !important;
+    overflow: visible !important;
+    border: 1px solid #dfe1e6 !important;
+    border-radius: 3px !important;
+    background: #fff !important;
     color: #172b4d !important;
-    text-align: left;
+    line-height: 1.35 !important;
+    text-align: left !important;
+    white-space: normal !important;
     cursor: pointer;
     box-shadow: none !important;
 }
 
+#asset-tree-app .asset-tree-portal-target-list > button.asset-tree-portal-target-hit:hover,
 #asset-tree-app button.asset-tree-portal-target-hit:hover {
     background: #ebecf0 !important;
 }
 
+#asset-tree-app .asset-tree-portal-target-list > button.asset-tree-portal-target-hit.is-on,
 #asset-tree-app button.asset-tree-portal-target-hit.is-on {
     background: #deebff !important;
+    border-color: #b3d4ff !important;
     box-shadow: inset 3px 0 0 #0052cc !important;
 }
 
 #asset-tree-app button.asset-tree-portal-target-hit strong {
+    display: block;
+    width: 100%;
     font-size: 13px;
     font-weight: 600;
-    line-height: 1.3;
-}
-
-#asset-tree-app button.asset-tree-portal-target-hit span {
-    color: #6b778c;
-    font-size: 11px;
-    font-weight: 400;
-    line-height: 1.3;
+    line-height: 1.35;
     word-break: break-word;
 }
 
-#asset-tree-app button.asset-tree-portal-target-hit.is-type strong {
-    font-weight: 500;
+#asset-tree-app button.asset-tree-portal-target-hit span {
+    display: block;
+    width: 100%;
+    color: #6b778c;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.35;
+    word-break: break-word;
 }
 
+#asset-tree-app button.asset-tree-portal-target-hit.is-type strong,
 #asset-tree-app button.asset-tree-portal-target-hit.is-equipment strong {
     font-weight: 500;
 }
