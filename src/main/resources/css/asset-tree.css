@@ -9236,16 +9236,33 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-span {
     position: absolute;
-    height: 20px;
-    border-radius: 4px;
-    color: #fff;
+    height: 18px;
+    border-radius: 9px;
+    color: #172b4d;
     overflow: hidden;
     pointer-events: auto;
+    box-shadow: inset 0 0 0 1px rgba(9, 30, 66, 0.06);
 }
 
-#asset-tree-app .asset-tree-span.is-overlap {
-    box-shadow: inset 0 0 0 2px #ff8b00;
-    background-image: repeating-linear-gradient(135deg, transparent, transparent 4px, rgba(255, 139, 0, 0.55) 4px, rgba(255, 139, 0, 0.55) 8px);
+#asset-tree-app .asset-tree-span:not(.is-start) {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-span:not(.is-end) {
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+#asset-tree-app .asset-tree-span.is-start:before {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 5px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--kind, #0052cc);
 }
 
 #asset-tree-app .asset-tree-span.is-dragging {
@@ -9257,16 +9274,16 @@ a.asset-tree-preview-icon:focus {
     display: block !important;
     visibility: visible !important;
     width: 100%;
-    height: 20px !important;
+    height: 18px !important;
     min-height: 0 !important;
     margin: 0;
-    padding: 0 12px 0 6px !important;
+    padding: 0 10px 0 8px !important;
     border: 0 !important;
     background: transparent !important;
-    color: #fff !important;
+    color: #172b4d !important;
     font-size: 11px;
     font-weight: 600;
-    line-height: 20px;
+    line-height: 18px;
     text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -9275,12 +9292,16 @@ a.asset-tree-preview-icon:focus {
     box-shadow: none !important;
 }
 
+#asset-tree-app .asset-tree-span.is-start button.asset-tree-span-label {
+    padding-left: 20px !important;
+}
+
 #asset-tree-app .asset-tree-span-grip {
     position: absolute;
     top: 0;
     right: 0;
-    width: 10px;
-    height: 20px;
+    width: 12px;
+    height: 18px;
     cursor: ew-resize;
 }
 
@@ -9288,15 +9309,12 @@ a.asset-tree-preview-icon:focus {
     content: "";
     position: absolute;
     top: 4px;
-    right: 3px;
-    width: 2px;
-    height: 12px;
-    border-radius: 1px;
-    background: rgba(255, 255, 255, 0.9);
-}
-
-#asset-tree-app button.asset-tree-event.is-overlap {
-    box-shadow: inset 0 0 0 2px #ff8b00;
+    right: 4px;
+    width: 3px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--kind, #0052cc);
+    opacity: 0.35;
 }
 
 #asset-tree-app .asset-tree-sheet-table {
@@ -12846,9 +12864,8 @@ a.asset-tree-preview-icon:focus {
     box-shadow: inset 3px 0 0 var(--kind, #0052cc);
 }
 
-#asset-tree-app .asset-tree-board button.asset-tree-event.is-chip.is-overlap,
-#asset-tree-app .asset-tree-board button.asset-tree-event.is-outlook.is-overlap {
-    box-shadow: inset 3px 0 0 var(--kind, #0052cc), inset 0 0 0 2px #ff8b00;
+#asset-tree-app .asset-tree-board .asset-tree-day.is-clash {
+    background: #fff6e8;
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-event.is-outlook {

@@ -19629,6 +19629,18 @@
         return !!left && !!right && left.id === right.id && (left.assetId || 0) === (right.assetId || 0);
     }
 
+    function dayIsClash(iso) {
+        var rows = (state.scheduleRows || []).filter(scheduleVisible);
+        var count = 0;
+        var index;
+        for (index = 0; index < rows.length; index++) {
+            if (!planCovers(rows[index], iso)) continue;
+            count++;
+            if (count > 1) return true;
+        }
+        return false;
+    }
+
     function clashesWith(plan, iso) {
         var rows = (state.scheduleRows || []).filter(scheduleVisible);
         var index;
@@ -19856,7 +19868,7 @@
                 var iso = weekDates[dayIndex];
                 var inMonth = date.getMonth() === start.getMonth();
                 var weekend = date.getDay() === 0 || date.getDay() === 6;
-                var cell = el('div', 'asset-tree-day' + (inMonth ? '' : ' is-out') + (weekend ? ' is-weekend' : '') + (iso === today ? ' is-today' : ''));
+                var cell = el('div', 'asset-tree-day' + (inMonth ? '' : ' is-out') + (weekend ? ' is-weekend' : '') + (iso === today ? ' is-today' : '') + (inMonth && dayIsClash(iso) ? ' is-clash' : ''));
                 cell.setAttribute('data-day', iso);
                 if (inMonth) {
                     cell.appendChild(dayNumberButton(iso, date.getDate()));
@@ -19906,7 +19918,7 @@
 
     function lanePad(lanes) {
         var pad = el('div', 'asset-tree-lane-pad');
-        pad.style.height = (lanes * 24) + 'px';
+        pad.style.height = (lanes * 22) + 'px';
         return pad;
     }
 
@@ -19982,11 +19994,15 @@
         segments.forEach(function (segment) {
             var plan = segment.plan;
             var cols = segment.endCol - segment.startCol + 1;
-            var bar = el('div', 'asset-tree-span' + (segment.overlap ? ' is-overlap' : ''));
-            bar.style.left = 'calc(' + segment.startCol + ' * ((100% - 6 * var(--week-gap)) / 7 + var(--week-gap)) + 3px)';
-            bar.style.width = 'calc(' + cols + ' * (100% - 6 * var(--week-gap)) / 7 + ' + (cols - 1) + ' * var(--week-gap) - 6px)';
-            bar.style.top = (segment.lane * 24) + 'px';
-            bar.style.background = kindColor(plan.kind);
+            var color = kindColor(plan.kind);
+            var started = dates[segment.startCol] === segment.startIso;
+            var ended = dates[segment.endCol] === segment.endIso;
+            var bar = el('div', 'asset-tree-span' + (started ? ' is-start' : '') + (ended ? ' is-end' : ''));
+            bar.style.left = 'calc(' + segment.startCol + ' * ((100% - 6 * var(--week-gap)) / 7 + var(--week-gap)) + 8px)';
+            bar.style.width = 'calc(' + cols + ' * (100% - 6 * var(--week-gap)) / 7 + ' + (cols - 1) + ' * var(--week-gap) - 16px)';
+            bar.style.top = (segment.lane * 22) + 'px';
+            bar.style.setProperty('--kind', color);
+            bar.style.background = tintColor(color, 0.86);
             var open = button(plan.name || kindName(plan.kind), 'asset-tree-span-label', function () {
                 if (state.scheduleSuppressClick) {
                     state.scheduleSuppressClick = false;
