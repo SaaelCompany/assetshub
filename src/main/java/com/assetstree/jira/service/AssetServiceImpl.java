@@ -9025,7 +9025,7 @@ public class AssetServiceImpl implements AssetService {
         }
         boolean creating = match == null;
         if (creating && count >= MAX_PLANS) {
-            throw new AssetException(400, "asset-tree.error.service.limit");
+            throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
         }
         ServicePlanEntity row = creating
                 ? ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", asset.getID()))
@@ -13178,7 +13178,8 @@ public class AssetServiceImpl implements AssetService {
         return children;
     }
 
-    private static final int MAX_PLANS = 40;
+    /** Max service plans on one asset, and unbound calendar events per project. */
+    private static final int MAX_PLANS = 200;
 
     @Override
     public ServicePlanDto createPlan(ApplicationUser user, final int assetId, final ServicePlanDraft draft) {
@@ -13196,7 +13197,7 @@ public class AssetServiceImpl implements AssetService {
                     throw new AssetException(400, "asset-tree.error.module.off");
                 }
                 if (plansOf(assetId).size() >= MAX_PLANS) {
-                    throw new AssetException(400, "asset-tree.error.service.limit");
+                    throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
                 }
                 ServicePlanEntity row = ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", assetId));
                 fillPlan(row, asset, draft, true);
@@ -14388,8 +14389,8 @@ public class AssetServiceImpl implements AssetService {
                 if (unbound) {
                     ServicePlanEntity[] loose = ao().find(ServicePlanEntity.class,
                             Query.select().where("ASSET_ID = ? AND PROJECT_KEY = ?", Integer.valueOf(0), project.getKey()));
-                    if (loose != null && loose.length >= 40) {
-                        throw new AssetException(400, "asset-tree.error.service.limit");
+                    if (loose != null && loose.length >= MAX_PLANS) {
+                        throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
                     }
                     ServicePlanDraft plan = scheduleDraft(draft, name, kind, assignee);
                     ServicePlanEntity row = ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", Integer.valueOf(0)));
@@ -14410,7 +14411,7 @@ public class AssetServiceImpl implements AssetService {
                         throw new AssetException(400, "asset-tree.error.service");
                     }
                     if (plansOf(asset.getID()).size() >= MAX_PLANS) {
-                        throw new AssetException(400, "asset-tree.error.service.limit");
+                        throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
                     }
                     ServicePlanDraft plan = scheduleDraft(draft, name, kind, assignee);
                     ServicePlanEntity row = ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", asset.getID()));
