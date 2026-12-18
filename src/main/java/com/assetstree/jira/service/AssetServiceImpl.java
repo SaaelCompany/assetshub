@@ -13178,7 +13178,7 @@ public class AssetServiceImpl implements AssetService {
         return children;
     }
 
-    private static final int MAX_PLANS = 12;
+    private static final int MAX_PLANS = 40;
 
     @Override
     public ServicePlanDto createPlan(ApplicationUser user, final int assetId, final ServicePlanDraft draft) {
