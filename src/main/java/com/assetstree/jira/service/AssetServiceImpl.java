@@ -280,6 +280,7 @@ import com.assetstree.jira.model.ReportBoardDraft;
 import com.assetstree.jira.model.ReportBoards;
 import com.assetstree.jira.model.SavedReportDraft;
 import com.assetstree.jira.model.ScheduleAnchor;
+import com.assetstree.jira.model.ScheduleSpan;
 import com.assetstree.jira.model.ScheduleOccurrences;
 import com.assetstree.jira.model.ScheduleDraft;
 import com.assetstree.jira.model.ServiceDue;
@@ -14031,6 +14032,13 @@ public class AssetServiceImpl implements AssetService {
         if (draft.getEndTime() != null || creating) {
             row.setEndTime(clock(draft.getEndTime()));
         }
+        if (draft.getEndsOn() != null || creating) {
+            row.setEndsOn(ScheduleSpan.alignedEndsOn(row.getLastDone(), draft.getEndsOn(),
+                    row.getEveryCount(), row.getEveryUnit()));
+        } else if (draft.getLastDone() != null && row.getEndsOn() != null && !row.getEndsOn().trim().isEmpty()) {
+            row.setEndsOn(ScheduleSpan.alignedEndsOn(row.getLastDone(), row.getEndsOn(),
+                    row.getEveryCount(), row.getEveryUnit()));
+        }
         if (draft.getMoves() != null || creating) {
             row.setMoves(ServiceDue.keepDone(cleanMoves(draft.getMoves()), row.getMoves()));
         }
@@ -14267,6 +14275,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setId(row.getID());
         dto.setName(row.getName() == null ? "" : row.getName());
         dto.setLastDone(row.getLastDone() == null ? "" : row.getLastDone());
+        dto.setEndsOn(row.getEndsOn() == null ? "" : row.getEndsOn());
         dto.setEveryCount(row.getEveryCount());
         dto.setEveryUnit(row.getEveryUnit() == null ? "" : row.getEveryUnit());
         dto.setStatusKey(row.getStatusKey() == null ? "" : row.getStatusKey());
@@ -14427,6 +14436,7 @@ public class AssetServiceImpl implements AssetService {
         plan.setAssigneeKey(assignee);
         plan.setLastDone(ScheduleAnchor.before(draft.getLastDone(),
                 draft.getEveryCount() == null ? 0 : draft.getEveryCount().intValue(), draft.getEveryUnit()));
+        plan.setEndsOn(draft.getEndsOn());
         plan.setEveryCount(draft.getEveryCount());
         plan.setEveryUnit(draft.getEveryUnit());
         plan.setStatusKey(draft.getStatusKey() == null ? "" : draft.getStatusKey());
@@ -14523,6 +14533,7 @@ public class AssetServiceImpl implements AssetService {
         row.setAssigneeKey(source.getAssigneeKey());
         row.setAssigneeName(source.getAssigneeName());
         row.setLastDone(source.getLastDone());
+        row.setEndsOn(source.getEndsOn());
         row.setEveryCount(source.getEveryCount());
         row.setEveryUnit(source.getEveryUnit());
         row.setNextDue(source.getNextDue());

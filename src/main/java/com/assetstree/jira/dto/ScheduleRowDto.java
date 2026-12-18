@@ -15,6 +15,7 @@ public class ScheduleRowDto {
     private String assigneeKey;
     private String assigneeName;
     private String lastDone;
+    private String endsOn;
     private int everyCount;
     private String everyUnit;
     private String nextDue;
@@ -47,6 +48,8 @@ public class ScheduleRowDto {
     public void setAssigneeName(String assigneeName) { this.assigneeName = assigneeName; }
     public String getLastDone() { return lastDone; }
     public void setLastDone(String lastDone) { this.lastDone = lastDone; }
+    public String getEndsOn() { return endsOn; }
+    public void setEndsOn(String endsOn) { this.endsOn = endsOn; }
     public int getEveryCount() { return everyCount; }
     public void setEveryCount(int everyCount) { this.everyCount = everyCount; }
     public String getEveryUnit() { return everyUnit; }

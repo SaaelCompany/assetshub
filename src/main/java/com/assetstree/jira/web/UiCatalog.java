@@ -1853,6 +1853,8 @@ public final class UiCatalog {
             "schedulesCollapse",
             "schedulesEveryCount",
             "schedulesFirst",
+            "schedulesUntil",
+            "schedulesNeedUntil",
             "schedulesWhen",
             "schedulesAllDay",
             "schedulesOnce",

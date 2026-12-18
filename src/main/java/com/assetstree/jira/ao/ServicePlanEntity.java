@@ -29,6 +29,15 @@ public interface ServicePlanEntity extends Entity {
 
     void setLastDone(String lastDone);
 
+    /**
+     * Inclusive end of the first shown occurrence ({@code yyyy-mm-dd}).
+     * Empty means a single-day work; later occurrences reuse that length.
+     */
+    @StringLength(16)
+    String getEndsOn();
+
+    void setEndsOn(String endsOn);
+
     int getEveryCount();
 
     void setEveryCount(int everyCount);

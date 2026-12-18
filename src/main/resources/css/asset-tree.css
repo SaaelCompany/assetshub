@@ -12740,6 +12740,91 @@ a.asset-tree-preview-icon:focus {
     min-width: 0;
 }
 
+#asset-tree-app .asset-tree-board .asset-tree-day-lanes {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 20px;
+    margin-top: 4px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    display: flex !important;
+    align-items: center;
+    height: 18px;
+    margin: 0;
+    padding: 0 6px 0 8px !important;
+    overflow: hidden;
+    border: 0 !important;
+    border-radius: 3px;
+    background: #deebff !important;
+    color: #172b4d !important;
+    text-align: left;
+    cursor: grab;
+    box-shadow: inset 3px 0 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-mid {
+    padding-left: 6px !important;
+    border-radius: 2px;
+    box-shadow: inset 0 2px 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-end:not(.is-start) {
+    padding-left: 6px !important;
+    box-shadow: inset 0 2px 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-start:not(.is-end) {
+    border-top-right-radius: 2px;
+    border-bottom-right-radius: 2px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-end:not(.is-start) {
+    border-top-left-radius: 2px;
+    border-bottom-left-radius: 2px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span strong {
+    display: block;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-gap {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-done {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-due {
+    background: #ffebe6 !important;
+    box-shadow: inset 3px 0 0 #de350b;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-focus {
+    outline: 2px solid #4c9aff;
+    outline-offset: 1px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+    pointer-events: none;
+}
+
 #asset-tree-app .asset-tree-board button.asset-tree-event.is-chip,
 #asset-tree-app .asset-tree-board button.asset-tree-event.is-outlook {
     min-height: 20px;
