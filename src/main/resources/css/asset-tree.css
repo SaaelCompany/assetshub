@@ -12519,17 +12519,8 @@ a.asset-tree-preview-icon:focus {
     background: var(--kind, #0052cc);
 }
 
-#asset-tree-app .asset-tree-mini-day.is-overlap::after {
-    content: "";
-    position: absolute;
-    right: 1px;
-    bottom: 1px;
-    width: 6px;
-    height: 6px;
-    border: 1px solid #fff;
-    border-radius: 50%;
-    background: #172b4d;
-    box-shadow: -3px 0 0 -1px #fff;
+#asset-tree-app .asset-tree-mini-day.is-split::before {
+    background: var(--split, var(--kind, #0052cc));
 }
 
 .asset-tree-year-tip {

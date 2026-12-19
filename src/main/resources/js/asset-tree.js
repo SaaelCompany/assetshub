@@ -19593,10 +19593,12 @@
         for (index = 1; index <= days; index++) {
             var iso = isoDate(new Date(year, month - 1, index));
             var works = marks[iso] ? dayWorks(iso) : [];
-            var day = el('span', 'asset-tree-mini-day' + (marks[iso] ? ' is-busy' : '') + (works.length > 1 ? ' is-overlap' : '') + (iso === todayIso ? ' is-today' : ''));
+            var colors = dayKindColors(works);
+            var day = el('span', 'asset-tree-mini-day' + (marks[iso] ? ' is-busy' : '') + (colors.length > 1 ? ' is-split' : '') + (iso === todayIso ? ' is-today' : ''));
             day.textContent = String(index);
             if (marks[iso]) {
-                day.style.setProperty('--kind', marks[iso]);
+                day.style.setProperty('--kind', colors[0] || marks[iso]);
+                if (colors.length > 1) day.style.setProperty('--split', splitKindGradient(colors));
                 var tip = yearDayTip(iso, works);
                 day.setAttribute('aria-label', tip);
                 bindYearTip(day, tip);
@@ -19697,6 +19699,24 @@
             if (planCoversIso(plan, iso)) plans.push(plan);
         });
         return sortDayPlans(plans, iso);
+    }
+
+    function dayKindColors(works) {
+        var colors = [];
+        (works || []).forEach(function (work) {
+            var color = kindColor(work && work.plan && work.plan.kind);
+            if (color && colors.indexOf(color) < 0) colors.push(color);
+        });
+        return colors;
+    }
+
+    function splitKindGradient(colors) {
+        var step = 100 / colors.length;
+        var parts = [];
+        colors.forEach(function (color, index) {
+            parts.push(color + ' ' + (index * step) + '% ' + ((index + 1) * step) + '%');
+        });
+        return 'conic-gradient(' + parts.join(', ') + ')';
     }
 
     function dayWorks(iso) {
