@@ -60,6 +60,10 @@
     cursor: pointer;
 }
 
+.asset-tree-panel .asset-tree-picker-preview.is-fold {
+    max-width: 360px;
+}
+
 .asset-tree-panel .asset-tree-picker-preview-card {
     box-sizing: border-box;
     width: 100%;
@@ -81,10 +85,14 @@
 }
 
 .asset-tree-panel .asset-tree-picker-preview-title strong {
+    display: block;
+    width: 100%;
     color: #172b4d;
     font-size: 14px;
     font-weight: 600;
     line-height: 18px;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .asset-tree-panel .asset-tree-picker-preview-key,
@@ -278,7 +286,8 @@
 }
 
 .asset-tree-panel .asset-tree-picker-preview.is-fold .asset-tree-picker-preview-title { margin: 0; }
-.asset-tree-panel .asset-tree-picker-preview.is-fold .asset-tree-lozenge { margin: 0; }
+.asset-tree-panel .asset-tree-picker-preview.is-fold .asset-tree-picker-preview-key { display: block; width: 100%; }
+.asset-tree-panel .asset-tree-picker-preview.is-fold .asset-tree-lozenge { margin: 2px 0 0; }
 
 .asset-tree-panel a {
     display: inline-block;

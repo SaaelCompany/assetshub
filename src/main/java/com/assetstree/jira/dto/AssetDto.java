@@ -38,6 +38,7 @@ public class AssetDto {
     private UserProfileDto author;
     private String holderRole;
     private List<AttributeDto> attributes = new ArrayList<AttributeDto>();
+    private List<PortalMineDto.Line> pickLines = new ArrayList<PortalMineDto.Line>();
     private List<IssueRefDto> issues;
     private List<AssetPeerDto> peers;
     private List<AssetLinkDto> links;
@@ -294,6 +295,14 @@ public class AssetDto {
 
     public void setAttributes(List<AttributeDto> attributes) {
         this.attributes = attributes;
+    }
+
+    public List<PortalMineDto.Line> getPickLines() {
+        return pickLines;
+    }
+
+    public void setPickLines(List<PortalMineDto.Line> pickLines) {
+        this.pickLines = pickLines == null ? new ArrayList<PortalMineDto.Line>() : pickLines;
     }
 
     public List<IssueRefDto> getIssues() {

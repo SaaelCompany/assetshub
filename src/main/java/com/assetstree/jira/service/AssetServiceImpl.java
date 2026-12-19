@@ -5318,8 +5318,11 @@ public class AssetServiceImpl implements AssetService {
             return shown;
         }
         AssetDto dto = chosenAsset(row.getID());
-        dto.setLocation(placeOf(row, new HashMap<Integer, AssetEntity>()));
-        dto.setAttributes(new ArrayList<AttributeDto>());
+        AssetEntity[] rows = assetsIn(row.getProjectKey());
+        Map<Integer, AssetEntity> index = indexAssets(rows);
+        dto.setLocation(placeOf(row, index));
+        dto.setAttributes(attributeDtos(indexTypes(typeDtos(row.getProjectKey(), rows)).get(row.getTypeKey()), attributesFor(row.getID())));
+        dto.setPickLines(issuePickLines(row, attributesFor(row.getID()), indexTypes(typeDtos(row.getProjectKey(), rows)), index));
         shown.add(dto);
         return shown;
     }
@@ -7312,6 +7315,7 @@ public class AssetServiceImpl implements AssetService {
                     ProjectStatusEntity statusRow = findStatus(entity.getProjectKey(), linked.getStatus());
                     String category = statusRow == null || statusRow.getCategory() == null ? "" : statusRow.getCategory().trim();
                     linked.setStatusCategory(category.isEmpty() ? portalCategory(linked.getStatus()) : category);
+                    linked.setPickLines(issuePickLines(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey)));
                     assets.add(linked);
                 }
                 Collections.sort(assets, new Comparator<AssetDto>() {
@@ -7323,6 +7327,32 @@ public class AssetServiceImpl implements AssetService {
                 return assets;
             }
         });
+    }
+
+    /** Same field lines as the card on the request form, from this project's portal settings. */
+    private List<PortalMineDto.Line> issuePickLines(AssetEntity asset, List<AssetAttributeEntity> attributes,
+                                                    Map<String, AssetTypeDto> types, Map<Integer, AssetEntity> index) {
+        if (asset == null) {
+            return new ArrayList<PortalMineDto.Line>();
+        }
+        String projectKey = asset.getProjectKey();
+        ProjectViewEntity view = viewRow(projectKey);
+        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        List<String> columns = ModuleSetup.portalColumnList(setup.getPortalColumns());
+        if (setup.getPortalColumns() == null || setup.getPortalColumns().isEmpty()
+                || "*".equals(setup.getPortalColumns().trim())) {
+            columns = ModuleSetup.pickColumnList(setup.getPortalPickColumns());
+        }
+        List<String> cardColumns = new ArrayList<String>();
+        for (String column : columns) {
+            if ("custodian".equals(column) || "issued".equals(column)) {
+                continue;
+            }
+            cardColumns.add(column);
+        }
+        AssetTypeDto type = types == null ? null : types.get(asset.getTypeKey());
+        List<PortalMineDto.Line> lines = portalCard(asset, attributes, type, index, cardColumns, "", projectKey, false).getLines();
+        return lines == null ? new ArrayList<PortalMineDto.Line>() : lines;
     }
 
     private List<EquipmentSheet.Sheet> equipmentSheets(ImportDraft draft) {

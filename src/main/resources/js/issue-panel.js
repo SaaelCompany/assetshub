@@ -397,6 +397,13 @@
 
     function pickFacts(asset, columns, stacked) {
         var facts = el('div', 'asset-tree-picker-preview-lines');
+        if (asset.pickLines && asset.pickLines.length) {
+            asset.pickLines.forEach(function (line) {
+                if (!line || !line.value) return;
+                addPreviewLine(facts, line.label || '', line.value);
+            });
+            return facts;
+        }
         var place = asset.location || '';
         if (wantsPick(columns, 'custodian')) addPreviewLine(facts, phrase('previewCustodian'), personName(asset.custodian));
         if (wantsPick(columns, 'issued')) addPreviewLine(facts, phrase('previewIssued'), personName(asset.issued));
@@ -454,13 +461,7 @@
             var headCopy = el('div', 'asset-tree-picker-preview-fold-copy');
             headCopy.appendChild(pickTitle(asset, columns, false));
             var headMeta = el('div', 'asset-tree-picker-preview-sub');
-            if (wantsPick(columns, 'location') && asset.location) {
-                headMeta.appendChild(document.createTextNode(asset.location));
-            }
-            if (status) {
-                if (headMeta.childNodes.length) headMeta.appendChild(document.createTextNode(' · '));
-                headMeta.appendChild(status);
-            }
+            if (status) headMeta.appendChild(status);
             if (headMeta.childNodes.length) headCopy.appendChild(headMeta);
             head.appendChild(headCopy);
             var toggle = el('button', 'asset-tree-picker-preview-fold-toggle', open ? phrase('previewHide') : phrase('previewShow'));
