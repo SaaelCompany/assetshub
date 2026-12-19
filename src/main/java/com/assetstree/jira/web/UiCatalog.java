@@ -913,6 +913,8 @@ public final class UiCatalog {
             "groupSearch",
             "userSearch",
             "typesSection",
+            "catalogTypes",
+            "catalogPlaces",
             "schemaSearch",
             "schemaNoMatch",
             "schemaPickType",
