@@ -26,6 +26,19 @@
     if (!app) {
         return;
     }
+
+    function uiScale() {
+        return window.assetTreeUiScale ? window.assetTreeUiScale() : 1;
+    }
+
+    function layoutPx(viewPx) {
+        return viewPx / uiScale();
+    }
+
+    function viewPx(layout) {
+        return layout * uiScale();
+    }
+
     preparePhonePage();
 
     var PALETTE = ['#0052CC', '#00875A', '#6554C0', '#FF991F', '#DE350B', '#00A3BF', '#172B4D', '#36B37E'];
@@ -1011,8 +1024,8 @@
         menu.appendChild(caption);
         app.appendChild(menu);
         var box = anchor.getBoundingClientRect();
-        menu.style.top = (box.bottom + 6) + 'px';
-        menu.style.left = Math.max(8, Math.min(box.left - 8, window.innerWidth - 204)) + 'px';
+        menu.style.top = layoutPx(box.bottom + 6) + 'px';
+        menu.style.left = layoutPx(Math.max(8, Math.min(box.left - 8, window.innerWidth - 204))) + 'px';
         function outside(event) {
             if (menu.contains(event.target) || anchor.contains(event.target)) return;
             closeColorMenu();
@@ -3001,7 +3014,7 @@
             if (!split) {
                 var origin = app.getBoundingClientRect().top;
                 if (origin < 0) origin = 0;
-                room = window.innerHeight - origin - foot;
+                room = layoutPx(window.innerHeight - origin - foot);
             }
             if (room < 240) room = 240;
             rail.style.height = Math.round(room) + 'px';
@@ -3016,7 +3029,7 @@
         if (window.pageYOffset || document.documentElement.scrollTop) window.scrollTo(0, 0);
         var top = app.getBoundingClientRect().top;
         if (top < 0) top = 0;
-        var height = window.innerHeight - top - foot;
+        var height = layoutPx(window.innerHeight - top - foot);
         if (height < 280) height = 280;
         app.style.overflow = 'hidden';
         app.style.height = height + 'px';
@@ -3026,7 +3039,7 @@
             document.body ? document.body.scrollHeight : 0
         ) - window.innerHeight;
         if (extra > 0) {
-            height -= extra;
+            height -= layoutPx(extra);
             if (height < 280) height = 280;
             app.style.height = height + 'px';
             app.style.maxHeight = height + 'px';
@@ -3242,7 +3255,7 @@
             var start = panelStore()[kind];
             handle.classList.add('is-active');
             function move(ev) {
-                var delta = ev.clientX - startX;
+                var delta = layoutPx(ev.clientX - startX);
                 setWidth(kind === 'aside' ? start - delta : start + delta);
             }
             function up() {
@@ -3929,8 +3942,8 @@
             function ghostAt(ev) {
                 var ghostNode = document.getElementById('asset-tree-drag-ghost');
                 if (!ghostNode) return;
-                ghostNode.style.left = (ev.clientX + 12) + 'px';
-                ghostNode.style.top = (ev.clientY + 10) + 'px';
+                ghostNode.style.left = layoutPx(ev.clientX + 12) + 'px';
+                ghostNode.style.top = layoutPx(ev.clientY + 10) + 'px';
             }
             function move(ev) {
                 if (ev.pointerId !== event.pointerId) return;
@@ -4097,8 +4110,8 @@
         if (viewH && top + box.height > viewH - pad) top = viewH - pad - box.height;
         if (left < pad) left = pad;
         if (top < pad) top = pad;
-        menu.style.left = left + 'px';
-        menu.style.top = top + 'px';
+        menu.style.left = layoutPx(left) + 'px';
+        menu.style.top = layoutPx(top) + 'px';
         setTimeout(function () {
             document.addEventListener('mousedown', onTreeMenuDown, true);
             document.addEventListener('keydown', onTreeMenuKey, true);
@@ -4712,8 +4725,8 @@
         event.preventDefault();
         var ghostNode = document.getElementById('asset-tree-drag-ghost');
         if (ghostNode) {
-            ghostNode.style.left = (event.clientX + 12) + 'px';
-            ghostNode.style.top = (event.clientY + 10) + 'px';
+            ghostNode.style.left = layoutPx(event.clientX + 12) + 'px';
+            ghostNode.style.top = layoutPx(event.clientY + 10) + 'px';
         }
         var scroller = document.getElementById('asset-tree-scroll');
         if (scroller) {
@@ -5752,16 +5765,16 @@
         var pad = 8;
         var view = window.innerWidth || document.documentElement.clientWidth;
         var box = menu.getBoundingClientRect();
-        if (box.left < pad) menu.style.left = (pad - box.left) + 'px';
+        if (box.left < pad) menu.style.left = layoutPx(pad - box.left) + 'px';
         box = menu.getBoundingClientRect();
         if (box.right > view - pad) {
-            menu.style.maxWidth = Math.max(140, view - pad * 2) + 'px';
+            menu.style.maxWidth = layoutPx(Math.max(140, view - pad * 2)) + 'px';
             box = menu.getBoundingClientRect();
             if (box.right > view - pad) {
                 menu.style.left = 'auto';
                 menu.style.right = '0';
                 box = menu.getBoundingClientRect();
-                if (box.left < pad) menu.style.right = (box.right - (view - pad)) + 'px';
+                if (box.left < pad) menu.style.right = layoutPx(box.right - (view - pad)) + 'px';
             }
         }
     }
@@ -7594,8 +7607,8 @@
         });
         app.appendChild(menu);
         var box = anchor.getBoundingClientRect();
-        menu.style.top = (box.bottom + 4) + 'px';
-        menu.style.left = Math.max(8, Math.min(box.left, window.innerWidth - 200)) + 'px';
+        menu.style.top = layoutPx(box.bottom + 4) + 'px';
+        menu.style.left = layoutPx(Math.max(8, Math.min(box.left, window.innerWidth - 200))) + 'px';
         function outside(event) {
             if (menu.contains(event.target) || anchor.contains(event.target)) return;
             closeStatusMenu();
@@ -9324,11 +9337,11 @@
         function fitSource() {
             var maxW = 1040;
             var maxH = 640;
-            if (window.innerHeight) maxH = Math.max(360, window.innerHeight - 180);
+            if (window.innerHeight) maxH = Math.max(360, layoutPx(window.innerHeight - 180));
             if (stage && stage.clientWidth > 80) {
                 maxW = stage.clientWidth - 16;
             } else if (window.innerWidth) {
-                maxW = Math.max(360, Math.min(1040, window.innerWidth - 96));
+                maxW = Math.max(360, Math.min(1040, layoutPx(window.innerWidth - 96)));
             }
             var scale = Math.min(maxW / srcW, maxH / srcH);
             if (!isFinite(scale) || scale <= 0) scale = 1;
@@ -9379,8 +9392,8 @@
         function onMove(event) {
             if (!drag) return;
             var point = pointOf(event);
-            var dx = point.clientX - drag.x;
-            var dy = point.clientY - drag.y;
+            var dx = layoutPx(point.clientX - drag.x);
+            var dy = layoutPx(point.clientY - drag.y);
             if (drag.mode === 'move') {
                 var nx = drag.cx + dx;
                 var ny = drag.cy + dy;
@@ -11416,8 +11429,8 @@
                 item.run();
             }));
         });
-        menu.style.left = Math.round(x) + 'px';
-        menu.style.top = Math.round(y) + 'px';
+        menu.style.left = Math.round(layoutPx(x)) + 'px';
+        menu.style.top = Math.round(layoutPx(y)) + 'px';
         document.body.appendChild(menu);
         graphMenuNode = menu;
         graphMenuAway = function (event) {
@@ -11779,8 +11792,8 @@
                 }
                 function move(ev) {
                     var p = point(ev);
-                    var dx = (p.x - clientX) / zoom;
-                    var dy = (p.y - clientY) / zoom;
+                    var dx = layoutPx(p.x - clientX) / zoom;
+                    var dy = layoutPx(p.y - clientY) / zoom;
                     if (dx * dx + dy * dy > 9) moved = true;
                     var x = originLeft + dx;
                     var y = originTop + dy;
@@ -12014,8 +12027,8 @@
         function onWheel(event) {
             if (event.preventDefault) event.preventDefault();
             var rect = viewport.getBoundingClientRect();
-            var px = event.clientX - rect.left;
-            var py = event.clientY - rect.top;
+            var px = layoutPx(event.clientX - rect.left);
+            var py = layoutPx(event.clientY - rect.top);
             var factor = event.deltaY < 0 ? 1.12 : (1 / 1.12);
             var next = zoom * factor;
             if (next < 0.05) next = 0.05;
@@ -12045,8 +12058,8 @@
             var originY = panY;
             var moved = false;
             function move(ev) {
-                var dx = ev.clientX - startX;
-                var dy = ev.clientY - startY;
+                var dx = layoutPx(ev.clientX - startX);
+                var dy = layoutPx(ev.clientY - startY);
                 if (dx * dx + dy * dy > 4) moved = true;
                 panX = originX + dx;
                 panY = originY + dy;
@@ -16706,8 +16719,8 @@
                 }
                 var ghostNode = document.getElementById('asset-tree-card-ghost');
                 if (ghostNode) {
-                    ghostNode.style.left = (ev.clientX + 12) + 'px';
-                    ghostNode.style.top = (ev.clientY + 12) + 'px';
+                    ghostNode.style.left = layoutPx(ev.clientX + 12) + 'px';
+                    ghostNode.style.top = layoutPx(ev.clientY + 12) + 'px';
                 }
             }
             function up(ev) {
@@ -19773,11 +19786,13 @@
             var box = day.getBoundingClientRect();
             var left = box.left;
             var top = box.bottom + 6;
-            if (left + tip.offsetWidth > window.innerWidth - 8) left = window.innerWidth - tip.offsetWidth - 8;
+            var tipW = viewPx(tip.offsetWidth);
+            var tipH = viewPx(tip.offsetHeight);
+            if (left + tipW > window.innerWidth - 8) left = window.innerWidth - tipW - 8;
             if (left < 8) left = 8;
-            if (top + tip.offsetHeight > window.innerHeight - 8) top = box.top - tip.offsetHeight - 6;
-            tip.style.left = Math.round(left) + 'px';
-            tip.style.top = Math.round(top) + 'px';
+            if (top + tipH > window.innerHeight - 8) top = box.top - tipH - 6;
+            tip.style.left = Math.round(layoutPx(left)) + 'px';
+            tip.style.top = Math.round(layoutPx(top)) + 'px';
             event.stopPropagation();
         });
         day.addEventListener('mouseleave', hideYearTip);
@@ -25633,8 +25648,8 @@
         var rect = menu.getBoundingClientRect();
         var left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
         var top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
-        menu.style.left = left + 'px';
-        menu.style.top = top + 'px';
+        menu.style.left = layoutPx(left) + 'px';
+        menu.style.top = layoutPx(top) + 'px';
     }
 
     function persistFurniture(list, quiet) {
@@ -26040,7 +26055,7 @@
                 return;
             }
             var top = panel.getBoundingClientRect().top;
-            panel.style.height = Math.max(420, Math.round(window.innerHeight - top - 20)) + 'px';
+            panel.style.height = Math.max(420, Math.round(layoutPx(window.innerHeight - top - 20))) + 'px';
         }
         if (!panel.parentNode) return;
         apply();
@@ -28132,8 +28147,8 @@
                     ghost.appendChild(furnitureThumb(tpl));
                     document.body.appendChild(ghost);
                 }
-                ghost.style.left = (ev.clientX + 12) + 'px';
-                ghost.style.top = (ev.clientY + 12) + 'px';
+                ghost.style.left = layoutPx(ev.clientX + 12) + 'px';
+                ghost.style.top = layoutPx(ev.clientY + 12) + 'px';
             }
             function up(ev) {
                 window.removeEventListener('mousemove', move);

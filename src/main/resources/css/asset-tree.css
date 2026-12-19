@@ -18546,3 +18546,56 @@ button.asset-tree-attach-remove {
     z-index: 40;
     max-width: calc(100vw - 16px);
 }
+
+html.asset-tree-scale-80 #asset-tree-app,
+html.asset-tree-scale-80 body > [id^="asset-tree-"],
+html.asset-tree-scale-80 body > [class^="asset-tree-"],
+html.asset-tree-scale-80 body > [class*=" asset-tree-"] {
+    zoom: 0.8;
+}
+
+html.asset-tree-scale-80 .asset-tree-dashboard ~ .asset-tree-frame {
+    height: calc(100vh / 0.8 - 470px);
+}
+
+html.asset-tree-scale-80 .asset-tree-frame,
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-frame.is-schedules {
+    height: calc(100vh / 0.8 - 196px);
+}
+
+html.asset-tree-scale-80 .asset-tree-dialog.is-module {
+    height: min(920px, calc(100vh / 0.8 - 24px));
+    max-height: calc(100vh / 0.8 - 24px);
+}
+
+html.asset-tree-scale-80 .asset-tree-dialog.is-crop,
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-work-dialog,
+html.asset-tree-scale-80 .asset-tree-backdrop .asset-tree-work-dialog {
+    max-height: calc(100vh / 0.8 - 48px);
+}
+
+html.asset-tree-scale-80 .asset-tree-schema-scroll {
+    max-height: calc(100vh / 0.8 - 188px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-settings-shell {
+    min-height: calc(100vh / 0.8 - 168px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-clock,
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-outlook {
+    max-height: calc(100vh / 0.8 - 220px);
+}
+
+html.asset-tree-scale-80 .asset-tree-dialog.asset-tree-graph-dialog {
+    height: min(720px, calc(100vh / 0.8 - 48px));
+    max-height: calc(100vh / 0.8 - 32px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-floorplan {
+    height: calc(100vh / 0.8 - 230px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-frame.is-plain > .asset-tree-schemes {
+    height: calc(100vh / 0.8 - 210px);
+}

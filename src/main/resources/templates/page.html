@@ -6,6 +6,17 @@
     <meta name="decorator" content="atl.general">
     <title>@@TITLE@@</title>
     <link rel="stylesheet" href="@@CSS@@">
+    <script>
+    (function () {
+        var display = window.screen;
+        if (display && display.width === 1920 && display.height === 1080) {
+            document.documentElement.classList.add('asset-tree-scale-80');
+        }
+        window.assetTreeUiScale = function () {
+            return document.documentElement.classList.contains('asset-tree-scale-80') ? 0.8 : 1;
+        };
+    })();
+    </script>
 </head>
 <body>
 <div id="asset-tree-app" class="asset-tree" data-rest-base="@@REST@@" data-project="@@PROJECT@@" data-view="@@VIEW@@"></div>
