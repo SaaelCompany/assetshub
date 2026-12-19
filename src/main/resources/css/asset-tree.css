@@ -12477,6 +12477,11 @@ a.asset-tree-preview-icon:focus {
     box-shadow: 0 0 0 2px #4c9aff !important;
 }
 
+#asset-tree-app .asset-tree-board button.asset-tree-year-month:has(.asset-tree-mini) {
+    gap: 10px;
+    padding: 16px 14px 16px !important;
+}
+
 #asset-tree-app .asset-tree-year-head {
     display: flex;
     align-items: baseline;
@@ -12500,7 +12505,7 @@ a.asset-tree-preview-icon:focus {
 #asset-tree-app .asset-tree-mini {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px 0;
+    gap: 4px 0;
     width: 100%;
 }
 
@@ -12509,7 +12514,7 @@ a.asset-tree-preview-icon:focus {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 18px;
+    height: 22px;
     color: #6b778c;
     font-size: 10px;
     font-weight: 600;
@@ -12517,7 +12522,7 @@ a.asset-tree-preview-icon:focus {
 }
 
 #asset-tree-app .asset-tree-mini-dow {
-    height: 14px;
+    height: 16px;
     color: #97a0af;
     font-size: 9px;
     letter-spacing: 0.02em;
@@ -12550,9 +12555,9 @@ a.asset-tree-preview-icon:focus {
     left: 50%;
     top: 50%;
     z-index: -1;
-    width: 16px;
-    height: 16px;
-    margin: -8px 0 0 -8px;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
     border-radius: 50%;
     background: #0052cc;
 }
