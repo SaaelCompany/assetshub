@@ -15966,9 +15966,53 @@
         return list;
     }
 
+    var summaryPlaceOpen = {};
+
     function placeList(rows) {
-        var list = el('div', 'asset-tree-dash-list');
+        var list = el('div', 'asset-tree-dash-list is-place-tree');
+        var byId = {};
+        var kids = {};
+        var roots = [];
         rows.forEach(function (place) {
+            byId[place.id] = place;
+        });
+        rows.forEach(function (place) {
+            var parentId = place.parentId;
+            if (parentId && byId[parentId]) {
+                if (!kids[parentId]) kids[parentId] = [];
+                kids[parentId].push(place);
+            } else {
+                roots.push(place);
+            }
+        });
+        function byCount(left, right) {
+            if (right.equipment !== left.equipment) return right.equipment - left.equipment;
+            return String(left.name || '').localeCompare(String(right.name || ''), 'ru');
+        }
+        roots.sort(byCount);
+        Object.keys(kids).forEach(function (id) {
+            kids[id].sort(byCount);
+        });
+        function paint(place, depth) {
+            var children = kids[place.id] || [];
+            var open = !!summaryPlaceOpen[place.id];
+            var row = el('div', 'asset-tree-dash-place');
+            row.style.paddingLeft = (depth * 14) + 'px';
+            if (children.length) {
+                var twist = button(open ? '\u25BE' : '\u25B8', 'asset-tree-dash-twist', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    summaryPlaceOpen[place.id] = !summaryPlaceOpen[place.id];
+                    var dash = document.getElementById('asset-tree-dashboard');
+                    if (dash) fillDashboard(dash);
+                });
+                twist.setAttribute('aria-expanded', open ? 'true' : 'false');
+                twist.setAttribute('aria-label', open ? t('collapse') : t('expand'));
+                twist.title = open ? t('collapse') : t('expand');
+                row.appendChild(twist);
+            } else {
+                row.appendChild(el('span', 'asset-tree-dash-twist is-leaf'));
+            }
             var line = button('', 'asset-tree-dash-link', function () {
                 state.rules = [];
                 state.objectsOnly = false;
@@ -15983,7 +16027,16 @@
             line.appendChild(placeName);
             line.appendChild(el('span', 'asset-tree-key', place.typeLabel || ''));
             line.appendChild(el('strong', null, String(place.equipment)));
-            list.appendChild(line);
+            row.appendChild(line);
+            list.appendChild(row);
+            if (open) {
+                children.forEach(function (child) {
+                    paint(child, depth + 1);
+                });
+            }
+        }
+        roots.forEach(function (place) {
+            paint(place, 0);
         });
         return list;
     }

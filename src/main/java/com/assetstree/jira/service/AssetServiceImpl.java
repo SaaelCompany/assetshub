@@ -5476,6 +5476,7 @@ public class AssetServiceImpl implements AssetService {
                     int nested = nestedCount == null ? 0 : nestedCount.intValue();
                     ReportPlaceDto place = new ReportPlaceDto();
                     place.setId(row.getID());
+                    place.setParentId(row.getParentId());
                     place.setName(row.getName());
                     AssetTypeDto type = typeIndex.get(row.getTypeKey());
                     place.setTypeLabel(type == null ? row.getTypeKey() : type.getLabel());
