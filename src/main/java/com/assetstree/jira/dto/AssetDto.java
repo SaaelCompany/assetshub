@@ -18,6 +18,7 @@ public class AssetDto {
     private String icon;
     private String status;
     private String statusLabel = "";
+    private String statusCategory = "";
     private Integer parentId;
     private int sortOrder;
     private String created;
@@ -133,6 +134,14 @@ public class AssetDto {
 
     public void setStatusLabel(String statusLabel) {
         this.statusLabel = statusLabel == null ? "" : statusLabel;
+    }
+
+    public String getStatusCategory() {
+        return statusCategory;
+    }
+
+    public void setStatusCategory(String statusCategory) {
+        this.statusCategory = statusCategory == null ? "" : statusCategory;
     }
 
     public Integer getParentId() {

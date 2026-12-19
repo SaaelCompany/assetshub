@@ -7285,6 +7285,9 @@ public class AssetServiceImpl implements AssetService {
                     List<AssetAttributeEntity> stored = attributes == null ? null : attributes.get(Integer.valueOf(entity.getID()));
                     AssetDto linked = toDto(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey), false);
                     linked.setStatusLabel(statusName(entity.getProjectKey(), linked.getStatus()));
+                    ProjectStatusEntity statusRow = findStatus(entity.getProjectKey(), linked.getStatus());
+                    String category = statusRow == null || statusRow.getCategory() == null ? "" : statusRow.getCategory().trim();
+                    linked.setStatusCategory(category.isEmpty() ? portalCategory(linked.getStatus()) : category);
                     assets.add(linked);
                 }
                 Collections.sort(assets, new Comparator<AssetDto>() {
