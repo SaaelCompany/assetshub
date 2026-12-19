@@ -244,11 +244,12 @@
                 assets.forEach(function (asset) {
                     var item = el('li');
                     var line = el('div', 'asset-tree-panel-line');
-                    var shortName = (asset.objectKey ? asset.objectKey + ' ' : '') + (asset.name || '');
+                    var fullName = (asset.objectKey ? asset.objectKey + ' ' : '') + (asset.name || '');
+                    var shortName = asset.objectKey || asset.name || '';
                     var href = contextPath() + '/plugins/servlet/asset-tree?project=' + encodeURIComponent(asset.projectKey || projectKey || '') + '#' + asset.id;
                     var link = el('a', null, shortName);
                     link.href = href;
-                    link.title = asset.location ? shortName + ' · ' + asset.location : shortName;
+                    link.title = asset.location ? fullName + ' · ' + asset.location : fullName;
                     line.appendChild(link);
                     if (canEdit) {
                         var remove = el('button', null, '×');
