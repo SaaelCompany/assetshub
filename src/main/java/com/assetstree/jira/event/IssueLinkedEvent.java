@@ -6,6 +6,9 @@ package com.assetstree.jira.event;
  * so a rule written for that status can set the equipment.
  */
 public final class IssueLinkedEvent {
+    /** Param on a published IssueEvent: equipment was just attached, status did not change. */
+    public static final String REPLAY = "assetHub.linked";
+
     private final long issueId;
     private final String issueKey;
     private final long projectId;

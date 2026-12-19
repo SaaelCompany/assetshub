@@ -72,6 +72,9 @@ public class IssueStatusTrigger implements EventTriggerRuleComponent {
             return null;
         }
         IssueEvent issueEvent = (IssueEvent) event;
+        if (linkedReplay(issueEvent.getParams())) {
+            return currentStatus(issueEvent.getIssue());
+        }
         String[] change = transition(issueEvent);
         Issue issue = issueEvent.getIssue();
         if (change == null || issue == null || issue.getId() == null) {
@@ -112,6 +115,33 @@ public class IssueStatusTrigger implements EventTriggerRuleComponent {
             return ((IssueEvent) event).getIssue();
         }
         return null;
+    }
+
+    /** A link replay carries the current status. The request itself did not move. */
+    static boolean linkedReplay(java.util.Map<String, Object> params) {
+        if (params == null) {
+            return false;
+        }
+        Object raw = params.get(IssueLinkedEvent.REPLAY);
+        return Boolean.TRUE.equals(raw) || "true".equals(String.valueOf(raw));
+    }
+
+    private static String currentStatus(Issue issue) {
+        if (issue == null || issue.getId() == null || issue.getStatus() == null) {
+            return null;
+        }
+        Status status = issue.getStatus();
+        String statusId = status.getId() == null ? "" : status.getId().trim();
+        if (statusId.isEmpty()) {
+            return null;
+        }
+        String statusName = status.getName() == null || status.getName().trim().isEmpty() ? statusId : status.getName().trim();
+        String key = issue.getKey() == null ? "" : issue.getKey();
+        return "{\"event\":\"issue.status\",\"id\":" + issue.getId().longValue()
+                + ",\"key\":\"" + escape(key)
+                + "\",\"status\":\"" + escape(statusId)
+                + "\",\"statusName\":\"" + escape(statusName)
+                + "\",\"previous\":\"\"}";
     }
 
     /** [new id, new name, previous id], or null when the status did not change. */

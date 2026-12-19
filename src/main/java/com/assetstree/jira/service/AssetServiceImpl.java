@@ -20,6 +20,8 @@ import com.atlassian.jira.bc.issue.search.SearchService;
 import com.atlassian.jira.issue.search.SearchException;
 import com.atlassian.jira.issue.search.SearchResults;
 import com.atlassian.jira.web.bean.PagerFilter;
+import com.atlassian.jira.event.issue.IssueEvent;
+import com.atlassian.jira.event.type.EventType;
 import com.atlassian.jira.issue.Issue;
 import com.atlassian.jira.issue.IssueInputParameters;
 import com.atlassian.jira.issue.IssueManager;
@@ -2270,6 +2272,7 @@ public class AssetServiceImpl implements AssetService {
             });
             if (Boolean.TRUE.equals(created)) {
                 applyRequestFlow(user, assetId, issue);
+                replayIssueStatus(issue);
             }
             return created != null;
         } catch (AssetException ex) {
@@ -4765,15 +4768,27 @@ public class AssetServiceImpl implements AssetService {
         } catch (RuntimeException ex) {
             log.warn("Could not store the asset field on {}", issue == null ? "" : issue.getKey(), ex);
         }
-        replayIssueStatus(issue);
     }
 
     /**
      * Attaching equipment does not change the request status, so the status rule
-     * would otherwise miss it. Replay the current status after the link is stored.
+     * would otherwise miss it. Publish the request as an issue event Automation
+     * already delivers to «Статус заявки изменился», marked so the trigger
+     * treats the current status as the one the rule is waiting for.
      */
     private void replayIssueStatus(Issue issue) {
-        if (issue == null || issue.getId() == null || issue.getProjectId() == null || issue.getStatus() == null) {
+        if (issue == null || issue.getId() == null) {
+            return;
+        }
+        try {
+            Issue loaded = issueManager().getIssueObject(issue.getId());
+            if (loaded != null) {
+                issue = loaded;
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Request {} was not reloaded before the status rule", issue.getKey(), ex);
+        }
+        if (issue.getProjectId() == null || issue.getStatus() == null) {
             return;
         }
         Status status = issue.getStatus();
@@ -4781,13 +4796,21 @@ public class AssetServiceImpl implements AssetService {
         if (statusId.isEmpty()) {
             return;
         }
-        String statusName = status.getName() == null || status.getName().trim().isEmpty() ? statusId : status.getName().trim();
         try {
             EventPublisher events = ComponentAccessor.getComponent(EventPublisher.class);
-            if (events != null) {
-                events.publish(new IssueLinkedEvent(issue.getId().longValue(), issue.getKey(),
-                        issue.getProjectId().longValue(), statusId, statusName));
+            if (events == null) {
+                return;
             }
+            Map<String, Object> params = new HashMap<String, Object>();
+            params.put(IssueLinkedEvent.REPLAY, Boolean.TRUE);
+            ApplicationUser actor = null;
+            try {
+                JiraAuthenticationContext auth = authenticationContext();
+                actor = auth == null ? null : auth.getLoggedInUser();
+            } catch (RuntimeException ignored) {
+                actor = null;
+            }
+            events.publish(new IssueEvent(issue, params, actor, EventType.ISSUE_UPDATED_ID, false));
         } catch (RuntimeException ex) {
             log.warn("Request status was not replayed after linking equipment to {}", issue.getKey(), ex);
         }
@@ -7197,6 +7220,7 @@ public class AssetServiceImpl implements AssetService {
         }
         final long issueId = issue.getId().longValue();
         insertIssueLink(user, assetId, issueId, requireWrite);
+        replayIssueStatus(issue);
         try {
             return toIssue(issue);
         } catch (RuntimeException ex) {
