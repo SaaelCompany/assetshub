@@ -13699,6 +13699,34 @@
         return result;
     }
 
+    function catalogTypeGroups() {
+        var equipment = [];
+        var places = [];
+        sortedTypes().forEach(function (type) {
+            if (type && type.location) places.push(type);
+            else equipment.push(type);
+        });
+        var groups = [];
+        if (equipment.length) groups.push({ key: 'types', label: t('catalogTypes'), types: equipment });
+        if (places.length) groups.push({ key: 'places', label: t('catalogPlaces'), types: places });
+        return groups;
+    }
+
+    function syncSchemaGroups(list) {
+        if (!list) return;
+        var heads = list.querySelectorAll('.asset-tree-schema-group');
+        for (var i = 0; i < heads.length; i++) {
+            var head = heads[i];
+            var node = head.nextElementSibling;
+            var any = false;
+            while (node && !node.classList.contains('asset-tree-schema-group') && !node.classList.contains('asset-tree-schema-empty')) {
+                if (node.style.display !== 'none') any = true;
+                node = node.nextElementSibling;
+            }
+            head.hidden = !any;
+        }
+    }
+
     function appendConstructor(container, modal) {
         paintTypeBrowser(container, modal);
     }
@@ -13725,6 +13753,7 @@
         var search = schemaSearchInput(state.typeQuery, function () {
             state.typeQuery = search.value;
             applyListFilter(search.value, rows, empty);
+            syncSchemaGroups(list);
         });
         tools.appendChild(search);
         if (state.canConfigure) {
@@ -13739,40 +13768,48 @@
         });
         if (state.canConfigure) syncPick('types', typeRows);
         side.appendChild(tools);
-        sortedTypes().forEach(function (type, index) {
-            var selected = !!(selectedType && type.typeKey === selectedType.typeKey);
-            var pick = button('', 'asset-tree-type-pick' + (selected ? ' is-selected' : ''), function () {
-                state.schemaAdding = false;
-                state.schemaTypeKey = type.typeKey;
-                state.fieldQuery = '';
-                repaintSchema();
+        var typeRowByKey = {};
+        typeRows.forEach(function (row) { typeRowByKey[row.key] = row; });
+        catalogTypeGroups().forEach(function (group) {
+            var head = el('div', 'asset-tree-schema-group', group.label);
+            head.setAttribute('data-group', group.key);
+            list.appendChild(head);
+            group.types.forEach(function (type) {
+                var selected = !!(selectedType && type.typeKey === selectedType.typeKey);
+                var pick = button('', 'asset-tree-type-pick' + (selected ? ' is-selected' : ''), function () {
+                    state.schemaAdding = false;
+                    state.schemaTypeKey = type.typeKey;
+                    state.fieldQuery = '';
+                    repaintSchema();
+                });
+                var parentType = parentKeyOf(type) ? typeByKey(parentKeyOf(type)) : null;
+                pick.setAttribute('data-name', (parentType ? parentType.label + ' ' : '') + (type.label || ''));
+                pick.appendChild(typeTile(type, 'sm'));
+                pick.appendChild(el('span', 'asset-tree-type-name', type.label || ''));
+                if (parentType) {
+                    var mark = el('span', 'asset-tree-subtype-mark', parentType.label || '');
+                    mark.title = t('subtypeOf', parentType.label || '');
+                    pick.appendChild(mark);
+                }
+                var count = el('span', 'asset-tree-type-count', String((type.fields || []).length));
+                count.title = t('schemaFieldCount', (type.fields || []).length);
+                pick.appendChild(count);
+                if (state.canConfigure) {
+                    var line = el('div', 'asset-tree-type-row' + (parentType ? ' is-subtype' : ''));
+                    line.setAttribute('data-name', (parentType ? parentType.label + ' ' : '') + (type.label || ''));
+                    line.appendChild(pickBox(typeRowByKey[type.typeKey], refreshPick));
+                    line.appendChild(pick);
+                    list.appendChild(line);
+                    rows.push(line);
+                } else {
+                    list.appendChild(pick);
+                    rows.push(pick);
+                }
             });
-            var parentType = parentKeyOf(type) ? typeByKey(parentKeyOf(type)) : null;
-            pick.setAttribute('data-name', (parentType ? parentType.label + ' ' : '') + (type.label || ''));
-            pick.appendChild(typeTile(type, 'sm'));
-            pick.appendChild(el('span', 'asset-tree-type-name', type.label || ''));
-            if (parentType) {
-                var mark = el('span', 'asset-tree-subtype-mark', parentType.label || '');
-                mark.title = t('subtypeOf', parentType.label || '');
-                pick.appendChild(mark);
-            }
-            var count = el('span', 'asset-tree-type-count', String((type.fields || []).length));
-            count.title = t('schemaFieldCount', (type.fields || []).length);
-            pick.appendChild(count);
-            if (state.canConfigure) {
-                var line = el('div', 'asset-tree-type-row' + (parentType ? ' is-subtype' : ''));
-                line.setAttribute('data-name', (parentType ? parentType.label + ' ' : '') + (type.label || ''));
-                line.appendChild(pickBox(typeRows[index], refreshPick));
-                line.appendChild(pick);
-                list.appendChild(line);
-                rows.push(line);
-            } else {
-                list.appendChild(pick);
-                rows.push(pick);
-            }
         });
         list.appendChild(empty);
         applyListFilter(state.typeQuery, rows, empty);
+        syncSchemaGroups(list);
         side.appendChild(list);
         var main = el('div', 'asset-tree-schema-main');
         if (state.schemaAdding && state.canConfigure) {
