@@ -15936,10 +15936,11 @@
         var max = 1;
         rows.forEach(function (row) { if (row.count > max) max = row.count; });
         rows.forEach(function (row) {
-            var line = button(row.label, 'asset-tree-dash-link', function () {
+            var line = button('', 'asset-tree-dash-link', function () {
                 focusMatches({ field: 'type', op: 'eq', value: row.key });
             });
-            line.insertBefore(typeTile({ color: row.color, icon: row.icon, label: row.label }, 'sm'), line.firstChild);
+            line.appendChild(typeTile({ color: row.color, icon: row.icon, label: row.label }, 'sm'));
+            line.appendChild(el('span', 'asset-tree-dash-name', row.label));
             var track = el('span', 'asset-tree-bar');
             var fill = el('span');
             fill.style.width = Math.round(100 * row.count / max) + '%';
@@ -15955,7 +15956,7 @@
     function placeList(rows) {
         var list = el('div', 'asset-tree-dash-list');
         rows.forEach(function (place) {
-            var line = button(place.name, 'asset-tree-dash-link', function () {
+            var line = button('', 'asset-tree-dash-link', function () {
                 state.rules = [];
                 state.objectsOnly = false;
                 state.activeFilterId = '';
@@ -15964,6 +15965,9 @@
                 state.pane = 'list';
                 openAll(place.id);
             });
+            var placeName = el('span', 'asset-tree-dash-name', place.name);
+            placeName.title = place.name;
+            line.appendChild(placeName);
             line.appendChild(el('span', 'asset-tree-key', place.typeLabel || ''));
             line.appendChild(el('strong', null, String(place.equipment)));
             list.appendChild(line);
@@ -15976,7 +15980,7 @@
         rows.forEach(function (holder) {
             var user = holder.user || {};
             var name = user.displayName || '';
-            var line = button(name || user.userKey || '', 'asset-tree-dash-link', function () {
+            var line = button('', 'asset-tree-dash-link', function () {
                 if (user.userKey) {
                     focusMatches({
                         field: 'custodian',
@@ -15989,6 +15993,7 @@
                 }
                 focusMatches({ field: 'custodian', op: 'eq', value: name });
             });
+            line.appendChild(el('span', 'asset-tree-dash-name', name || user.userKey || ''));
             line.appendChild(el('strong', null, String(holder.count)));
             list.appendChild(line);
         });

@@ -3382,6 +3382,27 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
     overflow: auto;
 }
 
+#asset-tree-app .asset-tree-dash-list > .asset-tree-dash-link {
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    min-height: 28px !important;
+    white-space: nowrap !important;
+}
+
+#asset-tree-app button.asset-tree-dash-link .asset-tree-dash-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#asset-tree-app button.asset-tree-dash-link .asset-tree-key {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
 #asset-tree-app button.asset-tree-legend-btn i {
     flex: 0 0 8px;
     width: 8px !important;
