@@ -3378,8 +3378,71 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
 }
 
 #asset-tree-app .asset-tree-dash-list {
-    max-height: 220px;
+    max-height: 360px;
     overflow: auto;
+}
+
+#asset-tree-app .asset-tree-dash-list > .asset-tree-dash-link,
+#asset-tree-app .asset-tree-dash-place > .asset-tree-dash-link {
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    min-height: 28px !important;
+    white-space: nowrap !important;
+}
+
+#asset-tree-app .asset-tree-dash-place {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+}
+
+#asset-tree-app .asset-tree-dash-place > .asset-tree-dash-link {
+    flex: 1 1 auto !important;
+    width: auto;
+    min-width: 0;
+}
+
+#asset-tree-app button.asset-tree-dash-twist,
+#asset-tree-app .asset-tree-dash-twist.is-leaf {
+    flex: 0 0 18px;
+    width: 18px !important;
+    min-width: 18px;
+    height: 22px;
+    margin: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 3px;
+    background: transparent !important;
+    color: #6b778c !important;
+    font-size: 12px;
+    line-height: 22px;
+    text-align: center;
+    box-shadow: none;
+}
+
+#asset-tree-app button.asset-tree-dash-twist {
+    cursor: pointer;
+}
+
+#asset-tree-app button.asset-tree-dash-twist:hover {
+    background: #ebecf0 !important;
+    color: #172b4d !important;
+}
+
+#asset-tree-app button.asset-tree-dash-link .asset-tree-dash-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#asset-tree-app button.asset-tree-dash-link .asset-tree-key {
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 #asset-tree-app button.asset-tree-legend-btn i {
@@ -7196,6 +7259,141 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app form.asset-tree-portal-add .asset-tree-inline-actions {
     margin-top: 4px;
+}
+
+#asset-tree-app .asset-tree-portal-target-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 100%;
+}
+
+#asset-tree-app .asset-tree-portal-target-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+#asset-tree-app .asset-tree-portal-target-tools .asset-tree-schema-search {
+    flex: 1 1 220px;
+    margin: 0;
+    max-width: none;
+}
+
+#asset-tree-app .asset-tree-portal-target-equip {
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+#asset-tree-app .asset-tree-portal-target-chosen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 6px 8px;
+    border: 1px solid #dfe1e6;
+    border-radius: 3px;
+    background: #fff;
+    color: #172b4d;
+}
+
+#asset-tree-app .asset-tree-portal-target-chosen strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+#asset-tree-app .asset-tree-portal-target-empty {
+    color: #6b778c;
+    font-weight: 400;
+}
+
+#asset-tree-app .asset-tree-portal-target-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    max-height: 280px;
+    overflow: auto;
+    padding: 8px;
+    border: 1px solid #dfe1e6;
+    border-radius: 3px;
+    background: #fff;
+}
+
+#asset-tree-app .asset-tree-portal-target-list > button.asset-tree-portal-target-hit,
+#asset-tree-app button.asset-tree-portal-target-hit {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    float: none !important;
+    clear: both !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 2px;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 7px 10px !important;
+    overflow: visible !important;
+    border: 1px solid #dfe1e6 !important;
+    border-radius: 3px !important;
+    background: #fff !important;
+    color: #172b4d !important;
+    line-height: 1.35 !important;
+    text-align: left !important;
+    white-space: normal !important;
+    cursor: pointer;
+    box-shadow: none !important;
+}
+
+#asset-tree-app .asset-tree-portal-target-list > button.asset-tree-portal-target-hit:hover,
+#asset-tree-app button.asset-tree-portal-target-hit:hover {
+    background: #ebecf0 !important;
+}
+
+#asset-tree-app .asset-tree-portal-target-list > button.asset-tree-portal-target-hit.is-on,
+#asset-tree-app button.asset-tree-portal-target-hit.is-on {
+    background: #deebff !important;
+    border-color: #b3d4ff !important;
+    box-shadow: inset 3px 0 0 #0052cc !important;
+}
+
+#asset-tree-app button.asset-tree-portal-target-hit strong {
+    display: block;
+    width: 100%;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+#asset-tree-app button.asset-tree-portal-target-hit span {
+    display: block;
+    width: 100%;
+    color: #6b778c;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+#asset-tree-app button.asset-tree-portal-target-hit.is-type strong,
+#asset-tree-app button.asset-tree-portal-target-hit.is-equipment strong {
+    font-weight: 500;
 }
 
 @media (max-width: 860px) {
@@ -12279,6 +12477,11 @@ a.asset-tree-preview-icon:focus {
     box-shadow: 0 0 0 2px #4c9aff !important;
 }
 
+#asset-tree-app .asset-tree-board button.asset-tree-year-month:has(.asset-tree-mini) {
+    gap: 8px;
+    padding: 14px 14px 12px !important;
+}
+
 #asset-tree-app .asset-tree-year-head {
     display: flex;
     align-items: baseline;
@@ -12311,7 +12514,7 @@ a.asset-tree-preview-icon:focus {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 18px;
+    height: 20px;
     color: #6b778c;
     font-size: 10px;
     font-weight: 600;
@@ -12352,15 +12555,33 @@ a.asset-tree-preview-icon:focus {
     left: 50%;
     top: 50%;
     z-index: -1;
-    width: 16px;
-    height: 16px;
-    margin: -8px 0 0 -8px;
+    width: 17px;
+    height: 17px;
+    margin: -8.5px 0 0 -8.5px;
     border-radius: 50%;
     background: #0052cc;
 }
 
 #asset-tree-app .asset-tree-mini-day.is-busy::before {
     background: var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-mini-day.is-split::before {
+    background: var(--split, var(--kind, #0052cc));
+}
+
+.asset-tree-year-tip {
+    position: fixed;
+    z-index: 80;
+    max-width: 280px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #172b4d;
+    color: #fff;
+    font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    white-space: pre-line;
+    box-shadow: 0 8px 16px rgba(9, 30, 66, 0.24);
+    pointer-events: none;
 }
 
 #asset-tree-app .asset-tree-year-bars {
@@ -12738,6 +12959,122 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-outlook-list {
     min-width: 0;
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day-lanes {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 20px;
+    margin-top: 4px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span {
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    display: flex !important;
+    align-items: center;
+    height: 18px;
+    margin: 0;
+    padding: 0 8px 0 8px !important;
+    overflow: hidden;
+    border: 0 !important;
+    border-radius: 3px;
+    background: #deebff !important;
+    color: #172b4d !important;
+    text-align: left;
+    cursor: grab;
+    box-shadow: inset 3px 0 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    padding: 0;
+    cursor: ew-resize;
+    background: transparent;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip.is-start {
+    left: 0;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip.is-end {
+    right: 0;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip:hover,
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-grip:active {
+    background: rgba(9, 30, 66, 0.12);
+}
+
+#asset-tree-app .asset-tree-board .asset-tree-day.is-span-resize {
+    box-shadow: inset 0 0 0 2px #4c9aff;
+    background: #deebff;
+}
+
+body.asset-tree-span-resizing,
+body.asset-tree-span-resizing * {
+    cursor: ew-resize !important;
+    user-select: none !important;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-mid {
+    border-radius: 2px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-end:not(.is-start) {
+    box-shadow: inset 3px 0 0 var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-start:not(.is-end) {
+    border-top-right-radius: 2px;
+    border-bottom-right-radius: 2px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-end:not(.is-start) {
+    border-top-left-radius: 2px;
+    border-bottom-left-radius: 2px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span strong {
+    display: block;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span .asset-tree-span-gap {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-done {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-due {
+    background: #ffebe6 !important;
+    box-shadow: inset 3px 0 0 #de350b;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-focus {
+    outline: 2px solid #4c9aff;
+    outline-offset: 1px;
+}
+
+#asset-tree-app .asset-tree-board button.asset-tree-span.is-dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+    pointer-events: none;
 }
 
 #asset-tree-app .asset-tree-board button.asset-tree-event.is-chip,
@@ -18255,4 +18592,57 @@ button.asset-tree-attach-remove {
     right: auto;
     z-index: 40;
     max-width: calc(100vw - 16px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app,
+html.asset-tree-scale-80 body > [id^="asset-tree-"],
+html.asset-tree-scale-80 body > [class^="asset-tree-"],
+html.asset-tree-scale-80 body > [class*=" asset-tree-"] {
+    zoom: 0.8;
+}
+
+html.asset-tree-scale-80 .asset-tree-dashboard ~ .asset-tree-frame {
+    height: calc(100vh / 0.8 - 470px);
+}
+
+html.asset-tree-scale-80 .asset-tree-frame,
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-frame.is-schedules {
+    height: calc(100vh / 0.8 - 196px);
+}
+
+html.asset-tree-scale-80 .asset-tree-dialog.is-module {
+    height: min(920px, calc(100vh / 0.8 - 24px));
+    max-height: calc(100vh / 0.8 - 24px);
+}
+
+html.asset-tree-scale-80 .asset-tree-dialog.is-crop,
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-work-dialog,
+html.asset-tree-scale-80 .asset-tree-backdrop .asset-tree-work-dialog {
+    max-height: calc(100vh / 0.8 - 48px);
+}
+
+html.asset-tree-scale-80 .asset-tree-schema-scroll {
+    max-height: calc(100vh / 0.8 - 188px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-settings-shell {
+    min-height: calc(100vh / 0.8 - 168px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-clock,
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-outlook {
+    max-height: calc(100vh / 0.8 - 220px);
+}
+
+html.asset-tree-scale-80 .asset-tree-dialog.asset-tree-graph-dialog {
+    height: min(720px, calc(100vh / 0.8 - 48px));
+    max-height: calc(100vh / 0.8 - 32px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-floorplan {
+    height: calc(100vh / 0.8 - 230px);
+}
+
+html.asset-tree-scale-80 #asset-tree-app .asset-tree-frame.is-plain > .asset-tree-schemes {
+    height: calc(100vh / 0.8 - 210px);
 }

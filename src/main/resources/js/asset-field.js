@@ -2155,9 +2155,9 @@
         (data.projects || []).forEach(function (group) {
             parts.push(group.key, String(group.count || 0));
             (group.charts || []).forEach(function (chart) {
-                parts.push(chart.title, chart.kind, String(chart.total || 0));
+                parts.push(chart.title, chart.kind, String(chart.total || 0), chart.totalText || '');
                 (chart.rows || []).forEach(function (row) {
-                    parts.push(row.label, String(row.count || 0), row.color || '');
+                    parts.push(row.label, String(row.count || 0), row.text || '', row.color || '');
                 });
             });
             (group.assets || []).forEach(function (card) {
@@ -2186,7 +2186,7 @@
             var card = el('article', 'asset-tree-portal-mine-chart');
             var head = el('div', 'asset-tree-portal-mine-chart-head');
             head.appendChild(el('strong', null, chart.title || ''));
-            head.appendChild(el('span', null, String(chart.total || 0)));
+            head.appendChild(el('span', null, chart.totalText || String(chart.total || 0)));
             card.appendChild(head);
             var rows = chart.rows || [];
             if (chart.kind === 'donut' && rows.length) card.appendChild(portalDonut(rows));
@@ -2211,7 +2211,7 @@
             fill.style.background = portalSafeColor(row.color);
             track.appendChild(fill);
             line.appendChild(track);
-            line.appendChild(el('strong', null, String(row.count || 0)));
+            line.appendChild(el('strong', null, row.text || String(row.count || 0)));
             list.appendChild(line);
         });
         return list;

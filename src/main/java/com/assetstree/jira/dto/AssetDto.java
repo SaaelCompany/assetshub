@@ -17,6 +17,8 @@ public class AssetDto {
     private String color;
     private String icon;
     private String status;
+    private String statusLabel = "";
+    private String statusCategory = "";
     private Integer parentId;
     private int sortOrder;
     private String created;
@@ -36,6 +38,7 @@ public class AssetDto {
     private UserProfileDto author;
     private String holderRole;
     private List<AttributeDto> attributes = new ArrayList<AttributeDto>();
+    private List<PortalMineDto.Line> pickLines = new ArrayList<PortalMineDto.Line>();
     private List<IssueRefDto> issues;
     private List<AssetPeerDto> peers;
     private List<AssetLinkDto> links;
@@ -124,6 +127,22 @@ public class AssetDto {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getStatusLabel() {
+        return statusLabel;
+    }
+
+    public void setStatusLabel(String statusLabel) {
+        this.statusLabel = statusLabel == null ? "" : statusLabel;
+    }
+
+    public String getStatusCategory() {
+        return statusCategory;
+    }
+
+    public void setStatusCategory(String statusCategory) {
+        this.statusCategory = statusCategory == null ? "" : statusCategory;
     }
 
     public Integer getParentId() {
@@ -276,6 +295,14 @@ public class AssetDto {
 
     public void setAttributes(List<AttributeDto> attributes) {
         this.attributes = attributes;
+    }
+
+    public List<PortalMineDto.Line> getPickLines() {
+        return pickLines;
+    }
+
+    public void setPickLines(List<PortalMineDto.Line> pickLines) {
+        this.pickLines = pickLines == null ? new ArrayList<PortalMineDto.Line>() : pickLines;
     }
 
     public List<IssueRefDto> getIssues() {

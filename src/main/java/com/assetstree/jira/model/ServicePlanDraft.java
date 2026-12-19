@@ -7,6 +7,8 @@ import javax.xml.bind.annotation.XmlAccessorType;
 public class ServicePlanDraft {
     private String name;
     private String lastDone;
+    /** Inclusive end of the first shown occurrence. Null leaves the stored value alone. */
+    private String endsOn;
     private Integer everyCount;
     private String everyUnit;
     private String statusKey;
@@ -38,6 +40,14 @@ public class ServicePlanDraft {
 
     public void setLastDone(String lastDone) {
         this.lastDone = lastDone;
+    }
+
+    public String getEndsOn() {
+        return endsOn;
+    }
+
+    public void setEndsOn(String endsOn) {
+        this.endsOn = endsOn;
     }
 
     public Integer getEveryCount() {

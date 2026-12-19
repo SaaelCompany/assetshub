@@ -232,46 +232,268 @@
                 list.appendChild(el('li', 'asset-tree-panel-empty', t(i18n, 'panelEmpty')));
                 return;
             }
+            var keys = [];
             assets.forEach(function (asset) {
-                var item = el('li');
-                var line = el('div', 'asset-tree-panel-line');
-                var link = el('a', null, asset.objectKey + '  ' + asset.name + (asset.location ? ' · ' + asset.location : ''));
-                link.href = contextPath() + '/plugins/servlet/asset-tree?project=' + encodeURIComponent(asset.projectKey || projectKey || '') + '#' + asset.id;
-                line.appendChild(link);
-                if (canEdit) {
-                    var remove = el('button', null, '×');
-                    remove.setAttribute('aria-label', t(i18n, 'unlink'));
-                    remove.addEventListener('click', function () {
-                        ajax('DELETE', '/assets/' + asset.id + '/issues/' + issueId, null, function () {
-                            loadLinks(panel, issueId, i18n, canEdit, projectKey);
+                var key = asset.projectKey || projectKey || '';
+                if (key && keys.indexOf(key) < 0) keys.push(key);
+            });
+            loadPickLayouts(keys, function (layouts) {
+                if (panel._linksToken !== token || !panel.parentNode) return;
+                list = ensureList(panel);
+                list.innerHTML = '';
+                assets.forEach(function (asset) {
+                    var item = el('li');
+                    var line = el('div', 'asset-tree-panel-line');
+                    var fullName = (asset.objectKey ? asset.objectKey + ' ' : '') + (asset.name || '');
+                    var shortName = asset.objectKey || asset.name || '';
+                    var href = contextPath() + '/plugins/servlet/asset-tree?project=' + encodeURIComponent(asset.projectKey || projectKey || '') + '#' + asset.id;
+                    var link = el('a', null, shortName);
+                    link.href = href;
+                    link.title = asset.location ? fullName + ' · ' + asset.location : fullName;
+                    line.appendChild(link);
+                    if (canEdit) {
+                        var remove = el('button', null, '×');
+                        remove.setAttribute('aria-label', t(i18n, 'unlink'));
+                        remove.addEventListener('click', function () {
+                            ajax('DELETE', '/assets/' + asset.id + '/issues/' + issueId, null, function () {
+                                loadLinks(panel, issueId, i18n, canEdit, projectKey);
+                            });
                         });
-                    });
-                    line.appendChild(remove);
-                }
-                item.appendChild(line);
-                item.appendChild(assetCard(asset, i18n));
-                list.appendChild(item);
+                        line.appendChild(remove);
+                    }
+                    item.appendChild(line);
+                    item.appendChild(assetCard(panel, asset, layouts[asset.projectKey || projectKey || ''] || defaultPick(), href));
+                    list.appendChild(item);
+                });
             });
         });
     }
 
-    function assetCard(asset, i18n) {
-        var card = el('div', 'asset-tree-panel-card');
-        card.appendChild(el('strong', null, asset.name || ''));
-        (asset.attributes || []).forEach(function (attr) {
-            if (!attr || !attr.name || attr.showOnIssue === false) return;
-            card.appendChild(cardRow(attr.name, attr.displayValue || attr.value || ''));
-        });
-        var person = asset.custodian && asset.custodian.displayName ? asset.custodian.displayName : '';
-        if (person) card.appendChild(cardRow(t(i18n, 'custodian'), person));
-        return card;
+    function defaultPick() {
+        return { layout: 'tile', columns: ['key', 'type', 'status', 'location'] };
     }
 
-    function cardRow(label, value) {
-        var row = el('div', 'asset-tree-panel-card-row');
-        row.appendChild(el('span', null, label));
-        row.appendChild(el('span', null, value));
+    function knownPickLayout(value) {
+        var raw = String(value || '').toLowerCase();
+        if (raw === 'tiles' || raw === 'tile' || raw === 'd') return 'tile';
+        if (raw === 'cards' || raw === 'side' || raw === 'c') return 'side';
+        if (raw === 'list' || raw === 'row' || raw === 'b') return 'row';
+        if (raw === 'horizontal' || raw === 'a') return 'horizontal';
+        if (raw === 'fold' || raw === 'e') return 'fold';
+        return 'tile';
+    }
+
+    function pickColumnList(raw) {
+        var text = String(raw == null ? '*' : raw).replace(/^\s+|\s+$/g, '');
+        if (!text || text === '*') return ['key', 'type', 'status', 'location'];
+        if (text === '-') return [];
+        return text.split(',').map(function (part) {
+            return String(part || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+        }).filter(function (part) { return !!part; });
+    }
+
+    function loadPickLayouts(keys, done) {
+        var layouts = {};
+        var left = keys.length;
+        if (!left) {
+            done(layouts);
+            return;
+        }
+        keys.forEach(function (key) {
+            ajax('GET', '/projects/' + encodeURIComponent(key) + '/portal-pick-layout', null, function (status, payload) {
+                var pick = defaultPick();
+                if (status === 200 && payload) {
+                    pick.layout = knownPickLayout(payload.layout);
+                    pick.columns = pickColumnList(payload.columns);
+                }
+                layouts[key] = pick;
+                left -= 1;
+                if (left <= 0) done(layouts);
+            });
+        });
+    }
+
+    function ruText() {
+        var lang = (document.documentElement.getAttribute('lang') || '').toLowerCase();
+        return lang.indexOf('ru') === 0;
+    }
+
+    function phrase(kind) {
+        var ru = ruText();
+        if (kind === 'previewOpen') return ru ? 'Нажмите, чтобы открыть карточку' : 'Click to open the card';
+        if (kind === 'previewOpenFull') return ru ? 'Открыть полную карточку' : 'Open full card';
+        if (kind === 'previewHide') return ru ? 'Скрыть' : 'Hide';
+        if (kind === 'previewShow') return ru ? 'Подробнее' : 'Details';
+        if (kind === 'previewPlace') return ru ? 'Расположение' : 'Location';
+        if (kind === 'previewType') return ru ? 'Тип' : 'Type';
+        if (kind === 'previewCustodian') return ru ? 'МОЛ' : 'Custodian';
+        if (kind === 'previewIssued') return ru ? 'Кому выдано' : 'Issued to';
+        return '';
+    }
+
+    function wantsPick(columns, column) {
+        return columns.indexOf(column) >= 0;
+    }
+
+    function personName(who) {
+        if (!who) return '';
+        return who.displayName || who.name || who.userKey || '';
+    }
+
+    function addPreviewLine(host, label, value) {
+        if (!value) return;
+        var field = el('p', 'asset-tree-picker-preview-line');
+        if (label) field.appendChild(el('span', 'asset-tree-picker-preview-label', label));
+        field.appendChild(el('span', 'asset-tree-picker-preview-value', value));
+        host.appendChild(field);
+    }
+
+    function pickMedia(asset) {
+        if (asset.photo) {
+            var picture = el('img', 'asset-tree-picker-preview-photo');
+            picture.alt = '';
+            picture.src = contextPath() + '/plugins/servlet/asset-tree-photo?assetId=' + encodeURIComponent(asset.id)
+                + (asset.photoRev ? '&v=' + encodeURIComponent(asset.photoRev) : '');
+            return picture;
+        }
+        var icon = el('span', 'asset-tree-portal-mine-icon', String(asset.name || '?').charAt(0).toUpperCase());
+        if (asset.color) {
+            icon.style.background = asset.color;
+            icon.style.backgroundColor = asset.color;
+        }
+        return icon;
+    }
+
+    function pickTitle(asset, columns, withStatusInline) {
+        var row = el('div', 'asset-tree-picker-preview-title');
+        row.appendChild(el('strong', null, asset.name || ''));
+        if (wantsPick(columns, 'key') && asset.objectKey) {
+            row.appendChild(el('span', 'asset-tree-picker-preview-key', asset.objectKey));
+        }
+        if (withStatusInline && wantsPick(columns, 'status') && (asset.statusLabel || asset.status)) {
+            var tone = asset.statusCategory ? ('cat-' + asset.statusCategory) : (asset.status || '');
+            row.appendChild(el('span', 'asset-tree-lozenge ' + tone, asset.statusLabel || asset.status));
+        }
         return row;
+    }
+
+    function pickStatus(asset, columns) {
+        if (!wantsPick(columns, 'status') || !(asset.statusLabel || asset.status)) return null;
+        var tone = asset.statusCategory ? ('cat-' + asset.statusCategory) : (asset.status || '');
+        return el('span', 'asset-tree-lozenge ' + tone, asset.statusLabel || asset.status);
+    }
+
+    function attributeField(asset, column) {
+        var wanted = String(column || '').toLowerCase();
+        var found = null;
+        (asset.attributes || []).forEach(function (attr) {
+            if (found || !attr) return;
+            var key = String(attr.fieldKey || '').toLowerCase();
+            var name = String(attr.name || '').toLowerCase();
+            if (key === wanted || name === wanted) found = attr;
+        });
+        return found;
+    }
+
+    function pickFacts(asset, columns, stacked) {
+        var facts = el('div', 'asset-tree-picker-preview-lines');
+        if (asset.pickLines && asset.pickLines.length) {
+            asset.pickLines.forEach(function (line) {
+                if (!line || !line.value) return;
+                addPreviewLine(facts, line.label || '', line.value);
+            });
+            return facts;
+        }
+        var place = asset.location || '';
+        if (wantsPick(columns, 'custodian')) addPreviewLine(facts, phrase('previewCustodian'), personName(asset.custodian));
+        if (wantsPick(columns, 'issued')) addPreviewLine(facts, phrase('previewIssued'), personName(asset.issued));
+        if (wantsPick(columns, 'type')) addPreviewLine(facts, phrase('previewType'), asset.typeLabel || '');
+        if (wantsPick(columns, 'location')) addPreviewLine(facts, phrase('previewPlace'), place);
+        var skip = {};
+        if (place) skip[place] = true;
+        if (asset.typeLabel) skip[asset.typeLabel] = true;
+        columns.forEach(function (column) {
+            if (column === 'key' || column === 'status' || column === 'type' || column === 'location'
+                || column === 'custodian' || column === 'issued' || column === 'description') return;
+            var field = attributeField(asset, column);
+            var value = field ? (field.displayValue || field.value || '') : '';
+            if (!value || skip[value]) return;
+            skip[value] = true;
+            addPreviewLine(facts, field.name || column, value);
+        });
+        if (wantsPick(columns, 'description') && asset.description && stacked) {
+            facts.appendChild(el('p', 'asset-tree-picker-preview-note', asset.description));
+        }
+        return facts;
+    }
+
+    function assetCard(panel, asset, pick, href) {
+        var layout = knownPickLayout(pick.layout);
+        var columns = pick.columns || defaultPick().columns;
+        var open = !!(panel._foldOpen && panel._foldOpen[asset.id]);
+        var host = el('div', 'asset-tree-picker-preview is-' + layout + (layout === 'fold' && !open ? ' is-collapsed' : ''));
+        var shell = el('div', 'asset-tree-picker-preview-card');
+        if (asset.photo) shell.classList.add('has-photo');
+        var media = pickMedia(asset);
+        var body = el('div', 'asset-tree-picker-preview-copy');
+        var status = pickStatus(asset, columns);
+        var facts = pickFacts(asset, columns, layout === 'tile' || layout === 'side' || layout === 'fold' || layout === 'horizontal');
+
+        if (layout === 'row') {
+            shell.appendChild(media);
+            body.appendChild(pickTitle(asset, columns, true));
+            var bits = [];
+            if (wantsPick(columns, 'type') && asset.typeLabel) bits.push(asset.typeLabel);
+            if (wantsPick(columns, 'location') && asset.location) bits.push(asset.location);
+            if (wantsPick(columns, 'custodian') && personName(asset.custodian)) bits.push(phrase('previewCustodian') + ': ' + personName(asset.custodian));
+            if (bits.length) body.appendChild(el('p', 'asset-tree-picker-preview-sub', bits.join(' · ')));
+            shell.appendChild(body);
+        } else if (layout === 'horizontal' || layout === 'side') {
+            shell.appendChild(media);
+            body.appendChild(pickTitle(asset, columns, false));
+            if (status) body.appendChild(status);
+            if (facts.childNodes.length) body.appendChild(facts);
+            body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+            shell.appendChild(body);
+        } else if (layout === 'fold') {
+            var head = el('div', 'asset-tree-picker-preview-fold-head');
+            head.appendChild(media);
+            var headCopy = el('div', 'asset-tree-picker-preview-fold-copy');
+            headCopy.appendChild(pickTitle(asset, columns, false));
+            var headMeta = el('div', 'asset-tree-picker-preview-sub');
+            if (status) headMeta.appendChild(status);
+            if (headMeta.childNodes.length) headCopy.appendChild(headMeta);
+            head.appendChild(headCopy);
+            var toggle = el('button', 'asset-tree-picker-preview-fold-toggle', open ? phrase('previewHide') : phrase('previewShow'));
+            toggle.type = 'button';
+            toggle.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                panel._foldOpen = panel._foldOpen || {};
+                panel._foldOpen[asset.id] = !open;
+                var next = assetCard(panel, asset, pick, href);
+                if (host.parentNode) host.parentNode.replaceChild(next, host);
+            });
+            head.appendChild(toggle);
+            shell.appendChild(head);
+            var detail = el('div', 'asset-tree-picker-preview-fold-body');
+            if (facts.childNodes.length) detail.appendChild(facts);
+            detail.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpenFull')));
+            shell.appendChild(detail);
+        } else {
+            shell.appendChild(media);
+            body.appendChild(pickTitle(asset, columns, false));
+            if (status) body.appendChild(status);
+            if (facts.childNodes.length) body.appendChild(facts);
+            body.appendChild(el('p', 'asset-tree-picker-preview-hint', phrase('previewOpen')));
+            shell.appendChild(body);
+        }
+        shell.addEventListener('click', function (event) {
+            if (event.target && event.target.closest && event.target.closest('.asset-tree-picker-preview-fold-toggle')) return;
+            window.location.href = href;
+        });
+        host.appendChild(shell);
+        return host;
     }
 
     var listening = false;

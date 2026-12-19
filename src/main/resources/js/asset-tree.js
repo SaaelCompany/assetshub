@@ -26,6 +26,19 @@
     if (!app) {
         return;
     }
+
+    function uiScale() {
+        return window.assetTreeUiScale ? window.assetTreeUiScale() : 1;
+    }
+
+    function layoutPx(viewPx) {
+        return viewPx / uiScale();
+    }
+
+    function viewPx(layout) {
+        return layout * uiScale();
+    }
+
     preparePhonePage();
 
     var PALETTE = ['#0052CC', '#00875A', '#6554C0', '#FF991F', '#DE350B', '#00A3BF', '#172B4D', '#36B37E'];
@@ -1011,8 +1024,8 @@
         menu.appendChild(caption);
         app.appendChild(menu);
         var box = anchor.getBoundingClientRect();
-        menu.style.top = (box.bottom + 6) + 'px';
-        menu.style.left = Math.max(8, Math.min(box.left - 8, window.innerWidth - 204)) + 'px';
+        menu.style.top = layoutPx(box.bottom + 6) + 'px';
+        menu.style.left = layoutPx(Math.max(8, Math.min(box.left - 8, window.innerWidth - 204))) + 'px';
         function outside(event) {
             if (menu.contains(event.target) || anchor.contains(event.target)) return;
             closeColorMenu();
@@ -3001,7 +3014,7 @@
             if (!split) {
                 var origin = app.getBoundingClientRect().top;
                 if (origin < 0) origin = 0;
-                room = window.innerHeight - origin - foot;
+                room = layoutPx(window.innerHeight - origin - foot);
             }
             if (room < 240) room = 240;
             rail.style.height = Math.round(room) + 'px';
@@ -3016,7 +3029,7 @@
         if (window.pageYOffset || document.documentElement.scrollTop) window.scrollTo(0, 0);
         var top = app.getBoundingClientRect().top;
         if (top < 0) top = 0;
-        var height = window.innerHeight - top - foot;
+        var height = layoutPx(window.innerHeight - top - foot);
         if (height < 280) height = 280;
         app.style.overflow = 'hidden';
         app.style.height = height + 'px';
@@ -3026,7 +3039,7 @@
             document.body ? document.body.scrollHeight : 0
         ) - window.innerHeight;
         if (extra > 0) {
-            height -= extra;
+            height -= layoutPx(extra);
             if (height < 280) height = 280;
             app.style.height = height + 'px';
             app.style.maxHeight = height + 'px';
@@ -3242,7 +3255,7 @@
             var start = panelStore()[kind];
             handle.classList.add('is-active');
             function move(ev) {
-                var delta = ev.clientX - startX;
+                var delta = layoutPx(ev.clientX - startX);
                 setWidth(kind === 'aside' ? start - delta : start + delta);
             }
             function up() {
@@ -3929,8 +3942,8 @@
             function ghostAt(ev) {
                 var ghostNode = document.getElementById('asset-tree-drag-ghost');
                 if (!ghostNode) return;
-                ghostNode.style.left = (ev.clientX + 12) + 'px';
-                ghostNode.style.top = (ev.clientY + 10) + 'px';
+                ghostNode.style.left = layoutPx(ev.clientX + 12) + 'px';
+                ghostNode.style.top = layoutPx(ev.clientY + 10) + 'px';
             }
             function move(ev) {
                 if (ev.pointerId !== event.pointerId) return;
@@ -4097,8 +4110,8 @@
         if (viewH && top + box.height > viewH - pad) top = viewH - pad - box.height;
         if (left < pad) left = pad;
         if (top < pad) top = pad;
-        menu.style.left = left + 'px';
-        menu.style.top = top + 'px';
+        menu.style.left = layoutPx(left) + 'px';
+        menu.style.top = layoutPx(top) + 'px';
         setTimeout(function () {
             document.addEventListener('mousedown', onTreeMenuDown, true);
             document.addEventListener('keydown', onTreeMenuKey, true);
@@ -4712,8 +4725,8 @@
         event.preventDefault();
         var ghostNode = document.getElementById('asset-tree-drag-ghost');
         if (ghostNode) {
-            ghostNode.style.left = (event.clientX + 12) + 'px';
-            ghostNode.style.top = (event.clientY + 10) + 'px';
+            ghostNode.style.left = layoutPx(event.clientX + 12) + 'px';
+            ghostNode.style.top = layoutPx(event.clientY + 10) + 'px';
         }
         var scroller = document.getElementById('asset-tree-scroll');
         if (scroller) {
@@ -5752,16 +5765,16 @@
         var pad = 8;
         var view = window.innerWidth || document.documentElement.clientWidth;
         var box = menu.getBoundingClientRect();
-        if (box.left < pad) menu.style.left = (pad - box.left) + 'px';
+        if (box.left < pad) menu.style.left = layoutPx(pad - box.left) + 'px';
         box = menu.getBoundingClientRect();
         if (box.right > view - pad) {
-            menu.style.maxWidth = Math.max(140, view - pad * 2) + 'px';
+            menu.style.maxWidth = layoutPx(Math.max(140, view - pad * 2)) + 'px';
             box = menu.getBoundingClientRect();
             if (box.right > view - pad) {
                 menu.style.left = 'auto';
                 menu.style.right = '0';
                 box = menu.getBoundingClientRect();
-                if (box.left < pad) menu.style.right = (box.right - (view - pad)) + 'px';
+                if (box.left < pad) menu.style.right = layoutPx(box.right - (view - pad)) + 'px';
             }
         }
     }
@@ -7594,8 +7607,8 @@
         });
         app.appendChild(menu);
         var box = anchor.getBoundingClientRect();
-        menu.style.top = (box.bottom + 4) + 'px';
-        menu.style.left = Math.max(8, Math.min(box.left, window.innerWidth - 200)) + 'px';
+        menu.style.top = layoutPx(box.bottom + 4) + 'px';
+        menu.style.left = layoutPx(Math.max(8, Math.min(box.left, window.innerWidth - 200))) + 'px';
         function outside(event) {
             if (menu.contains(event.target) || anchor.contains(event.target)) return;
             closeStatusMenu();
@@ -9324,11 +9337,11 @@
         function fitSource() {
             var maxW = 1040;
             var maxH = 640;
-            if (window.innerHeight) maxH = Math.max(360, window.innerHeight - 180);
+            if (window.innerHeight) maxH = Math.max(360, layoutPx(window.innerHeight - 180));
             if (stage && stage.clientWidth > 80) {
                 maxW = stage.clientWidth - 16;
             } else if (window.innerWidth) {
-                maxW = Math.max(360, Math.min(1040, window.innerWidth - 96));
+                maxW = Math.max(360, Math.min(1040, layoutPx(window.innerWidth - 96)));
             }
             var scale = Math.min(maxW / srcW, maxH / srcH);
             if (!isFinite(scale) || scale <= 0) scale = 1;
@@ -9379,8 +9392,8 @@
         function onMove(event) {
             if (!drag) return;
             var point = pointOf(event);
-            var dx = point.clientX - drag.x;
-            var dy = point.clientY - drag.y;
+            var dx = layoutPx(point.clientX - drag.x);
+            var dy = layoutPx(point.clientY - drag.y);
             if (drag.mode === 'move') {
                 var nx = drag.cx + dx;
                 var ny = drag.cy + dy;
@@ -11416,8 +11429,8 @@
                 item.run();
             }));
         });
-        menu.style.left = Math.round(x) + 'px';
-        menu.style.top = Math.round(y) + 'px';
+        menu.style.left = Math.round(layoutPx(x)) + 'px';
+        menu.style.top = Math.round(layoutPx(y)) + 'px';
         document.body.appendChild(menu);
         graphMenuNode = menu;
         graphMenuAway = function (event) {
@@ -11779,8 +11792,8 @@
                 }
                 function move(ev) {
                     var p = point(ev);
-                    var dx = (p.x - clientX) / zoom;
-                    var dy = (p.y - clientY) / zoom;
+                    var dx = layoutPx(p.x - clientX) / zoom;
+                    var dy = layoutPx(p.y - clientY) / zoom;
                     if (dx * dx + dy * dy > 9) moved = true;
                     var x = originLeft + dx;
                     var y = originTop + dy;
@@ -12014,8 +12027,8 @@
         function onWheel(event) {
             if (event.preventDefault) event.preventDefault();
             var rect = viewport.getBoundingClientRect();
-            var px = event.clientX - rect.left;
-            var py = event.clientY - rect.top;
+            var px = layoutPx(event.clientX - rect.left);
+            var py = layoutPx(event.clientY - rect.top);
             var factor = event.deltaY < 0 ? 1.12 : (1 / 1.12);
             var next = zoom * factor;
             if (next < 0.05) next = 0.05;
@@ -12045,8 +12058,8 @@
             var originY = panY;
             var moved = false;
             function move(ev) {
-                var dx = ev.clientX - startX;
-                var dy = ev.clientY - startY;
+                var dx = layoutPx(ev.clientX - startX);
+                var dy = layoutPx(ev.clientY - startY);
                 if (dx * dx + dy * dy > 4) moved = true;
                 panX = originX + dx;
                 panY = originY + dy;
@@ -15348,17 +15361,14 @@
 
         var typeRows = (report.byType || []).filter(function (item) { return item.count > 0; });
         typeRows.sort(function (left, right) { return right.count - left.count; });
-        typeRows = typeRows.slice(0, 6);
         row.appendChild(dashCard(t('reportByType'), typeRows.length ? typeList(typeRows) : el('p', 'asset-tree-hint', t('chartEmpty'))));
 
         var side = el('div', 'asset-tree-dash-stack');
         var placeRows = (report.places || []).filter(function (place) { return place.equipment > 0; });
         placeRows.sort(function (left, right) { return right.equipment - left.equipment; });
-        placeRows = placeRows.slice(0, 5);
         side.appendChild(dashCard(t('reportByPlace'), placeRows.length ? placeList(placeRows) : el('p', 'asset-tree-hint', t('chartEmpty'))));
         var holderRows = (report.holders || []).slice();
         holderRows.sort(function (left, right) { return right.count - left.count; });
-        holderRows = holderRows.slice(0, 5);
         side.appendChild(dashCard(t('reportHolders'), holderRows.length ? holderList(holderRows) : el('p', 'asset-tree-hint', t('chartEmpty'))));
         row.appendChild(side);
         node.appendChild(totals);
@@ -15563,6 +15573,21 @@
     }
 
     function sliceRule(dim, row) {
+        if (row && row.key === '__other__') {
+            var otherField = dim.id === 'status' ? 'status' : (dim.id === 'type' ? 'type' : 'attr:' + (dim.keys && dim.keys[0] ? dim.keys[0] : ''));
+            var other = {
+                field: otherField,
+                op: 'in',
+                values: row.values || [],
+                caption: dim.label + ' · ' + t('chartOther')
+            };
+            if (dim.id !== 'status' && dim.id !== 'type') {
+                other.keys = (dim.keys || []).slice();
+                other.kind = dim.kind || 'text';
+                other.label = dim.label;
+            }
+            return other;
+        }
         if (dim.id === 'status') return { field: 'status', op: 'eq', value: row.raw || row.key };
         if (dim.id === 'type') return { field: 'type', op: 'eq', value: row.raw || row.key };
         var rule = {
@@ -15574,12 +15599,6 @@
         if (!row.key) {
             rule.op = 'empty';
             rule.caption = dim.label + ' ' + t('opEmpty');
-            return rule;
-        }
-        if (row.key === '__other__') {
-            rule.op = 'in';
-            rule.values = row.values || [];
-            rule.caption = dim.label + ' · ' + t('chartOther');
             return rule;
         }
         rule.op = 'eq';
@@ -15930,10 +15949,11 @@
         var max = 1;
         rows.forEach(function (row) { if (row.count > max) max = row.count; });
         rows.forEach(function (row) {
-            var line = button(row.label, 'asset-tree-dash-link', function () {
+            var line = button('', 'asset-tree-dash-link', function () {
                 focusMatches({ field: 'type', op: 'eq', value: row.key });
             });
-            line.insertBefore(typeTile({ color: row.color, icon: row.icon, label: row.label }, 'sm'), line.firstChild);
+            line.appendChild(typeTile({ color: row.color, icon: row.icon, label: row.label }, 'sm'));
+            line.appendChild(el('span', 'asset-tree-dash-name', row.label));
             var track = el('span', 'asset-tree-bar');
             var fill = el('span');
             fill.style.width = Math.round(100 * row.count / max) + '%';
@@ -15946,10 +15966,54 @@
         return list;
     }
 
+    var summaryPlaceOpen = {};
+
     function placeList(rows) {
-        var list = el('div', 'asset-tree-dash-list');
+        var list = el('div', 'asset-tree-dash-list is-place-tree');
+        var byId = {};
+        var kids = {};
+        var roots = [];
         rows.forEach(function (place) {
-            var line = button(place.name, 'asset-tree-dash-link', function () {
+            byId[place.id] = place;
+        });
+        rows.forEach(function (place) {
+            var parentId = place.parentId;
+            if (parentId && byId[parentId]) {
+                if (!kids[parentId]) kids[parentId] = [];
+                kids[parentId].push(place);
+            } else {
+                roots.push(place);
+            }
+        });
+        function byCount(left, right) {
+            if (right.equipment !== left.equipment) return right.equipment - left.equipment;
+            return String(left.name || '').localeCompare(String(right.name || ''), 'ru');
+        }
+        roots.sort(byCount);
+        Object.keys(kids).forEach(function (id) {
+            kids[id].sort(byCount);
+        });
+        function paint(place, depth) {
+            var children = kids[place.id] || [];
+            var open = !!summaryPlaceOpen[place.id];
+            var row = el('div', 'asset-tree-dash-place');
+            row.style.paddingLeft = (depth * 14) + 'px';
+            if (children.length) {
+                var twist = button(open ? '\u25BE' : '\u25B8', 'asset-tree-dash-twist', function (event) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    summaryPlaceOpen[place.id] = !summaryPlaceOpen[place.id];
+                    var dash = document.getElementById('asset-tree-dashboard');
+                    if (dash) fillDashboard(dash);
+                });
+                twist.setAttribute('aria-expanded', open ? 'true' : 'false');
+                twist.setAttribute('aria-label', open ? t('collapse') : t('expand'));
+                twist.title = open ? t('collapse') : t('expand');
+                row.appendChild(twist);
+            } else {
+                row.appendChild(el('span', 'asset-tree-dash-twist is-leaf'));
+            }
+            var line = button('', 'asset-tree-dash-link', function () {
                 state.rules = [];
                 state.objectsOnly = false;
                 state.activeFilterId = '';
@@ -15958,9 +16022,21 @@
                 state.pane = 'list';
                 openAll(place.id);
             });
+            var placeName = el('span', 'asset-tree-dash-name', place.name);
+            placeName.title = place.name;
+            line.appendChild(placeName);
             line.appendChild(el('span', 'asset-tree-key', place.typeLabel || ''));
             line.appendChild(el('strong', null, String(place.equipment)));
-            list.appendChild(line);
+            row.appendChild(line);
+            list.appendChild(row);
+            if (open) {
+                children.forEach(function (child) {
+                    paint(child, depth + 1);
+                });
+            }
+        }
+        roots.forEach(function (place) {
+            paint(place, 0);
         });
         return list;
     }
@@ -15970,7 +16046,7 @@
         rows.forEach(function (holder) {
             var user = holder.user || {};
             var name = user.displayName || '';
-            var line = button(name || user.userKey || '', 'asset-tree-dash-link', function () {
+            var line = button('', 'asset-tree-dash-link', function () {
                 if (user.userKey) {
                     focusMatches({
                         field: 'custodian',
@@ -15983,6 +16059,7 @@
                 }
                 focusMatches({ field: 'custodian', op: 'eq', value: name });
             });
+            line.appendChild(el('span', 'asset-tree-dash-name', name || user.userKey || ''));
             line.appendChild(el('strong', null, String(holder.count)));
             list.appendChild(line);
         });
@@ -16695,8 +16772,8 @@
                 }
                 var ghostNode = document.getElementById('asset-tree-card-ghost');
                 if (ghostNode) {
-                    ghostNode.style.left = (ev.clientX + 12) + 'px';
-                    ghostNode.style.top = (ev.clientY + 12) + 'px';
+                    ghostNode.style.left = layoutPx(ev.clientX + 12) + 'px';
+                    ghostNode.style.top = layoutPx(ev.clientY + 12) + 'px';
                 }
             }
             function up(ev) {
@@ -18748,6 +18825,100 @@
         return rememberCompleted(plan, movedDates(plan, found, year, month), year, month);
     }
 
+    function firstShownDate(plan) {
+        var count = parseInt(plan && plan.everyCount, 10) || 0;
+        var unit = plan && plan.everyUnit || '';
+        if (!unit || unit === 'once') return parseIsoDate(plan && plan.lastDone || '');
+        return planNextDate(plan.lastDone, count, unit);
+    }
+
+    function planSpanExtra(plan) {
+        var first = firstShownDate(plan);
+        var end = parseIsoDate(plan && plan.endsOn || '');
+        if (!first || !end) return 0;
+        var n = dayNumber(end) - dayNumber(first);
+        if (n < 0) return 0;
+        if (n > 365) return 365;
+        return n;
+    }
+
+    function occurrenceEndIso(startIso, plan) {
+        var start = parseIsoDate(startIso);
+        if (!start) return startIso || '';
+        return isoDate(shiftDays(start, planSpanExtra(plan)));
+    }
+
+    function occurrenceSpan(plan, startIso) {
+        if (!startIso) return null;
+        return { start: startIso, end: occurrenceEndIso(startIso, plan), source: startIso };
+    }
+
+    function monthSpans(plan, year, month) {
+        if (!plan || month < 1 || month > 12) return [];
+        var start = new Date(year, month - 1, 1);
+        var end = new Date(year, month, 0);
+        var extra = planSpanExtra(plan);
+        var look = shiftDays(start, -extra);
+        var cursor = new Date(look.getFullYear(), look.getMonth(), 1);
+        var lastMonth = new Date(year, month - 1, 1);
+        var found = [];
+        var seen = {};
+        while (cursor <= lastMonth) {
+            monthDates(plan, cursor.getFullYear(), cursor.getMonth() + 1).forEach(function (iso) {
+                var span = occurrenceSpan(plan, iso);
+                if (!span || seen[span.start]) return;
+                var from = parseIsoDate(span.start);
+                var to = parseIsoDate(span.end);
+                if (!from || !to) return;
+                if (dayNumber(to) < dayNumber(start) || dayNumber(from) > dayNumber(end)) return;
+                seen[span.start] = true;
+                found.push(span);
+            });
+            cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+        }
+        return found;
+    }
+
+    function planCoversIso(plan, iso) {
+        var day = parseIsoDate(iso);
+        if (!day || !plan) return false;
+        var spans = monthSpans(plan, day.getFullYear(), day.getMonth() + 1);
+        var i;
+        for (i = 0; i < spans.length; i++) {
+            var from = parseIsoDate(spans[i].start);
+            var to = parseIsoDate(spans[i].end);
+            if (from && to && dayNumber(day) >= dayNumber(from) && dayNumber(day) <= dayNumber(to)) return true;
+        }
+        return false;
+    }
+
+    function packSpanLanes(spans) {
+        var rows = (spans || []).slice().sort(function (a, b) {
+            var as = parseIsoDate(a.start);
+            var bs = parseIsoDate(b.start);
+            var diff = dayNumber(as) - dayNumber(bs);
+            if (diff) return diff;
+            diff = dayNumber(parseIsoDate(a.end)) - dayNumber(parseIsoDate(b.end));
+            if (diff) return diff;
+            var an = String(a.plan && a.plan.name || '');
+            var bn = String(b.plan && b.plan.name || '');
+            if (an < bn) return -1;
+            if (an > bn) return 1;
+            return ((a.plan && a.plan.id) || 0) - ((b.plan && b.plan.id) || 0);
+        });
+        var laneEnds = [];
+        rows.forEach(function (span) {
+            var startN = dayNumber(parseIsoDate(span.start));
+            var endN = dayNumber(parseIsoDate(span.end));
+            var lane = 0;
+            while (lane < laneEnds.length && laneEnds[lane] >= startN) lane++;
+            if (lane === laneEnds.length) laneEnds.push(endN);
+            else laneEnds[lane] = endN;
+            span.lane = lane;
+        });
+        return { spans: rows, laneCount: laneEnds.length };
+    }
+
     function doneSources(plan) {
         var dates = [];
         String(plan && plan.moves || '').split(',').forEach(function (part) {
@@ -19440,8 +19611,18 @@
     function monthMarks(year, month) {
         var marks = {};
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
-            monthDates(plan, year, month).forEach(function (iso) {
-                if (!marks[iso]) marks[iso] = kindColor(plan.kind);
+            monthSpans(plan, year, month).forEach(function (span) {
+                var cursor = parseIsoDate(span.start);
+                var end = parseIsoDate(span.end);
+                var monthEnd = new Date(year, month, 0);
+                var monthStart = new Date(year, month - 1, 1);
+                while (cursor && end && dayNumber(cursor) <= dayNumber(end)) {
+                    if (dayNumber(cursor) >= dayNumber(monthStart) && dayNumber(cursor) <= dayNumber(monthEnd)) {
+                        var iso = isoDate(cursor);
+                        if (!marks[iso]) marks[iso] = kindColor(plan.kind);
+                    }
+                    cursor = shiftDays(cursor, 1);
+                }
             });
         });
         return marks;
@@ -19477,9 +19658,17 @@
         for (index = 0; index < lead; index++) mini.appendChild(el('span', 'asset-tree-mini-day is-pad'));
         for (index = 1; index <= days; index++) {
             var iso = isoDate(new Date(year, month - 1, index));
-            var day = el('span', 'asset-tree-mini-day' + (marks[iso] ? ' is-busy' : '') + (iso === todayIso ? ' is-today' : ''));
+            var works = marks[iso] ? dayWorks(iso) : [];
+            var colors = dayKindColors(works);
+            var day = el('span', 'asset-tree-mini-day' + (marks[iso] ? ' is-busy' : '') + (colors.length > 1 ? ' is-split' : '') + (iso === todayIso ? ' is-today' : ''));
             day.textContent = String(index);
-            if (marks[iso]) day.style.setProperty('--kind', marks[iso]);
+            if (marks[iso]) {
+                day.style.setProperty('--kind', colors[0] || marks[iso]);
+                if (colors.length > 1) day.style.setProperty('--split', splitKindGradient(colors));
+                var tip = yearDayTip(iso, works);
+                day.setAttribute('aria-label', tip);
+                bindYearTip(day, tip);
+            }
             mini.appendChild(day);
         }
         cell.appendChild(mini);
@@ -19572,12 +19761,95 @@
         var parsed = parseIsoDate(iso);
         var plans = [];
         if (!parsed) return plans;
-        var year = parsed.getFullYear();
-        var month = parsed.getMonth() + 1;
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
-            if (monthDates(plan, year, month).indexOf(iso) >= 0) plans.push(plan);
+            if (planCoversIso(plan, iso)) plans.push(plan);
         });
         return sortDayPlans(plans, iso);
+    }
+
+    function dayKindColors(works) {
+        var colors = [];
+        (works || []).forEach(function (work) {
+            var color = kindColor(work && work.plan && work.plan.kind);
+            if (color && colors.indexOf(color) < 0) colors.push(color);
+        });
+        return colors;
+    }
+
+    function splitKindGradient(colors) {
+        var step = 100 / colors.length;
+        var parts = [];
+        colors.forEach(function (color, index) {
+            parts.push(color + ' ' + (index * step) + '% ' + ((index + 1) * step) + '%');
+        });
+        return 'conic-gradient(' + parts.join(', ') + ')';
+    }
+
+    function dayWorks(iso) {
+        var parsed = parseIsoDate(iso);
+        var works = [];
+        if (!parsed) return works;
+        plansOnIso(iso).forEach(function (plan) {
+            var spans = monthSpans(plan, parsed.getFullYear(), parsed.getMonth() + 1);
+            var span = null;
+            var i;
+            for (i = 0; i < spans.length; i++) {
+                var from = parseIsoDate(spans[i].start);
+                var to = parseIsoDate(spans[i].end);
+                if (from && to && dayNumber(parsed) >= dayNumber(from) && dayNumber(parsed) <= dayNumber(to)) {
+                    span = spans[i];
+                    break;
+                }
+            }
+            works.push({ plan: plan, span: span });
+        });
+        return works;
+    }
+
+    function yearDayTip(iso, works) {
+        var lines = [formatFieldDate(iso)];
+        if (works.length > 1) lines.push(t('schedulesYearOverlap', String(works.length)));
+        works.forEach(function (work) {
+            var plan = work.plan || {};
+            var span = work.span || {};
+            var name = plan.name || kindLong(plan.kind) || '';
+            var start = span.start || iso;
+            var end = span.end || start;
+            var line = name;
+            if (plan.assigneeName) line = plan.assigneeName + ' · ' + line;
+            if (plan.assetName) line += ' · ' + plan.assetName;
+            line += ' · ' + formatFieldDate(start);
+            if (end && end !== start) line += ' – ' + formatFieldDate(end);
+            lines.push(line);
+        });
+        return lines.join('\n');
+    }
+
+    function hideYearTip() {
+        var tip = document.getElementById('asset-tree-year-tip');
+        if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+    }
+
+    function bindYearTip(day, text) {
+        day.addEventListener('mouseenter', function (event) {
+            hideYearTip();
+            var tip = el('div', 'asset-tree-year-tip', text);
+            tip.id = 'asset-tree-year-tip';
+            document.body.appendChild(tip);
+            var box = day.getBoundingClientRect();
+            var left = box.left;
+            var top = box.bottom + 6;
+            var tipW = viewPx(tip.offsetWidth);
+            var tipH = viewPx(tip.offsetHeight);
+            if (left + tipW > window.innerWidth - 8) left = window.innerWidth - tipW - 8;
+            if (left < 8) left = 8;
+            if (top + tipH > window.innerHeight - 8) top = box.top - tipH - 6;
+            tip.style.left = Math.round(layoutPx(left)) + 'px';
+            tip.style.top = Math.round(layoutPx(top)) + 'px';
+            event.stopPropagation();
+        });
+        day.addEventListener('mouseleave', hideYearTip);
+        day.addEventListener('click', hideYearTip);
     }
 
     function schedulePersonSelect() {
@@ -19700,9 +19972,7 @@
         board.appendChild(head);
         var plans = [];
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
-            var parsed = parseIsoDate(iso);
-            if (!parsed) return;
-            if (monthDates(plan, parsed.getFullYear(), parsed.getMonth() + 1).indexOf(iso) >= 0) plans.push(plan);
+            if (planCoversIso(plan, iso)) plans.push(plan);
         });
         sortDayPlans(plans, iso);
         board.appendChild(clockLane(iso, '', t('schedulesAllDay'), plans));
@@ -19758,22 +20028,37 @@
     }
 
     function scheduleCalendar() {
-        var byDay = {};
+        var year = state.scheduleYear;
+        var month = state.scheduleMonth;
+        var allSpans = [];
         (state.scheduleRows || []).filter(scheduleVisible).forEach(function (plan) {
-            monthDates(plan, state.scheduleYear, state.scheduleMonth).forEach(function (iso) {
-                if (!byDay[iso]) byDay[iso] = [];
-                byDay[iso].push(plan);
+            monthSpans(plan, year, month).forEach(function (span) {
+                allSpans.push({ plan: plan, start: span.start, end: span.end, source: span.source });
             });
+        });
+        var packed = packSpanLanes(allSpans);
+        var byDay = {};
+        packed.spans.forEach(function (span) {
+            var cursor = parseIsoDate(span.start);
+            var end = parseIsoDate(span.end);
+            while (cursor && end && dayNumber(cursor) <= dayNumber(end)) {
+                var dayIso = isoDate(cursor);
+                if (!byDay[dayIso]) byDay[dayIso] = [];
+                byDay[dayIso].push(span);
+                cursor = shiftDays(cursor, 1);
+            }
         });
         var grid = el('div', 'asset-tree-calendar');
         weekdayLabels().forEach(function (label, index) {
             grid.appendChild(el('div', 'asset-tree-weekday' + (index > 4 ? ' is-weekend' : ''), label));
         });
-        var start = new Date(state.scheduleYear, state.scheduleMonth - 1, 1);
-        var days = new Date(state.scheduleYear, state.scheduleMonth, 0).getDate();
+        var start = new Date(year, month - 1, 1);
+        var days = new Date(year, month, 0).getDate();
         var lead = (start.getDay() + 6) % 7;
         var total = Math.ceil((lead + days) / 7) * 7;
         var today = isoDate(new Date());
+        var laneHeight = 20;
+        var maxLanes = Math.max(1, packed.laneCount);
         var index;
         for (index = 0; index < total; index++) {
             var date = shiftDays(start, index - lead);
@@ -19788,18 +20073,25 @@
                 cell.appendChild(el('span', 'asset-tree-day-num', String(date.getDate())));
             }
             if (inMonth) {
-                var plans = sortDayPlans(byDay[iso] || [], iso);
+                var daySpans = byDay[iso] || [];
                 var expanded = state.scheduleExpanded === iso;
-                var shown = !expanded && plans.length > 3 ? plans.slice(0, 2) : plans;
-                shown.forEach(function (plan) {
-                    var card = scheduleEventCard(plan, iso);
-                    card.classList.add('is-chip');
-                    paintEventChip(card);
-                    cell.appendChild(card);
+                var limit = expanded ? 12 : 4;
+                var visible = daySpans.filter(function (span) { return span.lane < limit; });
+                var hidden = daySpans.length - visible.length;
+                var track = el('div', 'asset-tree-day-lanes');
+                var laneCount = 0;
+                visible.forEach(function (span) {
+                    if (span.lane + 1 > laneCount) laneCount = span.lane + 1;
                 });
-                if (!expanded && plans.length > shown.length) {
-                    cell.appendChild(dayMoreButton(iso, '+' + (plans.length - shown.length), true));
-                } else if (expanded && plans.length > 3) {
+                if (!laneCount && maxLanes) laneCount = Math.min(maxLanes, limit);
+                track.style.height = Math.max(laneCount, 1) * laneHeight + 'px';
+                visible.forEach(function (span) {
+                    track.appendChild(scheduleSpanSegment(span, iso, laneHeight));
+                });
+                cell.appendChild(track);
+                if (!expanded && hidden > 0) {
+                    cell.appendChild(dayMoreButton(iso, '+' + hidden, true));
+                } else if (expanded && daySpans.length > 4) {
                     cell.appendChild(dayMoreButton(iso, t('schedulesCollapse'), false));
                 }
                 if (state.canEdit) {
@@ -19822,6 +20114,181 @@
             grid.appendChild(cell);
         }
         return grid;
+    }
+
+    function scheduleSpanSegment(span, iso, laneHeight) {
+        var plan = span.plan;
+        var source = span.source || span.start;
+        var done = occurrenceDone(plan, source);
+        var due = occurrenceIsDue(plan, source);
+        var focused = state.scheduleFocusAsset && plan.assetId === state.scheduleFocusAsset;
+        var isStart = iso === span.start;
+        var isEnd = iso === span.end;
+        var cls = 'asset-tree-span'
+            + (isStart ? ' is-start' : '')
+            + (isEnd ? ' is-end' : '')
+            + (!isStart && !isEnd ? ' is-mid' : '')
+            + (done ? ' is-done' : '')
+            + (due ? ' is-due' : '')
+            + (focused ? ' is-focus' : '');
+        var card = button('', cls, function () {
+            if (state.scheduleSuppressClick) {
+                state.scheduleSuppressClick = false;
+                return;
+            }
+            openPlanEvent(plan, source);
+        });
+        var color = kindColor(plan.kind);
+        card.style.setProperty('--kind', color);
+        card.style.top = ((span.lane || 0) * laneHeight) + 'px';
+        if (!done && !due) card.style.setProperty('background-color', tintColor(color, 0.84), 'important');
+        var title = plan.name || kindName(plan.kind);
+        if (plan.assigneeName) title = plan.assigneeName + (title ? ' · ' + title : '');
+        var clock = occurrenceClock(plan, source);
+        if (isStart && clock.start) title = clock.start + ' ' + title;
+        card.appendChild(el('strong', null, title || '\u00a0'));
+        card.title = (plan.assigneeName ? plan.assigneeName + ' · ' : '')
+            + (plan.name || kindLong(plan.kind))
+            + (plan.assetName ? ' · ' + plan.assetName : '')
+            + ' · ' + formatFieldDate(span.start)
+            + (span.end !== span.start ? ' – ' + formatFieldDate(span.end) : '');
+        if (state.canEdit) {
+            card.title += ' · ' + t('schedulesDragOne') + ' · ' + t('schedulesStretch');
+            if (isStart) {
+                var startGrip = el('i', 'asset-tree-span-grip is-start');
+                startGrip.title = t('schedulesStretch');
+                startGrip.addEventListener('mousedown', function (event) {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    beginSpanResize(plan, span, 'start', event);
+                });
+                card.appendChild(startGrip);
+            }
+            if (isEnd) {
+                var endGrip = el('i', 'asset-tree-span-grip is-end');
+                endGrip.title = t('schedulesStretch');
+                endGrip.addEventListener('mousedown', function (event) {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    beginSpanResize(plan, span, 'end', event);
+                });
+                card.appendChild(endGrip);
+            }
+            card.addEventListener('mousedown', function (event) {
+                if (event.button !== 0) return;
+                if (event.target && event.target.classList && event.target.classList.contains('asset-tree-span-grip')) return;
+                event.preventDefault();
+                beginPlanDrag(plan, source, card, event);
+            });
+        }
+        return card;
+    }
+
+    function clearSpanResizePreview() {
+        var nodes = document.querySelectorAll('.asset-tree-day.is-span-resize');
+        var i;
+        for (i = 0; i < nodes.length; i++) nodes[i].classList.remove('is-span-resize');
+    }
+
+    function paintSpanResizePreview(fromIso, toIso) {
+        clearSpanResizePreview();
+        var from = parseIsoDate(fromIso);
+        var to = parseIsoDate(toIso);
+        if (!from || !to) return;
+        if (dayNumber(from) > dayNumber(to)) {
+            var swap = from;
+            from = to;
+            to = swap;
+        }
+        var cursor = new Date(from.getTime());
+        while (dayNumber(cursor) <= dayNumber(to)) {
+            var cell = document.querySelector('.asset-tree-day[data-day="' + isoDate(cursor) + '"]');
+            if (cell) cell.classList.add('is-span-resize');
+            cursor = shiftDays(cursor, 1);
+        }
+    }
+
+    function applySpanResize(plan, span, newStart, newEnd) {
+        if (!plan || !newStart || !newEnd) return;
+        var startDay = parseIsoDate(newStart);
+        var endDay = parseIsoDate(newEnd);
+        if (!startDay || !endDay) return;
+        if (dayNumber(endDay) < dayNumber(startDay)) {
+            var swapIso = newStart;
+            newStart = newEnd;
+            newEnd = swapIso;
+            startDay = parseIsoDate(newStart);
+            endDay = parseIsoDate(newEnd);
+        }
+        var extra = dayNumber(endDay) - dayNumber(startDay);
+        if (extra > 365) {
+            endDay = shiftDays(startDay, 365);
+            newEnd = isoDate(endDay);
+            extra = 365;
+        }
+        if (!plan.everyUnit || plan.everyUnit === 'once') {
+            savePlan(plan, {
+                lastDone: newStart,
+                endsOn: extra > 0 ? newEnd : ''
+            });
+            return;
+        }
+        var first = firstShownDate(plan);
+        var patch = {
+            endsOn: first && extra > 0 ? isoDate(shiftDays(first, extra)) : ''
+        };
+        if (newStart !== span.start) {
+            var clock = occurrenceClock(plan, span.source || span.start);
+            patch.moves = occurrenceMoves(plan, seriesSource(plan, span.source || span.start), newStart, clock.start, clock.end);
+        }
+        savePlan(plan, patch);
+    }
+
+    function beginSpanResize(plan, span, edge, event) {
+        if (!state.canEdit || event.button !== 0) return;
+        var startX = event.clientX;
+        var startY = event.clientY;
+        var dragging = false;
+        var previewStart = span.start;
+        var previewEnd = span.end;
+        document.body.classList.add('asset-tree-span-resizing');
+        paintSpanResizePreview(previewStart, previewEnd);
+        function move(ev) {
+            if (!dragging && Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < 4) return;
+            dragging = true;
+            var next = dropTargetAt(ev.clientX, ev.clientY);
+            if (!next || !next.day) return;
+            if (edge === 'end') {
+                previewStart = span.start;
+                previewEnd = dayNumber(parseIsoDate(next.day)) < dayNumber(parseIsoDate(span.start)) ? span.start : next.day;
+            } else {
+                previewEnd = span.end;
+                previewStart = dayNumber(parseIsoDate(next.day)) > dayNumber(parseIsoDate(span.end)) ? span.end : next.day;
+            }
+            paintSpanResizePreview(previewStart, previewEnd);
+        }
+        function up() {
+            document.removeEventListener('mousemove', move);
+            document.removeEventListener('mouseup', up);
+            document.body.classList.remove('asset-tree-span-resizing');
+            clearSpanResizePreview();
+            if (!dragging) return;
+            state.scheduleSuppressClick = true;
+            function eatClick(clickEvent) {
+                clickEvent.preventDefault();
+                clickEvent.stopPropagation();
+                state.scheduleSuppressClick = false;
+                document.removeEventListener('click', eatClick, true);
+            }
+            document.addEventListener('click', eatClick, true);
+            setTimeout(function () { document.removeEventListener('click', eatClick, true); }, 0);
+            if (previewStart === span.start && previewEnd === span.end) return;
+            applySpanResize(plan, span, previewStart, previewEnd);
+        }
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', up);
     }
 
     function dayNumberButton(iso, day) {
@@ -20070,6 +20537,7 @@
             note: patch.note != null ? patch.note : (plan.note || ''),
             startTime: patch.startTime != null ? patch.startTime : (plan.startTime || ''),
             endTime: patch.endTime != null ? patch.endTime : (plan.endTime || ''),
+            endsOn: patch.endsOn != null ? patch.endsOn : (plan.endsOn || ''),
             notify: patch.notify != null ? patch.notify === true : plan.notify === true,
             moves: patch.moves != null ? patch.moves : (plan.moves || '')
         };
@@ -20110,6 +20578,7 @@
             if (patch.note != null) row.note = patch.note;
             if (patch.startTime != null) row.startTime = patch.startTime;
             if (patch.endTime != null) row.endTime = patch.endTime;
+            if (patch.endsOn != null) row.endsOn = patch.endsOn;
         }
     }
 
@@ -20151,7 +20620,11 @@
         if (day === fromIso && start === (current.start || '') && end === (current.end || '')) return;
         if (!plan.everyUnit || plan.everyUnit === 'once') {
             var patch = {};
-            if (day && day !== fromIso) patch.lastDone = day;
+            if (day && day !== fromIso) {
+                patch.lastDone = day;
+                var extra = planSpanExtra(plan);
+                patch.endsOn = extra > 0 ? isoDate(shiftDays(parseIsoDate(day), extra)) : '';
+            }
             if (timed) {
                 patch.startTime = start;
                 patch.endTime = end;
@@ -20382,11 +20855,18 @@
                 kind.value = draft.kind;
                 var date = document.createElement('input');
                 date.type = 'date';
+                var until = document.createElement('input');
+                until.type = 'date';
                 var repeating = !!(plan.everyUnit && plan.everyUnit !== 'once');
                 var shownDay = String(when).slice(0, 10);
                 var shownClock = occurrenceClock(plan, shownDay);
                 date.value = String(repeating ? shownDay : (plan.lastDone || shownDay)).slice(0, 10);
+                until.value = occurrenceEndIso(date.value, plan);
                 date.setAttribute('aria-label', repeating ? t('schedulesWhen') : t('schedulesFirst'));
+                until.setAttribute('aria-label', t('schedulesUntil'));
+                date.addEventListener('change', function () {
+                    if (!until.value || until.value < date.value) until.value = date.value;
+                });
                 var every = document.createElement('input');
                 every.type = 'number';
                 every.min = '1';
@@ -20415,6 +20895,7 @@
                 syncEvery();
                 var firstRow = el('div', 'asset-tree-time-row');
                 firstRow.appendChild(date);
+                firstRow.appendChild(until);
                 firstRow.appendChild(every);
                 firstRow.appendChild(repeat);
                 var person = document.createElement('input');
@@ -20492,8 +20973,11 @@
                 dialog.appendChild(hits);
                 dialog.appendChild(planField(t('schedulesWhat'), note));
             } else {
-                var meta = formatFieldDate(when);
-                var readClock = occurrenceClock(plan, String(when).slice(0, 10));
+                var readDay = String(when).slice(0, 10);
+                var meta = formatFieldDate(readDay);
+                var readEnd = occurrenceEndIso(readDay, plan);
+                if (readEnd && readEnd !== readDay) meta += ' – ' + formatFieldDate(readEnd);
+                var readClock = occurrenceClock(plan, readDay);
                 if (readClock.start) meta += ' · ' + readClock.start + (readClock.end ? '–' + readClock.end : '');
                 if (plan.assigneeName) meta += ' · ' + plan.assigneeName;
                 var readKey = issueOnDay(plan, seriesSource(plan, iso));
@@ -20513,6 +20997,10 @@
                         notify(t('schedulesNeedDate'));
                         return;
                     }
+                    if (until.value && until.value < date.value) {
+                        notify(t('schedulesNeedUntil'));
+                        return;
+                    }
                     var unit = repeat.value || plan.everyUnit || 'once';
                     var count = unit === 'once' ? 1 : (parseInt(every.value, 10) || 0);
                     if (count < 1) {
@@ -20521,6 +21009,11 @@
                     }
                     var start = ranged.checked ? (clock.start() || '09:00') : '';
                     var end = start ? (clock.end() || addMinutes(start, 60)) : '';
+                    var untilDay = until.value || date.value;
+                    var spanExtra = 0;
+                    var untilParsed = parseIsoDate(untilDay);
+                    var dateParsed = parseIsoDate(date.value);
+                    if (untilParsed && dateParsed) spanExtra = Math.max(0, dayNumber(untilParsed) - dayNumber(dateParsed));
                     var patch = {
                         name: title,
                         kind: kind.value || plan.kind,
@@ -20531,14 +21024,19 @@
                     };
                     if (!repeating || unit === 'once') {
                         patch.lastDone = scheduleAnchor(date.value, count, unit);
+                        patch.endsOn = spanExtra > 0 ? untilDay : '';
                         patch.moves = '';
                         patch.startTime = start;
                         patch.endTime = end;
                     } else if (String(count) !== String(plan.everyCount || 1) || unit !== (plan.everyUnit || 'once')) {
-                        patch.lastDone = scheduleAnchor(plan.nextDue || plan.lastDone || shownDay, count, unit);
+                        var seriesStart = plan.nextDue || plan.lastDone || shownDay;
+                        patch.lastDone = scheduleAnchor(seriesStart, count, unit);
+                        patch.endsOn = spanExtra > 0 ? isoDate(shiftDays(parseIsoDate(seriesStart), spanExtra)) : '';
                         patch.moves = '';
                     } else {
                         patch.moves = occurrenceMoves(plan, seriesSource(plan, shownDay), date.value, start, end);
+                        var first = firstShownDate(plan);
+                        patch.endsOn = first && spanExtra > 0 ? isoDate(shiftDays(first, spanExtra)) : '';
                     }
                     savePlan(plan, patch, function (ok) { if (ok) closeModal(); });
                 }));
@@ -20614,6 +21112,14 @@
             var first = document.createElement('input');
             first.type = 'date';
             first.value = draft.first;
+            first.setAttribute('aria-label', t('schedulesFirst'));
+            var until = document.createElement('input');
+            until.type = 'date';
+            until.value = draft.first;
+            until.setAttribute('aria-label', t('schedulesUntil'));
+            first.addEventListener('change', function () {
+                if (!until.value || until.value < first.value) until.value = first.value;
+            });
             var allDay = document.createElement('input');
             allDay.type = 'radio';
             allDay.name = 'asset-tree-when';
@@ -20755,9 +21261,10 @@
             dialog.appendChild(planField(t('schedulesKind'), kind));
             dialog.appendChild(planField(t('name'), name));
             var when = el('div', 'asset-tree-plan-field');
-            when.appendChild(el('span', null, t('schedulesFirst')));
+            when.appendChild(el('span', null, t('schedulesFirst') + ' – ' + t('schedulesUntil')));
             var whenRow = el('div', 'asset-tree-time-row');
             whenRow.appendChild(first);
+            whenRow.appendChild(until);
             whenRow.appendChild(everyCount);
             whenRow.appendChild(repeat);
             when.appendChild(whenRow);
@@ -20792,6 +21299,10 @@
                     notify(t('schedulesNeedDate'));
                     return;
                 }
+                if (until.value && until.value < first.value) {
+                    notify(t('schedulesNeedUntil'));
+                    return;
+                }
                 var ids = [];
                 Object.keys(draft.assetIds).forEach(function (id) {
                     if (draft.assetIds[id]) ids.push(parseInt(id, 10));
@@ -20808,6 +21319,7 @@
                     name: name.value.trim(),
                     kind: kind.value,
                     lastDone: first.value,
+                    endsOn: until.value && until.value !== first.value ? until.value : '',
                     everyCount: repeatCount,
                     everyUnit: repeatUnit,
                     note: note.value,
@@ -25189,8 +25701,8 @@
         var rect = menu.getBoundingClientRect();
         var left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
         var top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
-        menu.style.left = left + 'px';
-        menu.style.top = top + 'px';
+        menu.style.left = layoutPx(left) + 'px';
+        menu.style.top = layoutPx(top) + 'px';
     }
 
     function persistFurniture(list, quiet) {
@@ -25596,7 +26108,7 @@
                 return;
             }
             var top = panel.getBoundingClientRect().top;
-            panel.style.height = Math.max(420, Math.round(window.innerHeight - top - 20)) + 'px';
+            panel.style.height = Math.max(420, Math.round(layoutPx(window.innerHeight - top - 20))) + 'px';
         }
         if (!panel.parentNode) return;
         apply();
@@ -27688,8 +28200,8 @@
                     ghost.appendChild(furnitureThumb(tpl));
                     document.body.appendChild(ghost);
                 }
-                ghost.style.left = (ev.clientX + 12) + 'px';
-                ghost.style.top = (ev.clientY + 12) + 'px';
+                ghost.style.left = layoutPx(ev.clientX + 12) + 'px';
+                ghost.style.top = layoutPx(ev.clientY + 12) + 'px';
             }
             function up(ev) {
                 window.removeEventListener('mousemove', move);
@@ -32720,32 +33232,169 @@
     function portalTargets() {
         var rows = [];
         var seen = {};
-        function add(value, label) {
-            if (!value || seen[value]) return;
-            seen[value] = true;
-            rows.push({ value: value, label: label });
+        function add(row) {
+            if (!row || !row.value || seen[row.value]) return;
+            seen[row.value] = true;
+            rows.push(row);
         }
-        function walk(place) {
-            add(String(place.id), assetPath(place));
+        function walk(place, depth) {
+            var placeLabel = assetPath(place);
+            add({
+                value: String(place.id),
+                label: placeLabel,
+                name: place.name || placeLabel,
+                kind: 'place',
+                depth: depth || 0
+            });
             var typePath = {};
             placeSlots(place.id).forEach(function (slot) {
                 var type = typeByKey(slot.typeKey);
                 if (!type) return;
-                var above = slot.parentKey ? typePath[slot.parentKey] : assetPath(place);
-                var label = (above || assetPath(place)) + ' / ' + (type.label || type.typeKey);
+                var above = slot.parentKey ? typePath[slot.parentKey] : placeLabel;
+                var label = (above || placeLabel) + ' / ' + (type.label || type.typeKey);
                 typePath[slot.typeKey] = label;
-                add(portalTargetValue(place.id, slot.typeKey), label);
+                add({
+                    value: portalTargetValue(place.id, slot.typeKey),
+                    label: label,
+                    name: type.label || type.typeKey,
+                    kind: 'type',
+                    depth: (depth || 0) + 1
+                });
                 equipmentIn(place.id, slot.typeKey).forEach(function (asset) {
-                    add(String(asset.id), label + ' / ' + (asset.name || ''));
+                    add({
+                        value: String(asset.id),
+                        label: label + ' / ' + (asset.name || ''),
+                        name: asset.name || asset.objectKey || String(asset.id),
+                        kind: 'equipment',
+                        depth: (depth || 0) + 2
+                    });
                 });
             });
-            treeChildren(place.id).forEach(walk);
+            treeChildren(place.id).forEach(function (child) {
+                walk(child, (depth || 0) + 1);
+            });
         }
-        treeChildren(null).forEach(walk);
+        treeChildren(null).forEach(function (place) {
+            walk(place, 0);
+        });
         childrenOf(null).forEach(function (asset) {
-            if (!isFolder(asset)) add(String(asset.id), assetPath(asset));
+            if (isFolder(asset)) return;
+            add({
+                value: String(asset.id),
+                label: assetPath(asset),
+                name: asset.name || asset.objectKey || String(asset.id),
+                kind: 'equipment',
+                depth: 0
+            });
         });
         return rows;
+    }
+
+    function portalTargetShowEquipment() {
+        if (state.portalTargetShowEquipment == null) {
+            try {
+                state.portalTargetShowEquipment = localStorage.getItem('asset-tree.portalTargetShowEquipment') === '1';
+            } catch (error) {
+                state.portalTargetShowEquipment = false;
+            }
+        }
+        return !!state.portalTargetShowEquipment;
+    }
+
+    function setPortalTargetShowEquipment(on) {
+        state.portalTargetShowEquipment = !!on;
+        try {
+            localStorage.setItem('asset-tree.portalTargetShowEquipment', on ? '1' : '0');
+        } catch (error) {
+            /* ignore */
+        }
+    }
+
+    function portalTargetLabelOf(value) {
+        var rows = portalTargets();
+        var i;
+        for (i = 0; i < rows.length; i++) {
+            if (rows[i].value === value) return rows[i].label;
+        }
+        return value || '—';
+    }
+
+    function portalTargetPicker(draft) {
+        var wrap = el('div', 'asset-tree-portal-target-pick');
+        var tools = el('div', 'asset-tree-portal-target-tools');
+        var search = el('input', 'asset-tree-schema-search');
+        search.type = 'search';
+        search.placeholder = t('portalTargetSearch');
+        search.setAttribute('aria-label', t('portalTargetSearch'));
+        search.value = state.portalTargetQuery || '';
+        var showBox = el('label', 'asset-tree-check asset-tree-portal-target-equip');
+        var showEq = document.createElement('input');
+        showEq.type = 'checkbox';
+        showEq.checked = portalTargetShowEquipment();
+        showBox.appendChild(showEq);
+        showBox.appendChild(document.createTextNode(t('portalTargetShowEquipment')));
+        tipOn(showBox, t('portalTargetShowEquipmentHint'));
+        tools.appendChild(search);
+        tools.appendChild(showBox);
+        wrap.appendChild(tools);
+        var chosen = el('div', 'asset-tree-portal-target-chosen');
+        wrap.appendChild(chosen);
+        var list = el('div', 'asset-tree-portal-target-list');
+        wrap.appendChild(list);
+        var empty = el('p', 'asset-tree-hint', t('schemaNoMatch'));
+        empty.hidden = true;
+        wrap.appendChild(empty);
+
+        function paintChosen() {
+            chosen.innerHTML = '';
+            if (!draft.assetId) {
+                chosen.appendChild(el('span', 'asset-tree-portal-target-empty', '—'));
+                return;
+            }
+            chosen.appendChild(el('strong', null, portalTargetLabelOf(draft.assetId)));
+            chosen.appendChild(button('×', 'asset-tree-btn slim', function () {
+                draft.assetId = '';
+                paint();
+            }));
+        }
+
+        function paint() {
+            paintChosen();
+            list.innerHTML = '';
+            var needle = String(search.value || '').trim().toLowerCase();
+            state.portalTargetQuery = search.value || '';
+            var showEquipment = showEq.checked;
+            var shown = 0;
+            portalTargets().forEach(function (row) {
+                if ((row.kind === 'equipment' || row.kind === 'type') && !showEquipment && row.value !== draft.assetId) return;
+                var hay = ((row.name || '') + ' ' + (row.label || '')).toLowerCase();
+                if (needle && hay.indexOf(needle) < 0) return;
+                var hit = document.createElement('button');
+                hit.type = 'button';
+                hit.className = 'asset-tree-user-hit asset-tree-portal-target-hit is-' + row.kind
+                    + (row.value === draft.assetId ? ' is-on' : '');
+                hit.style.paddingLeft = (10 + Math.min(row.depth || 0, 8) * 14) + 'px';
+                hit.appendChild(el('strong', null, row.name || row.label));
+                if (row.label && row.label !== row.name) {
+                    hit.appendChild(el('span', null, row.label));
+                }
+                hit.addEventListener('click', function () {
+                    draft.assetId = row.value;
+                    paint();
+                });
+                list.appendChild(hit);
+                shown++;
+            });
+            empty.hidden = shown > 0;
+        }
+
+        search.addEventListener('input', paint);
+        showEq.addEventListener('change', function () {
+            setPortalTargetShowEquipment(showEq.checked);
+            paint();
+        });
+        paint();
+        return wrap;
     }
 
     /** Nearest place of a portal rule target (place, type-on-place, or object). */
@@ -33650,18 +34299,7 @@
         }
         paintConditions();
 
-        var target = el('select', 'asset-tree-text');
-        target.setAttribute('aria-label', t('portalThen'));
-        var emptyOption = el('option', null, '—');
-        emptyOption.value = '';
-        target.appendChild(emptyOption);
-        portalTargets().forEach(function (row) {
-            var option = el('option', null, row.label);
-            option.value = row.value;
-            target.appendChild(option);
-        });
-        target.value = draft.assetId || '';
-        target.addEventListener('change', function () { draft.assetId = target.value; });
+        var targetPick = portalTargetPicker(draft);
 
         var form = el('form', 'asset-tree-portal-add');
         form.appendChild(el('h4', 'asset-tree-portal-form-title', editing ? t('portalEditRule') : t('portalNewRule')));
@@ -33673,7 +34311,7 @@
             paintConditions();
         }));
         form.appendChild(el('p', 'asset-tree-portal-lead', t('portalThen')));
-        form.appendChild(target);
+        form.appendChild(targetPick);
         form.appendChild(error);
         var submit = button(editing ? t('portalSaveRule') : t('portalAddRule'), 'asset-tree-btn primary', function () {
             var cleaned = [];
@@ -33682,12 +34320,12 @@
                 var optionName = condition.option.replace(/^\s+|\s+$/g, '');
                 if (fieldName && optionName) cleaned.push({ field: fieldName, option: optionName });
             });
-            if (!cleaned.length || !target.value) {
+            if (!cleaned.length || !draft.assetId) {
                 error.hidden = false;
                 error.textContent = t('portalConditionRequired');
                 return;
             }
-            var picked = parsePortalTarget(target.value);
+            var picked = parsePortalTarget(draft.assetId);
             var body = { assetId: picked.assetId, typeKey: picked.typeKey, conditions: cleaned };
             var editingId = draft.id;
             var method = editingId ? 'PUT' : 'POST';

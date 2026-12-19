@@ -8,6 +8,7 @@ public class ServicePlanDto {
     private int id;
     private String name;
     private String lastDone;
+    private String endsOn;
     private int everyCount;
     private String everyUnit;
     private String statusKey;
@@ -47,6 +48,14 @@ public class ServicePlanDto {
 
     public void setLastDone(String lastDone) {
         this.lastDone = lastDone;
+    }
+
+    public String getEndsOn() {
+        return endsOn;
+    }
+
+    public void setEndsOn(String endsOn) {
+        this.endsOn = endsOn;
     }
 
     public int getEveryCount() {

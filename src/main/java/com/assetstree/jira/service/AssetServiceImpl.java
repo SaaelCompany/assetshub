@@ -20,6 +20,8 @@ import com.atlassian.jira.bc.issue.search.SearchService;
 import com.atlassian.jira.issue.search.SearchException;
 import com.atlassian.jira.issue.search.SearchResults;
 import com.atlassian.jira.web.bean.PagerFilter;
+import com.atlassian.jira.event.issue.IssueEvent;
+import com.atlassian.jira.event.type.EventType;
 import com.atlassian.jira.issue.Issue;
 import com.atlassian.jira.issue.IssueInputParameters;
 import com.atlassian.jira.issue.IssueManager;
@@ -63,6 +65,7 @@ import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import com.assetstree.jira.PluginInfo;
 import com.assetstree.jira.event.AssetChangedEvent;
+import com.assetstree.jira.event.IssueLinkedEvent;
 import com.assetstree.jira.event.ScheduleDueEvent;
 import com.assetstree.jira.ao.AssetActivityEntity;
 import com.assetstree.jira.ao.AssetAttributeEntity;
@@ -280,6 +283,7 @@ import com.assetstree.jira.model.ReportBoardDraft;
 import com.assetstree.jira.model.ReportBoards;
 import com.assetstree.jira.model.SavedReportDraft;
 import com.assetstree.jira.model.ScheduleAnchor;
+import com.assetstree.jira.model.ScheduleSpan;
 import com.assetstree.jira.model.ScheduleOccurrences;
 import com.assetstree.jira.model.ScheduleDraft;
 import com.assetstree.jira.model.ServiceDue;
@@ -2268,6 +2272,7 @@ public class AssetServiceImpl implements AssetService {
             });
             if (Boolean.TRUE.equals(created)) {
                 applyRequestFlow(user, assetId, issue);
+                replayIssueStatus(issue);
             }
             return created != null;
         } catch (AssetException ex) {
@@ -4765,6 +4770,52 @@ public class AssetServiceImpl implements AssetService {
         }
     }
 
+    /**
+     * Attaching equipment does not change the request status, so the status rule
+     * would otherwise miss it. Publish the request as an issue event Automation
+     * already delivers to «Статус заявки изменился», marked so the trigger
+     * treats the current status as the one the rule is waiting for.
+     */
+    private void replayIssueStatus(Issue issue) {
+        if (issue == null || issue.getId() == null) {
+            return;
+        }
+        try {
+            Issue loaded = issueManager().getIssueObject(issue.getId());
+            if (loaded != null) {
+                issue = loaded;
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Request {} was not reloaded before the status rule", issue.getKey(), ex);
+        }
+        if (issue.getProjectId() == null || issue.getStatus() == null) {
+            return;
+        }
+        Status status = issue.getStatus();
+        String statusId = status.getId() == null ? "" : status.getId().trim();
+        if (statusId.isEmpty()) {
+            return;
+        }
+        try {
+            EventPublisher events = ComponentAccessor.getComponent(EventPublisher.class);
+            if (events == null) {
+                return;
+            }
+            Map<String, Object> params = new HashMap<String, Object>();
+            params.put(IssueLinkedEvent.REPLAY, Boolean.TRUE);
+            ApplicationUser actor = null;
+            try {
+                JiraAuthenticationContext auth = authenticationContext();
+                actor = auth == null ? null : auth.getLoggedInUser();
+            } catch (RuntimeException ignored) {
+                actor = null;
+            }
+            events.publish(new IssueEvent(issue, params, actor, EventType.ISSUE_UPDATED_ID, false));
+        } catch (RuntimeException ex) {
+            log.warn("Request status was not replayed after linking equipment to {}", issue.getKey(), ex);
+        }
+    }
+
     @Override
     public AssetDto linkAssetToIssue(ApplicationUser user, long issueId, int assetId) {
         Issue issue = issueManager().getIssueObject(Long.valueOf(issueId));
@@ -5267,8 +5318,11 @@ public class AssetServiceImpl implements AssetService {
             return shown;
         }
         AssetDto dto = chosenAsset(row.getID());
-        dto.setLocation(placeOf(row, new HashMap<Integer, AssetEntity>()));
-        dto.setAttributes(new ArrayList<AttributeDto>());
+        AssetEntity[] rows = assetsIn(row.getProjectKey());
+        Map<Integer, AssetEntity> index = indexAssets(rows);
+        dto.setLocation(placeOf(row, index));
+        dto.setAttributes(attributeDtos(indexTypes(typeDtos(row.getProjectKey(), rows)).get(row.getTypeKey()), attributesFor(row.getID())));
+        dto.setPickLines(issuePickLines(row, attributesFor(row.getID()), indexTypes(typeDtos(row.getProjectKey(), rows)), index));
         shown.add(dto);
         return shown;
     }
@@ -5422,6 +5476,7 @@ public class AssetServiceImpl implements AssetService {
                     int nested = nestedCount == null ? 0 : nestedCount.intValue();
                     ReportPlaceDto place = new ReportPlaceDto();
                     place.setId(row.getID());
+                    place.setParentId(row.getParentId());
                     place.setName(row.getName());
                     AssetTypeDto type = typeIndex.get(row.getTypeKey());
                     place.setTypeLabel(type == null ? row.getTypeKey() : type.getLabel());
@@ -7169,6 +7224,7 @@ public class AssetServiceImpl implements AssetService {
         }
         final long issueId = issue.getId().longValue();
         insertIssueLink(user, assetId, issueId, requireWrite);
+        replayIssueStatus(issue);
         try {
             return toIssue(issue);
         } catch (RuntimeException ex) {
@@ -7255,7 +7311,13 @@ public class AssetServiceImpl implements AssetService {
                     String projectKey = entity.getProjectKey();
                     Map<Integer, List<AssetAttributeEntity>> attributes = attributesByProject.get(projectKey);
                     List<AssetAttributeEntity> stored = attributes == null ? null : attributes.get(Integer.valueOf(entity.getID()));
-                    assets.add(toDto(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey), false));
+                    AssetDto linked = toDto(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey), false);
+                    linked.setStatusLabel(statusName(entity.getProjectKey(), linked.getStatus()));
+                    ProjectStatusEntity statusRow = findStatus(entity.getProjectKey(), linked.getStatus());
+                    String category = statusRow == null || statusRow.getCategory() == null ? "" : statusRow.getCategory().trim();
+                    linked.setStatusCategory(category.isEmpty() ? portalCategory(linked.getStatus()) : category);
+                    linked.setPickLines(issuePickLines(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey)));
+                    assets.add(linked);
                 }
                 Collections.sort(assets, new Comparator<AssetDto>() {
                     @Override
@@ -7266,6 +7328,32 @@ public class AssetServiceImpl implements AssetService {
                 return assets;
             }
         });
+    }
+
+    /** Same field lines as the card on the request form, from this project's portal settings. */
+    private List<PortalMineDto.Line> issuePickLines(AssetEntity asset, List<AssetAttributeEntity> attributes,
+                                                    Map<String, AssetTypeDto> types, Map<Integer, AssetEntity> index) {
+        if (asset == null) {
+            return new ArrayList<PortalMineDto.Line>();
+        }
+        String projectKey = asset.getProjectKey();
+        ProjectViewEntity view = viewRow(projectKey);
+        ModuleSetupDto setup = ModuleSetup.read(view == null ? "" : view.getOptionList());
+        List<String> columns = ModuleSetup.portalColumnList(setup.getPortalColumns());
+        if (setup.getPortalColumns() == null || setup.getPortalColumns().isEmpty()
+                || "*".equals(setup.getPortalColumns().trim())) {
+            columns = ModuleSetup.pickColumnList(setup.getPortalPickColumns());
+        }
+        List<String> cardColumns = new ArrayList<String>();
+        for (String column : columns) {
+            if ("custodian".equals(column) || "issued".equals(column)) {
+                continue;
+            }
+            cardColumns.add(column);
+        }
+        AssetTypeDto type = types == null ? null : types.get(asset.getTypeKey());
+        List<PortalMineDto.Line> lines = portalCard(asset, attributes, type, index, cardColumns, "", projectKey, false).getLines();
+        return lines == null ? new ArrayList<PortalMineDto.Line>() : lines;
     }
 
     private List<EquipmentSheet.Sheet> equipmentSheets(ImportDraft draft) {
@@ -9024,7 +9112,7 @@ public class AssetServiceImpl implements AssetService {
         }
         boolean creating = match == null;
         if (creating && count >= MAX_PLANS) {
-            throw new AssetException(400, "asset-tree.error.service.limit");
+            throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
         }
         ServicePlanEntity row = creating
                 ? ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", asset.getID()))
@@ -9710,6 +9798,7 @@ public class AssetServiceImpl implements AssetService {
                 return null;
             }
             String chartKind = preferred == null || preferred.trim().isEmpty() ? view.getChart() : preferred;
+            boolean timed = view.getFigure() != null && !view.getFigure().trim().isEmpty();
             List<PortalMineDto.Slice> slices = new ArrayList<PortalMineDto.Slice>();
             int total = 0;
             int other = 0;
@@ -9734,6 +9823,7 @@ public class AssetServiceImpl implements AssetService {
                 String label = row.getLabel() == null ? "" : row.getLabel().trim();
                 slice.setLabel(label.isEmpty() ? String.valueOf(count) : label);
                 slice.setCount(count);
+                slice.setText(portalSliceText(row, count, timed));
                 String color = row.getColor();
                 if (color == null || !color.matches("#[0-9A-Fa-f]{6}")) {
                     color = PORTAL_CHART_COLORS[index % PORTAL_CHART_COLORS.length];
@@ -9746,6 +9836,9 @@ public class AssetServiceImpl implements AssetService {
                 PortalMineDto.Slice rest = new PortalMineDto.Slice();
                 rest.setLabel(i18n().getText("asset-tree.ui.portalShowcaseMore"));
                 rest.setCount(other);
+                if (timed) {
+                    rest.setText(idleText(other * 60000L));
+                }
                 rest.setColor("#6B778C");
                 slices.add(rest);
             }
@@ -9756,12 +9849,26 @@ public class AssetServiceImpl implements AssetService {
             chart.setTitle(view.getTitle() == null ? "" : view.getTitle());
             chart.setKind(ChartLayout.ring(chartKind, slices.size()) ? "donut" : "bars");
             chart.setTotal(total);
+            if (timed) {
+                chart.setTotalText(view.getFigure().trim());
+            }
             chart.setRows(slices);
             return chart;
         } catch (RuntimeException ex) {
             log.debug("Portal chart {} was skipped", reportKey, ex);
             return null;
         }
+    }
+
+    private String portalSliceText(ReportBucketDto row, int count, boolean timed) {
+        String text = row.getText() == null ? "" : row.getText().trim();
+        if (!text.isEmpty()) {
+            return text;
+        }
+        if (timed && count > 0) {
+            return idleText(count * 60000L);
+        }
+        return "";
     }
 
     private PortalMineDto.Card portalCard(AssetEntity row, List<AssetAttributeEntity> attributes, AssetTypeDto type,
@@ -13177,7 +13284,8 @@ public class AssetServiceImpl implements AssetService {
         return children;
     }
 
-    private static final int MAX_PLANS = 12;
+    /** Max service plans on one asset, and unbound calendar events per project. */
+    private static final int MAX_PLANS = 200;
 
     @Override
     public ServicePlanDto createPlan(ApplicationUser user, final int assetId, final ServicePlanDraft draft) {
@@ -13195,7 +13303,7 @@ public class AssetServiceImpl implements AssetService {
                     throw new AssetException(400, "asset-tree.error.module.off");
                 }
                 if (plansOf(assetId).size() >= MAX_PLANS) {
-                    throw new AssetException(400, "asset-tree.error.service.limit");
+                    throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
                 }
                 ServicePlanEntity row = ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", assetId));
                 fillPlan(row, asset, draft, true);
@@ -14031,6 +14139,13 @@ public class AssetServiceImpl implements AssetService {
         if (draft.getEndTime() != null || creating) {
             row.setEndTime(clock(draft.getEndTime()));
         }
+        if (draft.getEndsOn() != null || creating) {
+            row.setEndsOn(ScheduleSpan.alignedEndsOn(row.getLastDone(), draft.getEndsOn(),
+                    row.getEveryCount(), row.getEveryUnit()));
+        } else if (draft.getLastDone() != null && row.getEndsOn() != null && !row.getEndsOn().trim().isEmpty()) {
+            row.setEndsOn(ScheduleSpan.alignedEndsOn(row.getLastDone(), row.getEndsOn(),
+                    row.getEveryCount(), row.getEveryUnit()));
+        }
         if (draft.getMoves() != null || creating) {
             row.setMoves(ServiceDue.keepDone(cleanMoves(draft.getMoves()), row.getMoves()));
         }
@@ -14267,6 +14382,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setId(row.getID());
         dto.setName(row.getName() == null ? "" : row.getName());
         dto.setLastDone(row.getLastDone() == null ? "" : row.getLastDone());
+        dto.setEndsOn(row.getEndsOn() == null ? "" : row.getEndsOn());
         dto.setEveryCount(row.getEveryCount());
         dto.setEveryUnit(row.getEveryUnit() == null ? "" : row.getEveryUnit());
         dto.setStatusKey(row.getStatusKey() == null ? "" : row.getStatusKey());
@@ -14379,8 +14495,8 @@ public class AssetServiceImpl implements AssetService {
                 if (unbound) {
                     ServicePlanEntity[] loose = ao().find(ServicePlanEntity.class,
                             Query.select().where("ASSET_ID = ? AND PROJECT_KEY = ?", Integer.valueOf(0), project.getKey()));
-                    if (loose != null && loose.length >= 40) {
-                        throw new AssetException(400, "asset-tree.error.service.limit");
+                    if (loose != null && loose.length >= MAX_PLANS) {
+                        throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
                     }
                     ServicePlanDraft plan = scheduleDraft(draft, name, kind, assignee);
                     ServicePlanEntity row = ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", Integer.valueOf(0)));
@@ -14401,7 +14517,7 @@ public class AssetServiceImpl implements AssetService {
                         throw new AssetException(400, "asset-tree.error.service");
                     }
                     if (plansOf(asset.getID()).size() >= MAX_PLANS) {
-                        throw new AssetException(400, "asset-tree.error.service.limit");
+                        throw new AssetException(400, "asset-tree.error.service.limit", Integer.valueOf(MAX_PLANS));
                     }
                     ServicePlanDraft plan = scheduleDraft(draft, name, kind, assignee);
                     ServicePlanEntity row = ao().create(ServicePlanEntity.class, new DBParam("ASSET_ID", asset.getID()));
@@ -14427,6 +14543,7 @@ public class AssetServiceImpl implements AssetService {
         plan.setAssigneeKey(assignee);
         plan.setLastDone(ScheduleAnchor.before(draft.getLastDone(),
                 draft.getEveryCount() == null ? 0 : draft.getEveryCount().intValue(), draft.getEveryUnit()));
+        plan.setEndsOn(draft.getEndsOn());
         plan.setEveryCount(draft.getEveryCount());
         plan.setEveryUnit(draft.getEveryUnit());
         plan.setStatusKey(draft.getStatusKey() == null ? "" : draft.getStatusKey());
@@ -14523,6 +14640,7 @@ public class AssetServiceImpl implements AssetService {
         row.setAssigneeKey(source.getAssigneeKey());
         row.setAssigneeName(source.getAssigneeName());
         row.setLastDone(source.getLastDone());
+        row.setEndsOn(source.getEndsOn());
         row.setEveryCount(source.getEveryCount());
         row.setEveryUnit(source.getEveryUnit());
         row.setNextDue(source.getNextDue());

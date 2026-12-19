@@ -1,4 +1,12 @@
 (function (global) {
+    function uiScale() {
+        return global.assetTreeUiScale ? global.assetTreeUiScale() : 1;
+    }
+
+    function layoutPx(viewPx) {
+        return viewPx / uiScale();
+    }
+
     function nid(prefix) {
         nid.n = (nid.n || 0) + 1;
         return prefix + '-' + Date.now().toString(36) + '-' + nid.n;
@@ -927,8 +935,8 @@
                 if (!drag) return;
                 var maxX = Math.max(8, (windows.clientWidth || 400) - 80);
                 var maxY = Math.max(8, (windows.clientHeight || 400) - 32);
-                node.style.left = Math.min(maxX, Math.max(0, drag.left + event.clientX - drag.x)) + 'px';
-                node.style.top = Math.min(maxY, Math.max(0, drag.top + event.clientY - drag.y)) + 'px';
+                node.style.left = Math.min(maxX, Math.max(0, drag.left + layoutPx(event.clientX - drag.x))) + 'px';
+                node.style.top = Math.min(maxY, Math.max(0, drag.top + layoutPx(event.clientY - drag.y))) + 'px';
             });
             global.addEventListener('mouseup', function () {
                 if (!drag) return;
@@ -976,8 +984,8 @@
         function moveWindowSize(event) {
             if (!windowSizing) return;
             var drag = windowSizing;
-            var dx = event.clientX - drag.x;
-            var dy = event.clientY - drag.y;
+            var dx = layoutPx(event.clientX - drag.x);
+            var dy = layoutPx(event.clientY - drag.y);
             var dir = drag.dir;
             var node = drag.node;
             var host = drag.host;
@@ -1121,8 +1129,8 @@
                 paintWindowMenu();
                 var rect = windowsBtn.getBoundingClientRect();
                 var hostRect = host.getBoundingClientRect();
-                var left = rect.left - hostRect.left;
-                var top = rect.bottom - hostRect.top + 4;
+                var left = layoutPx(rect.left - hostRect.left);
+                var top = layoutPx(rect.bottom - hostRect.top + 4);
                 if (left + 220 > host.clientWidth) left = Math.max(8, host.clientWidth - 220);
                 windowMenu.style.left = Math.max(8, left) + 'px';
                 windowMenu.style.top = Math.max(8, top) + 'px';
@@ -1730,8 +1738,8 @@
 
         function pointer(event) {
             var rect = overC.getBoundingClientRect();
-            var sx = event.clientX - rect.left;
-            var sy = event.clientY - rect.top;
+            var sx = layoutPx(event.clientX - rect.left);
+            var sy = layoutPx(event.clientY - rect.top);
             var from = null;
             if (session.draft && session.draft.points && session.draft.points.length) {
                 from = session.draft.points[session.draft.points.length - 1];
@@ -7084,8 +7092,8 @@
             if (event.button !== 2) hideTemplateMenu();
             host.focus();
             var rect = overC.getBoundingClientRect();
-            var sx = event.clientX - rect.left;
-            var sy = event.clientY - rect.top;
+            var sx = layoutPx(event.clientX - rect.left);
+            var sy = layoutPx(event.clientY - rect.top);
             if (event.button === 2) {
                 drag = { mode: 'rmb', x: event.clientX, y: event.clientY, camX: session.cam.x, camY: session.cam.y };
                 event.preventDefault();
@@ -7295,7 +7303,7 @@
 
         stage.addEventListener('mousemove', function (event) {
             var moveRect = overC.getBoundingClientRect();
-            var raw = worldFrom(event.clientX - moveRect.left, event.clientY - moveRect.top);
+            var raw = worldFrom(layoutPx(event.clientX - moveRect.left), layoutPx(event.clientY - moveRect.top));
             var tracking = drag && (drag.mode === 'move' || drag.mode === 'marquee');
             var aimSymbol = !drag && session.tool === 'symbol' && session.symbolId;
             var pt = (tracking || aimSymbol) ? raw : pointer(event);
@@ -7330,7 +7338,8 @@
                 return;
             }
             if (drag.mode === 'marker' && session.draft && session.draft.points) {
-                var mark = worldFrom(event.clientX - overC.getBoundingClientRect().left, event.clientY - overC.getBoundingClientRect().top);
+                var markRect = overC.getBoundingClientRect();
+                var mark = worldFrom(layoutPx(event.clientX - markRect.left), layoutPx(event.clientY - markRect.top));
                 var lastMark = session.draft.points[session.draft.points.length - 1];
                 if (dist(lastMark.x, lastMark.y, mark.x, mark.y) >= 1.5) {
                     session.draft.points.push({ x: mark.x, y: mark.y });
@@ -7357,8 +7366,8 @@
                 drag.mode = 'pan';
             }
             if (drag.mode === 'pan') {
-                session.cam.x = drag.camX - (event.clientX - drag.x) / session.cam.z;
-                session.cam.y = drag.camY - (event.clientY - drag.y) / session.cam.z;
+                session.cam.x = drag.camX - layoutPx(event.clientX - drag.x) / session.cam.z;
+                session.cam.y = drag.camY - layoutPx(event.clientY - drag.y) / session.cam.z;
                 paint();
                 return;
             }
@@ -7525,7 +7534,7 @@
             }
             if (drag.mode === 'rmb') {
                 var upRect = overC.getBoundingClientRect();
-                var rawUp = worldFrom(event.clientX - upRect.left, event.clientY - upRect.top);
+                var rawUp = worldFrom(layoutPx(event.clientX - upRect.left), layoutPx(event.clientY - upRect.top));
                 var id = hit(rawUp.x, rawUp.y);
                 session.menuUnderlay = !id && pointOnUnderlay(rawUp.x, rawUp.y);
                 if (session.menuUnderlay) session.selection = [];
@@ -7716,8 +7725,8 @@
         function placeMenu(menu, clientX, clientY) {
             host.appendChild(menu);
             var hostRect = host.getBoundingClientRect();
-            var left = clientX - hostRect.left;
-            var top = clientY - hostRect.top;
+            var left = layoutPx(clientX - hostRect.left);
+            var top = layoutPx(clientY - hostRect.top);
             if (left + 220 > host.clientWidth) left = Math.max(8, host.clientWidth - 220);
             if (top + menu.offsetHeight + 8 > host.clientHeight) top = Math.max(8, host.clientHeight - menu.offsetHeight - 8);
             menu.style.left = left + 'px';
@@ -7943,8 +7952,8 @@
         stage.addEventListener('wheel', function (event) {
             event.preventDefault();
             var rect = overC.getBoundingClientRect();
-            var sx = event.clientX - rect.left;
-            var sy = event.clientY - rect.top;
+            var sx = layoutPx(event.clientX - rect.left);
+            var sy = layoutPx(event.clientY - rect.top);
             var before = worldFrom(sx, sy);
             var factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
             session.cam.z = Math.max(0.02, Math.min(20, session.cam.z * factor));

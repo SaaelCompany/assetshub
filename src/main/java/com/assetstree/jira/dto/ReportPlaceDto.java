@@ -6,6 +6,7 @@ import javax.xml.bind.annotation.XmlAccessorType;
 @XmlAccessorType(XmlAccessType.PROPERTY)
 public class ReportPlaceDto {
     private int id;
+    private Integer parentId;
     private String name;
     private String typeLabel;
     private int equipment;
@@ -16,6 +17,14 @@ public class ReportPlaceDto {
 
     public void setId(int id) {
         this.id = id;
+    }
+
+    public Integer getParentId() {
+        return parentId;
+    }
+
+    public void setParentId(Integer parentId) {
+        this.parentId = parentId;
     }
 
     public String getName() {

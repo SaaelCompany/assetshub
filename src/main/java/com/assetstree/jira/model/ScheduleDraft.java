@@ -14,6 +14,8 @@ public class ScheduleDraft {
     private String kind;
     private String assigneeKey;
     private String lastDone;
+    /** Inclusive end of the first shown occurrence. Empty keeps a single-day work. */
+    private String endsOn;
     private Integer everyCount;
     private String everyUnit;
     private String statusKey;
@@ -34,6 +36,8 @@ public class ScheduleDraft {
     public void setAssigneeKey(String assigneeKey) { this.assigneeKey = assigneeKey; }
     public String getLastDone() { return lastDone; }
     public void setLastDone(String lastDone) { this.lastDone = lastDone; }
+    public String getEndsOn() { return endsOn; }
+    public void setEndsOn(String endsOn) { this.endsOn = endsOn; }
     public Integer getEveryCount() { return everyCount; }
     public void setEveryCount(Integer everyCount) { this.everyCount = everyCount; }
     public String getEveryUnit() { return everyUnit; }
