@@ -118,6 +118,7 @@ public class PortalMineDto {
         private String title = "";
         private String kind = "bars";
         private int total;
+        private String totalText = "";
         private List<Slice> rows = new ArrayList<Slice>();
 
         public String getTitle() {
@@ -144,6 +145,14 @@ public class PortalMineDto {
             this.total = total;
         }
 
+        public String getTotalText() {
+            return totalText;
+        }
+
+        public void setTotalText(String totalText) {
+            this.totalText = totalText == null ? "" : totalText;
+        }
+
         public List<Slice> getRows() {
             return rows;
         }
@@ -157,6 +166,7 @@ public class PortalMineDto {
     public static class Slice {
         private String label = "";
         private int count;
+        private String text = "";
         private String color = "";
 
         public String getLabel() {
@@ -173,6 +183,14 @@ public class PortalMineDto {
 
         public void setCount(int count) {
             this.count = count;
+        }
+
+        public String getText() {
+            return text;
+        }
+
+        public void setText(String text) {
+            this.text = text == null ? "" : text;
         }
 
         public String getColor() {

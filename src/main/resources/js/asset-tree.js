@@ -15348,17 +15348,14 @@
 
         var typeRows = (report.byType || []).filter(function (item) { return item.count > 0; });
         typeRows.sort(function (left, right) { return right.count - left.count; });
-        typeRows = typeRows.slice(0, 6);
         row.appendChild(dashCard(t('reportByType'), typeRows.length ? typeList(typeRows) : el('p', 'asset-tree-hint', t('chartEmpty'))));
 
         var side = el('div', 'asset-tree-dash-stack');
         var placeRows = (report.places || []).filter(function (place) { return place.equipment > 0; });
         placeRows.sort(function (left, right) { return right.equipment - left.equipment; });
-        placeRows = placeRows.slice(0, 5);
         side.appendChild(dashCard(t('reportByPlace'), placeRows.length ? placeList(placeRows) : el('p', 'asset-tree-hint', t('chartEmpty'))));
         var holderRows = (report.holders || []).slice();
         holderRows.sort(function (left, right) { return right.count - left.count; });
-        holderRows = holderRows.slice(0, 5);
         side.appendChild(dashCard(t('reportHolders'), holderRows.length ? holderList(holderRows) : el('p', 'asset-tree-hint', t('chartEmpty'))));
         row.appendChild(side);
         node.appendChild(totals);
@@ -15563,6 +15560,21 @@
     }
 
     function sliceRule(dim, row) {
+        if (row && row.key === '__other__') {
+            var otherField = dim.id === 'status' ? 'status' : (dim.id === 'type' ? 'type' : 'attr:' + (dim.keys && dim.keys[0] ? dim.keys[0] : ''));
+            var other = {
+                field: otherField,
+                op: 'in',
+                values: row.values || [],
+                caption: dim.label + ' · ' + t('chartOther')
+            };
+            if (dim.id !== 'status' && dim.id !== 'type') {
+                other.keys = (dim.keys || []).slice();
+                other.kind = dim.kind || 'text';
+                other.label = dim.label;
+            }
+            return other;
+        }
         if (dim.id === 'status') return { field: 'status', op: 'eq', value: row.raw || row.key };
         if (dim.id === 'type') return { field: 'type', op: 'eq', value: row.raw || row.key };
         var rule = {
@@ -15574,12 +15586,6 @@
         if (!row.key) {
             rule.op = 'empty';
             rule.caption = dim.label + ' ' + t('opEmpty');
-            return rule;
-        }
-        if (row.key === '__other__') {
-            rule.op = 'in';
-            rule.values = row.values || [];
-            rule.caption = dim.label + ' · ' + t('chartOther');
             return rule;
         }
         rule.op = 'eq';
@@ -19581,9 +19587,15 @@
         for (index = 0; index < lead; index++) mini.appendChild(el('span', 'asset-tree-mini-day is-pad'));
         for (index = 1; index <= days; index++) {
             var iso = isoDate(new Date(year, month - 1, index));
-            var day = el('span', 'asset-tree-mini-day' + (marks[iso] ? ' is-busy' : '') + (iso === todayIso ? ' is-today' : ''));
+            var works = marks[iso] ? dayWorks(iso) : [];
+            var day = el('span', 'asset-tree-mini-day' + (marks[iso] ? ' is-busy' : '') + (works.length > 1 ? ' is-overlap' : '') + (iso === todayIso ? ' is-today' : ''));
             day.textContent = String(index);
-            if (marks[iso]) day.style.setProperty('--kind', marks[iso]);
+            if (marks[iso]) {
+                day.style.setProperty('--kind', marks[iso]);
+                var tip = yearDayTip(iso, works);
+                day.setAttribute('aria-label', tip);
+                bindYearTip(day, tip);
+            }
             mini.appendChild(day);
         }
         cell.appendChild(mini);
@@ -19680,6 +19692,71 @@
             if (planCoversIso(plan, iso)) plans.push(plan);
         });
         return sortDayPlans(plans, iso);
+    }
+
+    function dayWorks(iso) {
+        var parsed = parseIsoDate(iso);
+        var works = [];
+        if (!parsed) return works;
+        plansOnIso(iso).forEach(function (plan) {
+            var spans = monthSpans(plan, parsed.getFullYear(), parsed.getMonth() + 1);
+            var span = null;
+            var i;
+            for (i = 0; i < spans.length; i++) {
+                var from = parseIsoDate(spans[i].start);
+                var to = parseIsoDate(spans[i].end);
+                if (from && to && dayNumber(parsed) >= dayNumber(from) && dayNumber(parsed) <= dayNumber(to)) {
+                    span = spans[i];
+                    break;
+                }
+            }
+            works.push({ plan: plan, span: span });
+        });
+        return works;
+    }
+
+    function yearDayTip(iso, works) {
+        var lines = [formatFieldDate(iso)];
+        if (works.length > 1) lines.push(t('schedulesYearOverlap', String(works.length)));
+        works.forEach(function (work) {
+            var plan = work.plan || {};
+            var span = work.span || {};
+            var name = plan.name || kindLong(plan.kind) || '';
+            var start = span.start || iso;
+            var end = span.end || start;
+            var line = name;
+            if (plan.assigneeName) line = plan.assigneeName + ' · ' + line;
+            if (plan.assetName) line += ' · ' + plan.assetName;
+            line += ' · ' + formatFieldDate(start);
+            if (end && end !== start) line += ' – ' + formatFieldDate(end);
+            lines.push(line);
+        });
+        return lines.join('\n');
+    }
+
+    function hideYearTip() {
+        var tip = document.getElementById('asset-tree-year-tip');
+        if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+    }
+
+    function bindYearTip(day, text) {
+        day.addEventListener('mouseenter', function (event) {
+            hideYearTip();
+            var tip = el('div', 'asset-tree-year-tip', text);
+            tip.id = 'asset-tree-year-tip';
+            document.body.appendChild(tip);
+            var box = day.getBoundingClientRect();
+            var left = box.left;
+            var top = box.bottom + 6;
+            if (left + tip.offsetWidth > window.innerWidth - 8) left = window.innerWidth - tip.offsetWidth - 8;
+            if (left < 8) left = 8;
+            if (top + tip.offsetHeight > window.innerHeight - 8) top = box.top - tip.offsetHeight - 6;
+            tip.style.left = Math.round(left) + 'px';
+            tip.style.top = Math.round(top) + 'px';
+            event.stopPropagation();
+        });
+        day.addEventListener('mouseleave', hideYearTip);
+        day.addEventListener('click', hideYearTip);
     }
 
     function schedulePersonSelect() {

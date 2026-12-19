@@ -63,6 +63,7 @@ import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import com.assetstree.jira.PluginInfo;
 import com.assetstree.jira.event.AssetChangedEvent;
+import com.assetstree.jira.event.IssueLinkedEvent;
 import com.assetstree.jira.event.ScheduleDueEvent;
 import com.assetstree.jira.ao.AssetActivityEntity;
 import com.assetstree.jira.ao.AssetAttributeEntity;
@@ -4764,6 +4765,32 @@ public class AssetServiceImpl implements AssetService {
         } catch (RuntimeException ex) {
             log.warn("Could not store the asset field on {}", issue == null ? "" : issue.getKey(), ex);
         }
+        replayIssueStatus(issue);
+    }
+
+    /**
+     * Attaching equipment does not change the request status, so the status rule
+     * would otherwise miss it. Replay the current status after the link is stored.
+     */
+    private void replayIssueStatus(Issue issue) {
+        if (issue == null || issue.getId() == null || issue.getProjectId() == null || issue.getStatus() == null) {
+            return;
+        }
+        Status status = issue.getStatus();
+        String statusId = status.getId() == null ? "" : status.getId().trim();
+        if (statusId.isEmpty()) {
+            return;
+        }
+        String statusName = status.getName() == null || status.getName().trim().isEmpty() ? statusId : status.getName().trim();
+        try {
+            EventPublisher events = ComponentAccessor.getComponent(EventPublisher.class);
+            if (events != null) {
+                events.publish(new IssueLinkedEvent(issue.getId().longValue(), issue.getKey(),
+                        issue.getProjectId().longValue(), statusId, statusName));
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Request status was not replayed after linking equipment to {}", issue.getKey(), ex);
+        }
     }
 
     @Override
@@ -7256,7 +7283,9 @@ public class AssetServiceImpl implements AssetService {
                     String projectKey = entity.getProjectKey();
                     Map<Integer, List<AssetAttributeEntity>> attributes = attributesByProject.get(projectKey);
                     List<AssetAttributeEntity> stored = attributes == null ? null : attributes.get(Integer.valueOf(entity.getID()));
-                    assets.add(toDto(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey), false));
+                    AssetDto linked = toDto(entity, stored, typesByProject.get(projectKey), indexByProject.get(projectKey), false);
+                    linked.setStatusLabel(statusName(entity.getProjectKey(), linked.getStatus()));
+                    assets.add(linked);
                 }
                 Collections.sort(assets, new Comparator<AssetDto>() {
                     @Override
@@ -9711,6 +9740,7 @@ public class AssetServiceImpl implements AssetService {
                 return null;
             }
             String chartKind = preferred == null || preferred.trim().isEmpty() ? view.getChart() : preferred;
+            boolean timed = view.getFigure() != null && !view.getFigure().trim().isEmpty();
             List<PortalMineDto.Slice> slices = new ArrayList<PortalMineDto.Slice>();
             int total = 0;
             int other = 0;
@@ -9735,6 +9765,7 @@ public class AssetServiceImpl implements AssetService {
                 String label = row.getLabel() == null ? "" : row.getLabel().trim();
                 slice.setLabel(label.isEmpty() ? String.valueOf(count) : label);
                 slice.setCount(count);
+                slice.setText(portalSliceText(row, count, timed));
                 String color = row.getColor();
                 if (color == null || !color.matches("#[0-9A-Fa-f]{6}")) {
                     color = PORTAL_CHART_COLORS[index % PORTAL_CHART_COLORS.length];
@@ -9747,6 +9778,9 @@ public class AssetServiceImpl implements AssetService {
                 PortalMineDto.Slice rest = new PortalMineDto.Slice();
                 rest.setLabel(i18n().getText("asset-tree.ui.portalShowcaseMore"));
                 rest.setCount(other);
+                if (timed) {
+                    rest.setText(idleText(other * 60000L));
+                }
                 rest.setColor("#6B778C");
                 slices.add(rest);
             }
@@ -9757,12 +9791,26 @@ public class AssetServiceImpl implements AssetService {
             chart.setTitle(view.getTitle() == null ? "" : view.getTitle());
             chart.setKind(ChartLayout.ring(chartKind, slices.size()) ? "donut" : "bars");
             chart.setTotal(total);
+            if (timed) {
+                chart.setTotalText(view.getFigure().trim());
+            }
             chart.setRows(slices);
             return chart;
         } catch (RuntimeException ex) {
             log.debug("Portal chart {} was skipped", reportKey, ex);
             return null;
         }
+    }
+
+    private String portalSliceText(ReportBucketDto row, int count, boolean timed) {
+        String text = row.getText() == null ? "" : row.getText().trim();
+        if (!text.isEmpty()) {
+            return text;
+        }
+        if (timed && count > 0) {
+            return idleText(count * 60000L);
+        }
+        return "";
     }
 
     private PortalMineDto.Card portalCard(AssetEntity row, List<AssetAttributeEntity> attributes, AssetTypeDto type,

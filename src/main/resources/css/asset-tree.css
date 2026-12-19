@@ -3378,7 +3378,7 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
 }
 
 #asset-tree-app .asset-tree-dash-list {
-    max-height: 220px;
+    max-height: 360px;
     overflow: auto;
 }
 
@@ -12496,6 +12496,33 @@ a.asset-tree-preview-icon:focus {
 
 #asset-tree-app .asset-tree-mini-day.is-busy::before {
     background: var(--kind, #0052cc);
+}
+
+#asset-tree-app .asset-tree-mini-day.is-overlap::after {
+    content: "";
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    width: 6px;
+    height: 6px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: #172b4d;
+    box-shadow: -3px 0 0 -1px #fff;
+}
+
+.asset-tree-year-tip {
+    position: fixed;
+    z-index: 80;
+    max-width: 280px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #172b4d;
+    color: #fff;
+    font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    white-space: pre-line;
+    box-shadow: 0 8px 16px rgba(9, 30, 66, 0.24);
+    pointer-events: none;
 }
 
 #asset-tree-app .asset-tree-year-bars {

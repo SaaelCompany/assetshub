@@ -10,6 +10,7 @@ import com.codebarrel.automation.api.thirdparty.context.ComponentInputs;
 import com.codebarrel.automation.api.thirdparty.context.RuleContext;
 import com.codebarrel.automation.api.thirdparty.context.result.ExecutionResult;
 import com.codebarrel.automation.api.thirdparty.context.result.ExecutionResultBuilder;
+import com.assetstree.jira.event.IssueLinkedEvent;
 import org.ofbiz.core.entity.GenericEntityException;
 import org.ofbiz.core.entity.GenericValue;
 
@@ -18,9 +19,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Trigger: a request moved into a status chosen from the workflow list. */
+/** Trigger: a request moved into a status, or equipment was attached while it is already in that status. */
 public class IssueStatusTrigger implements EventTriggerRuleComponent {
-    private static final Set<String> EVENTS = Collections.singleton(IssueEvent.class.getName());
+    private static final Set<String> EVENTS;
+
+    static {
+        Set<String> events = new HashSet<String>();
+        events.add(IssueEvent.class.getName());
+        events.add(IssueLinkedEvent.class.getName());
+        EVENTS = Collections.unmodifiableSet(events);
+    }
 
     @Override
     public Set<String> getHandledEventTypes() {
@@ -29,17 +37,37 @@ public class IssueStatusTrigger implements EventTriggerRuleComponent {
 
     @Override
     public Set<String> getProjectContext(Object event) {
-        Issue issue = issueOf(event);
-        if (issue == null || issue.getProjectId() == null) {
+        long projectId = 0L;
+        if (event instanceof IssueLinkedEvent) {
+            projectId = ((IssueLinkedEvent) event).getProjectId();
+        } else {
+            Issue issue = issueOf(event);
+            if (issue != null && issue.getProjectId() != null) {
+                projectId = issue.getProjectId().longValue();
+            }
+        }
+        if (projectId <= 0L) {
             return Collections.emptySet();
         }
         Set<String> ids = new HashSet<String>();
-        ids.add(Long.toString(issue.getProjectId().longValue()));
+        ids.add(Long.toString(projectId));
         return ids;
     }
 
     @Override
     public String serializeEvent(Object event) {
+        if (event instanceof IssueLinkedEvent) {
+            IssueLinkedEvent linked = (IssueLinkedEvent) event;
+            if (linked.getIssueId() <= 0L || linked.getStatusId().isEmpty()) {
+                return null;
+            }
+            String name = linked.getStatusName().isEmpty() ? linked.getStatusId() : linked.getStatusName();
+            return "{\"event\":\"issue.status\",\"id\":" + linked.getIssueId()
+                    + ",\"key\":\"" + escape(linked.getIssueKey())
+                    + "\",\"status\":\"" + escape(linked.getStatusId())
+                    + "\",\"statusName\":\"" + escape(name)
+                    + "\",\"previous\":\"\"}";
+        }
         if (!(event instanceof IssueEvent)) {
             return null;
         }

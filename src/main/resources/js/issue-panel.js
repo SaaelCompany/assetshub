@@ -235,8 +235,10 @@
             assets.forEach(function (asset) {
                 var item = el('li');
                 var line = el('div', 'asset-tree-panel-line');
-                var link = el('a', null, asset.objectKey + '  ' + asset.name + (asset.location ? ' · ' + asset.location : ''));
+                var shortName = (asset.objectKey ? asset.objectKey + ' ' : '') + (asset.name || '');
+                var link = el('a', null, shortName);
                 link.href = contextPath() + '/plugins/servlet/asset-tree?project=' + encodeURIComponent(asset.projectKey || projectKey || '') + '#' + asset.id;
+                link.title = asset.location ? shortName + ' · ' + asset.location : shortName;
                 line.appendChild(link);
                 if (canEdit) {
                     var remove = el('button', null, '×');
@@ -257,21 +259,46 @@
 
     function assetCard(asset, i18n) {
         var card = el('div', 'asset-tree-panel-card');
-        card.appendChild(el('strong', null, asset.name || ''));
+        var media = el('div', 'asset-tree-panel-card-media');
+        if (asset.photo) {
+            var photo = document.createElement('img');
+            photo.alt = '';
+            photo.src = contextPath() + '/plugins/servlet/asset-tree-photo?assetId=' + encodeURIComponent(asset.id)
+                + (asset.photoRev ? '&v=' + encodeURIComponent(asset.photoRev) : '');
+            media.appendChild(photo);
+        } else {
+            media.textContent = String(asset.name || '?').charAt(0).toUpperCase();
+            if (asset.color) media.style.background = asset.color;
+        }
+        card.appendChild(media);
+        var copy = el('div', 'asset-tree-panel-card-copy');
+        var title = el('div', 'asset-tree-panel-card-title');
+        title.appendChild(el('strong', null, asset.name || ''));
+        if (asset.objectKey) title.appendChild(el('span', 'asset-tree-panel-card-key', asset.objectKey));
+        copy.appendChild(title);
+        if (asset.statusLabel || asset.status) {
+            copy.appendChild(el('span', 'asset-tree-panel-lozenge', asset.statusLabel || asset.status));
+        }
+        var facts = el('div', 'asset-tree-panel-card-facts');
+        addFact(facts, t(i18n, 'type'), asset.typeLabel || '');
+        addFact(facts, t(i18n, 'panelPlace'), asset.location || '');
+        var person = asset.custodian && asset.custodian.displayName ? asset.custodian.displayName : '';
+        addFact(facts, t(i18n, 'custodian'), person);
         (asset.attributes || []).forEach(function (attr) {
             if (!attr || !attr.name || attr.showOnIssue === false) return;
-            card.appendChild(cardRow(attr.name, attr.displayValue || attr.value || ''));
+            addFact(facts, attr.name, attr.displayValue || attr.value || '');
         });
-        var person = asset.custodian && asset.custodian.displayName ? asset.custodian.displayName : '';
-        if (person) card.appendChild(cardRow(t(i18n, 'custodian'), person));
+        if (facts.childNodes.length) copy.appendChild(facts);
+        card.appendChild(copy);
         return card;
     }
 
-    function cardRow(label, value) {
-        var row = el('div', 'asset-tree-panel-card-row');
+    function addFact(facts, label, value) {
+        if (!value) return;
+        var row = el('div', 'asset-tree-panel-card-fact');
         row.appendChild(el('span', null, label));
-        row.appendChild(el('span', null, value));
-        return row;
+        row.appendChild(el('strong', null, value));
+        facts.appendChild(row);
     }
 
     var listening = false;
