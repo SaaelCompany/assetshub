@@ -2136,6 +2136,8 @@ def project_view(project_key):
     view = (STATE.get("views") or {}).get(project_key) or {}
     return {
         "treeObjects": bool(view.get("treeObjects")),
+        "treeTypes": view.get("treeTypes") is not False,
+        "treePlaceIcons": view.get("treePlaceIcons") is not False,
         "columns": list(view.get("columns") or []),
         "modules": stored_modules(project_key),
         "setup": module_setup(view.get("setup")),
@@ -2147,6 +2149,10 @@ def save_project_view(project_key, body, text):
     view = STATE.setdefault("views", {}).setdefault(project_key, {})
     if body.get("treeObjects") is not None:
         view["treeObjects"] = bool(body.get("treeObjects"))
+    if body.get("treeTypes") is not None:
+        view["treeTypes"] = bool(body.get("treeTypes"))
+    if body.get("treePlaceIcons") is not None:
+        view["treePlaceIcons"] = bool(body.get("treePlaceIcons"))
     if body.get("columns") is not None:
         picked = []
         for raw in body.get("columns") or []:
@@ -2815,7 +2821,8 @@ def type_dto(row, text, rows):
         "showInTree": bool(row.get("location") or row.get("showInTree")),
         "parentTypeKey": (row.get("parentTypeKey") or ""),
         "service": bool(row.get("service")) and not row.get("location"),
-        "reach": bool(row.get("reach")) and not row.get("location"), "assetCount": count,
+        "reach": bool(row.get("reach")) and not row.get("location"),
+        "gearList": bool(row.get("gearList")) and bool(row.get("location")), "assetCount": count,
         "fields": with_parent_fields(row, text),
     }
 
@@ -10757,6 +10764,7 @@ setTimeout(function () {
             "showInTree": location or bool((body or {}).get("showInTree")),
             "service": (not location) and bool((body or {}).get("service")),
             "reach": (not location) and bool((body or {}).get("reach")),
+            "gearList": location and bool((body or {}).get("gearList")),
             "parentTypeKey": parent,
             "sortOrder": order, "fields": [],
         }
@@ -10773,6 +10781,8 @@ setTimeout(function () {
             row["service"] = bool(body.get("service"))
         if body.get("reach") is not None and not row.get("location"):
             row["reach"] = bool(body.get("reach"))
+        if body.get("gearList") is not None and row.get("location"):
+            row["gearList"] = bool(body.get("gearList"))
         if body.get("icon") is not None:
             icon = resolve_icon(body.get("icon"), bool(row.get("location")))
             if icon is None:

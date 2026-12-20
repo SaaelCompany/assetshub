@@ -3854,6 +3854,7 @@
                     return;
                 }
                 state.pane = 'list';
+                state.placeCard = false;
                 selectAsset(asset.id);
             });
             row.addEventListener('contextmenu', function (event) {
@@ -4577,6 +4578,7 @@
         noteVisit();
         state.treePicked = {};
         state.typeGroup = { placeId: placeId, typeKey: typeKey, scope: scope || 'direct' };
+        state.placeCard = false;
         state.trashOpen = false;
         state.selectedId = null;
         state.editing = false;
@@ -5170,7 +5172,10 @@
             state.serviceOpen = null;
         }
         var next = byId()[id];
-        if (next && isFolder(next)) state.typeGroup = null;
+        if (next && isFolder(next)) {
+            state.typeGroup = null;
+            if (state.selectedId !== id) state.placeCard = false;
+        }
         state.trashOpen = false;
         state.selectedId = id;
         state.dirty = false;
@@ -5248,6 +5253,7 @@
             return renderTypeGroup();
         }
         if (asset && isFolder(asset) && !useRemoteSearch() && !projectFiltering()) {
+            if (!state.placeCard && !state.editing && placeGearListOn(asset)) return renderPlaceList(asset);
             return renderPlaceHome(asset);
         }
         if (!asset || (state.pane !== 'card' && (childrenOf(asset.id).length || isFolder(asset)))) {
@@ -5256,6 +5262,67 @@
         var card = el('section', 'asset-tree-detail');
         card.id = 'asset-tree-detail';
         return card;
+    }
+
+    function placeGearListOn(asset) {
+        if (!asset || treeTypesOn() || !isFolder(asset)) return false;
+        var type = typeOf(asset.typeKey);
+        return !!(type && type.gearList);
+    }
+
+    function renderPlaceList(asset) {
+        var section = el('section', 'asset-tree-detail is-queue');
+        section.id = 'asset-tree-detail';
+        section.setAttribute('data-list-key', listContext());
+        var kids = listed(equipmentUnder(asset.id));
+        var head = el('div', 'asset-tree-queue-head');
+        var titles = el('div', 'asset-tree-queue-titles');
+        var titleRow = el('div', 'asset-tree-queue-title');
+        titleRow.appendChild(el('h2', null, asset.name || ''));
+        titleRow.appendChild(el('span', 'asset-tree-badge', String(kids.length)));
+        titles.appendChild(titleRow);
+        titles.appendChild(el('p', 'asset-tree-crumb', crumbs(asset)));
+        head.appendChild(titles);
+        var tools = el('div', 'asset-tree-inline-actions');
+        tools.appendChild(button(t('openCard'), 'asset-tree-btn', function () {
+            state.placeCard = true;
+            replaceDetail();
+        }));
+        if (state.canObjects || state.canPlaces) {
+            tools.appendChild(button(t('addHere'), 'asset-tree-btn primary', function () {
+                openCreate(asset.id);
+            }));
+        }
+        if (state.canArrange) tools.appendChild(columnsButton());
+        head.appendChild(tools);
+        section.appendChild(head);
+        section.appendChild(filterBar());
+        var editor = columnsEditor();
+        if (editor) section.appendChild(editor);
+        if (!kids.length) {
+            tipOn(head, t('placeNestedHint'));
+            section.appendChild(el('p', 'asset-tree-hint', t('listEmpty')));
+            return section;
+        }
+        var columns = tableColumns([]).filter(function (key) {
+            return key.indexOf('attr:') !== 0 || kids.some(function (child) { return !!attrRecord(child, key); });
+        });
+        section.appendChild(selectableTable(kids.map(function (child) {
+            return [
+                nameCell(child, function () {
+                    state.pane = 'card';
+                    selectAsset(child.id);
+                })
+            ].concat(columns.map(function (key) { return columnCell(child, key); }));
+        }), [columnSortHeader(t('name'), 'name')].concat(columns.map(function (key) {
+            return columnSortHeader(columnLabel(key), key);
+        })), {
+            scope: 'place-under:' + asset.id,
+            rows: kids.map(function (child) {
+                return { key: String(child.id), kind: 'object', label: child.name, projectKey: child.projectKey || state.projectKey, asset: child };
+            })
+        }));
+        return section;
     }
 
     function renderTypeGroup() {
@@ -5383,7 +5450,8 @@
             back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
             qr: 'M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v3h-3v-3zm-4 4h3v3h-3v-3zm4 4h3v3h-3v-3z',
             cloud: 'M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 8.6 3.5 3.5 0 0 0 7 18z',
-            issue: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 13h8v1.6H8V13zm0 4h5v1.6H8V17z'
+            issue: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 13h8v1.6H8V13zm0 4h5v1.6H8V17z',
+            list: 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z'
         };
         path.setAttribute('d', shapes[name] || shapes.more);
         path.setAttribute('fill', 'currentColor');
@@ -5929,6 +5997,13 @@
         heading.appendChild(document.createTextNode(asset.name || ''));
         main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
+        if (placeGearListOn(asset)) {
+            ops.appendChild(toolButton(t('placeList'), 'list', function () {
+                state.placeCard = false;
+                state.editing = false;
+                replaceDetail();
+            }));
+        }
         if (mayEdit(asset)) {
             ops.appendChild(toolButton(t('edit'), 'edit', function () {
                 state.editing = true;
@@ -14030,6 +14105,30 @@
             }
             wrap.appendChild(look);
         }
+        if (type.location) {
+            var gearToggle = el('label', 'asset-tree-check');
+            gearToggle.title = t('placeGearListHint');
+            var gearBox = el('input');
+            gearBox.type = 'checkbox';
+            gearBox.checked = !!type.gearList;
+            gearBox.disabled = !state.canConfigure;
+            if (!state.canConfigure) gearBox.setAttribute('data-disabled', '1');
+            gearBox.addEventListener('change', function () {
+                ajax('PUT', '/types/' + encodeURIComponent(type.typeKey), { gearList: gearBox.checked }, function (status, payload) {
+                    if (status >= 200 && status < 300) refreshSchema();
+                    else {
+                        gearBox.checked = !gearBox.checked;
+                        notify((payload && payload.message) || t('errorTitle'));
+                    }
+                });
+            });
+            gearToggle.appendChild(gearBox);
+            gearToggle.appendChild(el('span', null, t('placeGearList')));
+            var gearRow = el('div', 'asset-tree-service-type');
+            gearRow.appendChild(gearToggle);
+            gearRow.appendChild(tipText(t('placeGearListHint')));
+            wrap.appendChild(gearRow);
+        }
         if (!type.location) {
             var treeToggle = el('label', 'asset-tree-check');
             treeToggle.title = t('showInTreeHint');
@@ -18562,7 +18661,10 @@
             var want = box.checked;
             saveProjectView({ treeTypes: want }, function (ok) {
                 if (ok === false) box.checked = !want;
-                else renderNodes(true);
+                else {
+                    renderNodes(true);
+                    replaceDetail();
+                }
             });
         }));
         treeCard.appendChild(treeCheckRow('treePlaceIcons', 'treePlaceIconsHint', treePlaceIconsOn(), allowed, function (box) {

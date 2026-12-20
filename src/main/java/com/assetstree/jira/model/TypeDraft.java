@@ -13,6 +13,7 @@ public class TypeDraft {
     private Boolean showInTree;
     private Boolean service;
     private Boolean reach;
+    private Boolean gearList;
     private String placeCaption;
     private String parentTypeKey;
 
@@ -80,6 +81,15 @@ public class TypeDraft {
 
     public void setReach(Boolean reach) {
         this.reach = reach;
+    }
+
+    /** Null when the request did not mention the equipment list, so a partial update leaves it alone. */
+    public Boolean getGearList() {
+        return gearList;
+    }
+
+    public void setGearList(Boolean gearList) {
+        this.gearList = gearList;
     }
 
     /** Null when the request did not mention the caption, so a partial update leaves it alone. */

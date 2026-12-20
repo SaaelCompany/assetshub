@@ -18,6 +18,7 @@ public class AssetTypeDto {
     private boolean showInTree;
     private boolean service;
     private boolean reach;
+    private boolean gearList;
     private String placeCaption;
     private String parentTypeKey;
     private int assetCount;
@@ -109,6 +110,14 @@ public class AssetTypeDto {
 
     public void setReach(boolean reach) {
         this.reach = reach;
+    }
+
+    public boolean isGearList() {
+        return gearList;
+    }
+
+    public void setGearList(boolean gearList) {
+        this.gearList = gearList;
     }
 
     public String getPlaceCaption() {
