@@ -5253,7 +5253,7 @@
             return renderTypeGroup();
         }
         if (asset && isFolder(asset) && !useRemoteSearch() && !projectFiltering()) {
-            if (!state.placeCard && !state.editing && hasNestedPlace(asset.id)) return renderPlaceList(asset);
+            if (!state.placeCard && !state.editing && placeGearListOn(asset)) return renderPlaceList(asset);
             return renderPlaceHome(asset);
         }
         if (!asset || (state.pane !== 'card' && (childrenOf(asset.id).length || isFolder(asset)))) {
@@ -5264,12 +5264,10 @@
         return card;
     }
 
-    function hasNestedPlace(placeId) {
-        var found = false;
-        childrenOf(placeId).forEach(function (child) {
-            if (isFolder(child)) found = true;
-        });
-        return found;
+    function placeGearListOn(asset) {
+        if (!asset || treeTypesOn()) return false;
+        var parent = asset.parentId ? byId()[asset.parentId] : null;
+        return !!(parent && isFolder(parent));
     }
 
     function placeListLabel(placeId, asset) {
@@ -6028,7 +6026,7 @@
         heading.appendChild(document.createTextNode(asset.name || ''));
         main.appendChild(heading);
         var ops = el('div', 'asset-tree-ops');
-        if (hasNestedPlace(asset.id)) {
+        if (placeGearListOn(asset)) {
             ops.appendChild(toolButton(t('placeList'), 'list', function () {
                 state.placeCard = false;
                 state.editing = false;
@@ -18670,7 +18668,10 @@
             var want = box.checked;
             saveProjectView({ treeTypes: want }, function (ok) {
                 if (ok === false) box.checked = !want;
-                else renderNodes(true);
+                else {
+                    renderNodes(true);
+                    replaceDetail();
+                }
             });
         }));
         treeCard.appendChild(treeCheckRow('treePlaceIcons', 'treePlaceIconsHint', treePlaceIconsOn(), allowed, function (box) {
