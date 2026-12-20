@@ -9586,7 +9586,7 @@
         return stage;
     }
 
-    function uploadFile(asset, file, internal, done, also) {
+    function uploadFile(asset, file, internal, done, also, progress) {
         if (!file) {
             if (done) done(true);
             return;
@@ -9600,6 +9600,12 @@
         xhr.open('POST', url, true);
         xhr.setRequestHeader('X-Atlassian-Token', 'no-check');
         xhr.setRequestHeader('Accept', 'application/json');
+        if (xhr.upload && progress) {
+            xhr.upload.onprogress = function (event) {
+                if (!event.lengthComputable) return;
+                progress(event.loaded, event.total);
+            };
+        }
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
             if (xhr.status >= 200 && xhr.status < 300) {
@@ -9614,13 +9620,14 @@
         xhr.send(data);
     }
 
-    function uploadFiles(asset, files, internal, done, also) {
+    function uploadFiles(asset, files, internal, done, also, progress) {
         var index = 0;
         function next() {
             if (index >= files.length) {
                 done(true);
                 return;
             }
+            if (progress) progress(index, files.length, 0, files[index] && files[index].size || 0, false);
             uploadFile(asset, files[index], internal, function (ok) {
                 if (!ok) {
                     done(false);
@@ -9628,7 +9635,9 @@
                 }
                 index += 1;
                 next();
-            }, also);
+            }, also, function (loaded, total) {
+                if (progress) progress(index, files.length, loaded, total, loaded >= total);
+            });
         }
         next();
     }
@@ -9647,7 +9656,7 @@
         for (seedAt = 0; seedAt < seed.length; seedAt++) if (seed[seedAt]) queued.push(seed[seedAt]);
         var overlay = el('div', 'asset-tree-attach-overlay');
         overlay.addEventListener('click', function (event) {
-            if (event.target === overlay) closeAttachDialog();
+            if (event.target === overlay && !saving) closeAttachDialog();
         });
         var dialog = el('div', 'asset-tree-attach-dialog');
         dialog.appendChild(el('h2', null, t('attachTitle')));
@@ -9658,6 +9667,22 @@
         attachError.id = 'asset-tree-attach-error';
         attachError.hidden = true;
         dialog.appendChild(attachError);
+        var progress = el('div', 'asset-tree-attach-progress');
+        progress.hidden = true;
+        progress.appendChild(el('span', 'asset-tree-attach-spin'));
+        var progressText = el('span', 'asset-tree-attach-progress-text');
+        progress.appendChild(progressText);
+        dialog.appendChild(progress);
+        var saving = false;
+        function setSaving(on, text) {
+            saving = !!on;
+            dialog.classList.toggle('is-saving', saving);
+            progress.hidden = !saving;
+            progressText.textContent = text || t('attachSaving');
+            var buttons = dialog.querySelectorAll('button');
+            var buttonAt;
+            for (buttonAt = 0; buttonAt < buttons.length; buttonAt++) buttons[buttonAt].disabled = saving;
+        }
         var list = el('div', 'asset-tree-attach-list');
         function paintQueue() {
             list.innerHTML = '';
@@ -9731,19 +9756,26 @@
             }
         });
         function finish(internal, text) {
+            if (saving) return;
             if (!queued.length && !text) {
                 setFormError(t('attachDropHint'));
                 return;
             }
+            setSaving(true, t('attachSaving'));
+            setBusy(true);
             uploadFiles(asset, queued.slice(), internal, function (ok) {
-                if (!ok) return;
+                if (!ok) {
+                    setBusy(false);
+                    setSaving(false);
+                    return;
+                }
                 var targets = [asset.id].concat(alsoIds);
                 function done() {
+                    setBusy(false);
                     closeAttachDialog();
                     notify(alsoIds.length ? t('attachBulkDone', targets.length) : t('saved'));
                     if (alsoIds.length) {
-                        if (state.selectedId) selectAsset(state.selectedId, true);
-                        else renderFrame();
+                        if (state.selectedId) refreshOpenCard();
                     } else {
                         selectAsset(asset.id, true);
                     }
@@ -9758,15 +9790,28 @@
                         done();
                         return;
                     }
+                    setSaving(true, t('attachSavingComment', at + 1, targets.length));
                     var id = targets[at];
                     at += 1;
                     ajax('POST', '/assets/' + id + '/comments', { body: text, internal: !!internal }, function (status, payload) {
                         if (status >= 200 && status < 300) nextComment();
-                        else setFormError((payload && payload.message) || t('errorTitle'));
+                        else {
+                            setBusy(false);
+                            setSaving(false);
+                            setFormError((payload && payload.message) || t('errorTitle'));
+                        }
                     });
                 }
                 nextComment();
-            }, alsoIds);
+            }, alsoIds, function (index, total, loaded, size, copying) {
+                var current = Math.min(index + 1, total);
+                if (copying && alsoIds.length) setSaving(true, t('attachSavingCopy', targetsLabel(alsoIds)));
+                else if (size > 0) setSaving(true, t('attachSavingFile', current, total, Math.round(loaded * 100 / size)));
+                else setSaving(true, t('attachSavingFile', current, total, 0));
+            });
+        }
+        function targetsLabel(also) {
+            return String((also && also.length ? also.length : 0) + 1);
         }
         dialog.appendChild(drop);
         dialog.appendChild(composer.root);
@@ -14538,6 +14583,7 @@
         if (state.busy && Date.now() - (state.busySince || 0) < 30000) return true;
         if (state.dirty || state.loading || document.hidden) return true;
         if (document.querySelector('.asset-tree-backdrop')) return true;
+        if (document.querySelector('.asset-tree-attach-overlay')) return true;
         return typingInside(document.getElementById('asset-tree-app'));
     }
 

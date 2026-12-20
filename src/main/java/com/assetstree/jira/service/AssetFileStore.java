@@ -7,6 +7,8 @@ import com.assetstree.jira.model.AssetException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 public final class AssetFileStore {
     public static final int MAX_BYTES = 100 * 1024 * 1024;
@@ -34,6 +36,10 @@ public final class AssetFileStore {
         } finally {
             out.close();
         }
+    }
+
+    public static void copy(int fromId, int toId) throws IOException {
+        Files.copy(file(fromId).toPath(), file(toId).toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     public static void delete(int id) {
