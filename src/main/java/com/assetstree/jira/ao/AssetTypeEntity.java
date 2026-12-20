@@ -71,6 +71,11 @@ public interface AssetTypeEntity extends Entity {
 
     void setReach(boolean reach);
 
+    /** When types are hidden, opening a place of this type lists all equipment inside it. */
+    boolean isGearList();
+
+    void setGearList(boolean gearList);
+
     /** Label shown on a child card instead of the generic parent caption. Empty uses the type name. */
     @StringLength(80)
     String getPlaceCaption();

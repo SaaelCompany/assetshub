@@ -1022,7 +1022,7 @@ public class AssetServiceImpl implements AssetService {
                 typeKeys.add(type.getTypeKey());
                 mark += spread(Arrays.asList(type.getTypeKey(), type.getLabel(), type.getColor(), type.getIcon(),
                         Integer.valueOf(type.getSortOrder()), Boolean.valueOf(type.isLocation()), Boolean.valueOf(type.isShowInTree()),
-                        Boolean.valueOf(type.isService()), Boolean.valueOf(type.isReach()), type.getPlaceCaption(),
+                        Boolean.valueOf(type.isService()), Boolean.valueOf(type.isReach()), Boolean.valueOf(type.isGearList()), type.getPlaceCaption(),
                         type.getParentTypeKey(), type.getBaseKey(), Boolean.valueOf(type.isSystemType())).hashCode());
             }
         }
@@ -3952,6 +3952,7 @@ public class AssetServiceImpl implements AssetService {
                         new DBParam("SHOW_IN_TREE", Boolean.valueOf(draft.isLocation() || Boolean.TRUE.equals(draft.getShowInTree()))),
                         new DBParam("SERVICE", Boolean.valueOf(!draft.isLocation() && Boolean.TRUE.equals(draft.getService()))),
                         new DBParam("REACH", Boolean.valueOf(!draft.isLocation() && Boolean.TRUE.equals(draft.getReach()))),
+                        new DBParam("GEAR_LIST", Boolean.valueOf(draft.isLocation() && Boolean.TRUE.equals(draft.getGearList()))),
                         new DBParam("PLACE_CAPTION", chosenCaption),
                         new DBParam("PARENT_TYPE_KEY", parentKey));
                 return toTypeDto(created, i18n(), 0);
@@ -3997,6 +3998,9 @@ public class AssetServiceImpl implements AssetService {
                 }
                 if (draft.getReach() != null && !type.isLocation()) {
                     type.setReach(draft.getReach().booleanValue());
+                }
+                if (draft.getGearList() != null && type.isLocation()) {
+                    type.setGearList(draft.getGearList().booleanValue());
                 }
                 if (draft.getIcon() != null) {
                     type.setIcon(resolveIcon(draft.getIcon(), type.isLocation()));
@@ -11120,6 +11124,7 @@ public class AssetServiceImpl implements AssetService {
         dto.setShowInTree(type.isLocation() || type.isShowInTree());
         dto.setService(!type.isLocation() && type.isService());
         dto.setReach(!type.isLocation() && type.isReach());
+        dto.setGearList(type.isLocation() && type.isGearList());
         dto.setPlaceCaption(type.getPlaceCaption() == null ? "" : type.getPlaceCaption());
         dto.setParentTypeKey(type.getParentTypeKey() == null ? "" : type.getParentTypeKey());
         dto.setAssetCount(assetCount);

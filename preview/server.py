@@ -2821,7 +2821,8 @@ def type_dto(row, text, rows):
         "showInTree": bool(row.get("location") or row.get("showInTree")),
         "parentTypeKey": (row.get("parentTypeKey") or ""),
         "service": bool(row.get("service")) and not row.get("location"),
-        "reach": bool(row.get("reach")) and not row.get("location"), "assetCount": count,
+        "reach": bool(row.get("reach")) and not row.get("location"),
+        "gearList": bool(row.get("gearList")) and bool(row.get("location")), "assetCount": count,
         "fields": with_parent_fields(row, text),
     }
 
@@ -10763,6 +10764,7 @@ setTimeout(function () {
             "showInTree": location or bool((body or {}).get("showInTree")),
             "service": (not location) and bool((body or {}).get("service")),
             "reach": (not location) and bool((body or {}).get("reach")),
+            "gearList": location and bool((body or {}).get("gearList")),
             "parentTypeKey": parent,
             "sortOrder": order, "fields": [],
         }
@@ -10779,6 +10781,8 @@ setTimeout(function () {
             row["service"] = bool(body.get("service"))
         if body.get("reach") is not None and not row.get("location"):
             row["reach"] = bool(body.get("reach"))
+        if body.get("gearList") is not None and row.get("location"):
+            row["gearList"] = bool(body.get("gearList"))
         if body.get("icon") is not None:
             icon = resolve_icon(body.get("icon"), bool(row.get("location")))
             if icon is None:

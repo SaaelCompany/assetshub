@@ -5265,9 +5265,9 @@
     }
 
     function placeGearListOn(asset) {
-        if (!asset || treeTypesOn()) return false;
-        var parent = asset.parentId ? byId()[asset.parentId] : null;
-        return !!(parent && isFolder(parent));
+        if (!asset || treeTypesOn() || !isFolder(asset)) return false;
+        var type = typeOf(asset.typeKey);
+        return !!(type && type.gearList);
     }
 
     function renderPlaceList(asset) {
@@ -14104,6 +14104,30 @@
                 look.appendChild(tipText(t('placeCaptionHint')));
             }
             wrap.appendChild(look);
+        }
+        if (type.location) {
+            var gearToggle = el('label', 'asset-tree-check');
+            gearToggle.title = t('placeGearListHint');
+            var gearBox = el('input');
+            gearBox.type = 'checkbox';
+            gearBox.checked = !!type.gearList;
+            gearBox.disabled = !state.canConfigure;
+            if (!state.canConfigure) gearBox.setAttribute('data-disabled', '1');
+            gearBox.addEventListener('change', function () {
+                ajax('PUT', '/types/' + encodeURIComponent(type.typeKey), { gearList: gearBox.checked }, function (status, payload) {
+                    if (status >= 200 && status < 300) refreshSchema();
+                    else {
+                        gearBox.checked = !gearBox.checked;
+                        notify((payload && payload.message) || t('errorTitle'));
+                    }
+                });
+            });
+            gearToggle.appendChild(gearBox);
+            gearToggle.appendChild(el('span', null, t('placeGearList')));
+            var gearRow = el('div', 'asset-tree-service-type');
+            gearRow.appendChild(gearToggle);
+            gearRow.appendChild(tipText(t('placeGearListHint')));
+            wrap.appendChild(gearRow);
         }
         if (!type.location) {
             var treeToggle = el('label', 'asset-tree-check');

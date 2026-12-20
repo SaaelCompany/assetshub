@@ -190,6 +190,8 @@ public final class UiCatalog {
             "locationType",
             "placeCaption",
             "placeCaptionHint",
+            "placeGearList",
+            "placeGearListHint",
             "showInTree",
             "showInTreeHint",
             "serviceType",
