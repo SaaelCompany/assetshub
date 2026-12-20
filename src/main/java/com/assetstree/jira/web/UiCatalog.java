@@ -429,6 +429,8 @@ public final class UiCatalog {
             "removeTypeHere",
             "removeTypeHereConfirm",
             "placeListHint",
+            "placeNestedHint",
+            "placeList",
             "placeInside",
             "placeTypes",
             "placeEmptyInside",
