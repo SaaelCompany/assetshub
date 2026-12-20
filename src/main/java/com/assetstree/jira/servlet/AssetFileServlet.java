@@ -157,6 +157,8 @@ public class AssetFileServlet extends HttpServlet {
                     + "\",\"internal\":" + saved.isInternal() + "}");
         } catch (AssetException ex) {
             writeError(response, ex);
+        } catch (RuntimeException ex) {
+            writeError(response, new AssetException(500, "asset-tree.error.unexpected"));
         }
     }
 

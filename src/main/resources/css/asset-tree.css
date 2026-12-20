@@ -230,7 +230,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 80;
+    z-index: 4300;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -15882,6 +15882,10 @@ button.asset-tree-jira-quiet:hover {
     overflow: auto;
 }
 
+.asset-tree-attach-overlay[hidden] {
+    display: none;
+}
+
 .asset-tree-attach-dialog {
     width: min(720px, 100%);
     padding: 16px 16px 12px;
@@ -15982,6 +15986,38 @@ button.asset-tree-attach-remove {
     font-size: 11px;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.asset-tree-attach-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+    color: #172b4d;
+    font-size: 14px;
+}
+
+.asset-tree-attach-progress[hidden] {
+    display: none;
+}
+
+.asset-tree-attach-spin {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #dfe1e6;
+    border-top-color: #0c66e4;
+    border-radius: 50%;
+    animation: asset-tree-attach-spin 0.7s linear infinite;
+}
+
+@keyframes asset-tree-attach-spin {
+    to { transform: rotate(360deg); }
+}
+
+.asset-tree-attach-dialog.is-saving .asset-tree-attach-drop,
+.asset-tree-attach-dialog.is-saving .asset-tree-jira-actions button {
+    pointer-events: none;
+    opacity: 0.55;
 }
 
 .asset-tree-tni-types {

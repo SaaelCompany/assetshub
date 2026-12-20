@@ -5,6 +5,7 @@ import com.atlassian.jira.config.util.JiraHome;
 import com.assetstree.jira.model.AssetException;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
@@ -33,6 +34,24 @@ public final class AssetFileStore {
             out.write(data);
         } finally {
             out.close();
+        }
+    }
+
+    public static void copy(int fromId, int toId) throws IOException {
+        FileInputStream in = new FileInputStream(file(fromId));
+        try {
+            FileOutputStream out = new FileOutputStream(file(toId));
+            try {
+                byte[] buffer = new byte[65536];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+            } finally {
+                out.close();
+            }
+        } finally {
+            in.close();
         }
     }
 
