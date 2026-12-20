@@ -9652,7 +9652,7 @@
                 index += 1;
                 next();
             }, also, function (loaded, total) {
-                if (progress) progress(index, files.length, loaded, total, loaded >= total);
+                if (progress) progress(index, files.length, loaded, total, loaded >= total && also && also.length);
             });
         }
         next();
