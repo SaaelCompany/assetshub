@@ -9600,24 +9600,40 @@
         xhr.open('POST', url, true);
         xhr.setRequestHeader('X-Atlassian-Token', 'no-check');
         xhr.setRequestHeader('Accept', 'application/json');
+        var settled = false;
+        function finishUpload(ok) {
+            if (settled) return;
+            settled = true;
+            if (done) done(ok);
+        }
         if (xhr.upload && progress) {
             xhr.upload.onprogress = function (event) {
-                if (!event.lengthComputable) return;
+                if (settled || !event.lengthComputable) return;
                 progress(event.loaded, event.total);
             };
         }
         xhr.onreadystatechange = function () {
-            if (xhr.readyState !== 4) return;
+            if (xhr.readyState !== 4 || settled) return;
             if (xhr.status >= 200 && xhr.status < 300) {
-                if (done) done(true);
+                finishUpload(true);
                 return;
             }
             var payload = null;
             try { payload = JSON.parse(xhr.responseText); } catch (error) { payload = null; }
             showFileError((payload && payload.message) || t('errorTitle'));
-            if (done) done(false);
+            finishUpload(false);
         };
-        xhr.send(data);
+        xhr.onerror = function () {
+            if (settled) return;
+            showFileError(t('errorTitle'));
+            finishUpload(false);
+        };
+        try {
+            xhr.send(data);
+        } catch (error) {
+            showFileError(t('errorTitle'));
+            finishUpload(false);
+        }
     }
 
     function uploadFiles(asset, files, internal, done, also, progress) {
@@ -9763,7 +9779,8 @@
             }
             setSaving(true, t('attachSaving'));
             setBusy(true);
-            uploadFiles(asset, queued.slice(), internal, function (ok) {
+            try {
+                uploadFiles(asset, queued.slice(), internal, function (ok) {
                 if (!ok) {
                     setBusy(false);
                     setSaving(false);
@@ -9809,6 +9826,11 @@
                 else if (size > 0) setSaving(true, t('attachSavingFile', current, total, Math.round(loaded * 100 / size)));
                 else setSaving(true, t('attachSavingFile', current, total, 0));
             });
+            } catch (error) {
+                setBusy(false);
+                setSaving(false);
+                showFileError(t('errorTitle'));
+            }
         }
         function targetsLabel(also) {
             return String((also && also.length ? also.length : 0) + 1);

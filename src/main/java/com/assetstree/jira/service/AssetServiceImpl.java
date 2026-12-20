@@ -1406,67 +1406,17 @@ public class AssetServiceImpl implements AssetService {
     @Override
     public FileDto storeFile(ApplicationUser user, int assetId, String fileName, String contentType, byte[] data, boolean internal, String slot, int[] also) {
         int[] ids = fileTargets(assetId, also);
+        FileDto first = null;
         for (int i = 0; i < ids.length; i++) {
             requireAssetCap(user, ids[i], GrantCaps.NOTE);
         }
-        if (ids.length == 1) {
-            return writeFile(user, ids[0], fileName, contentType, data, internal, slot);
-        }
-        return writeFileCopies(user, ids, fileName, contentType, data, internal, slot);
-    }
-
-    private FileDto writeFileCopies(final ApplicationUser user, final int[] ids, String fileName, String contentType, byte[] data, boolean internal, String slot) {
-        if (data == null || data.length == 0) {
-            throw new AssetException(400, "asset-tree.error.file.required");
-        }
-        if (data.length > AssetFileStore.MAX_BYTES) {
-            throw new AssetException(400, "asset-tree.error.file.size");
-        }
-        final String safeName = fileNameOf(fileName);
-        final String safeType = contentType == null || contentType.trim().isEmpty() ? "application/octet-stream" : contentType.trim();
-        final byte[] bytes = data;
-        final boolean hidden = internal;
-        final String kept = fileSlot(slot);
-        final Date created = new Date();
-        AssetFileEntity[] createdRows = ao().executeInTransaction(new TransactionCallback<AssetFileEntity[]>() {
-            @Override
-            public AssetFileEntity[] doInTransaction() {
-                AssetFileEntity[] rows = new AssetFileEntity[ids.length];
-                for (int i = 0; i < ids.length; i++) {
-                    rows[i] = ao().create(AssetFileEntity.class,
-                            new DBParam("ASSET_ID", ids[i]),
-                            new DBParam("FILE_NAME", safeName),
-                            new DBParam("CONTENT_TYPE", safeType),
-                            new DBParam("SIZE_BYTES", Long.valueOf(bytes.length)),
-                            new DBParam("AUTHOR_KEY", user.getKey()),
-                            new DBParam("CREATED", created),
-                            new DBParam("INTERNAL", Boolean.valueOf(hidden)),
-                            new DBParam("SLOT", kept));
-                }
-                return rows;
-            }
-        });
-        int written = 0;
-        try {
-            AssetFileStore.write(createdRows[0].getID(), bytes);
-            written = 1;
-            for (int i = 1; i < createdRows.length; i++) {
-                AssetFileStore.copy(createdRows[0].getID(), createdRows[i].getID());
-                written++;
-            }
-        } catch (IOException ex) {
-            for (int i = 0; i < createdRows.length; i++) {
-                if (i < written) {
-                    AssetFileStore.delete(createdRows[i].getID());
-                }
-                ao().delete(createdRows[i]);
-            }
-            throw new AssetException(500, "asset-tree.error.unexpected");
-        }
         for (int i = 0; i < ids.length; i++) {
-            logActivity(ids[i], user.getKey(), "file", "", "", safeName);
+            FileDto saved = writeFile(user, ids[i], fileName, contentType, data, internal, slot);
+            if (first == null) {
+                first = saved;
+            }
         }
-        return fileDto(createdRows[0]);
+        return first;
     }
 
     private int[] fileTargets(int assetId, int[] also) {
