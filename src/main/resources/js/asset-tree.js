@@ -14740,16 +14740,33 @@
         return t('kindText');
     }
 
-    function chooseProject() {
+    function projectStorageKey() {
+        return 'asset-tree.project:' + (state.userKey || '');
+    }
+
+    function readStoredProject() {
         var stored = '';
+        try { stored = localStorage.getItem(projectStorageKey()) || ''; } catch (error) { stored = ''; }
+        if (stored) return stored;
         try { stored = sessionStorage.getItem('asset-tree-project') || ''; } catch (error) { stored = ''; }
-        var wanted = state.initialProject || stored;
+        return stored;
+    }
+
+    function rememberProject(key) {
+        if (!key) return;
+        try { localStorage.setItem(projectStorageKey(), key); } catch (error) { /* ignore */ }
+        try { sessionStorage.setItem('asset-tree-project', key); } catch (error) { /* ignore */ }
+    }
+
+    function chooseProject() {
+        var wanted = state.initialProject || readStoredProject();
         var match = null;
         state.projects.forEach(function (project) {
             if (project.key === wanted) match = project;
         });
         if (!match && state.projects.length) match = state.projects[0];
         state.projectKey = match ? match.key : '';
+        rememberProject(state.projectKey);
         state.listPage = {};
         state.forecast = null;
         state.schemas = null;
@@ -14888,7 +14905,7 @@
         state.typeQuery = '';
         state.fieldQuery = '';
         state.grantQuery = '';
-        try { sessionStorage.setItem('asset-tree-project', key); } catch (error) { /* ignore */ }
+        rememberProject(key);
         state.pane = 'list';
         state.loading = true;
         mount();
