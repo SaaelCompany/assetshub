@@ -5270,40 +5270,11 @@
         return !!(parent && isFolder(parent));
     }
 
-    function placeListLabel(placeId, asset) {
-        var chain = [];
-        var current = asset && asset.parentId ? byId()[asset.parentId] : null;
-        var guard = 0;
-        while (current && guard < 40) {
-            chain.unshift(current.name || '');
-            if (current.id == placeId) break;
-            current = current.parentId ? byId()[current.parentId] : null;
-            guard++;
-        }
-        if (!chain.length) {
-            var place = placeId ? byId()[placeId] : null;
-            if (place && place.name) chain.push(place.name);
-        }
-        if (treeTypesOn() && asset) {
-            chain.push(asset.typeLabel || typeOf(asset.typeKey).label || asset.typeKey || '');
-        }
-        if (asset && asset.name) chain.push(asset.name);
-        return chain.filter(function (part) { return !!part; }).join(' / ');
-    }
-
-    function listedPlaceGear(placeId, assets) {
-        if (state.sortKey && state.sortKey !== 'tree') return listed(assets);
-        return assets.slice().sort(function (left, right) {
-            var cmp = compareNames(placeListLabel(placeId, left), placeListLabel(placeId, right));
-            return cmp || compareAssets(left, right);
-        });
-    }
-
     function renderPlaceList(asset) {
         var section = el('section', 'asset-tree-detail is-queue');
         section.id = 'asset-tree-detail';
         section.setAttribute('data-list-key', listContext());
-        var kids = listedPlaceGear(asset.id, equipmentUnder(asset.id));
+        var kids = listed(equipmentUnder(asset.id));
         var head = el('div', 'asset-tree-queue-head');
         var titles = el('div', 'asset-tree-queue-titles');
         var titleRow = el('div', 'asset-tree-queue-title');
@@ -5341,7 +5312,7 @@
                 nameCell(child, function () {
                     state.pane = 'card';
                     selectAsset(child.id);
-                }, placeListLabel(asset.id, child))
+                })
             ].concat(columns.map(function (key) { return columnCell(child, key); }));
         }), [columnSortHeader(t('name'), 'name')].concat(columns.map(function (key) {
             return columnSortHeader(columnLabel(key), key);
@@ -6845,14 +6816,12 @@
         return button(label, 'asset-tree-linkish', onClick);
     }
 
-    function nameCell(asset, onOpen, label) {
-        var text = label || (asset ? asset.name : '');
+    function nameCell(asset, onOpen) {
         var due = moduleOn('service') && asset && asset.serviceDue;
         var copyable = asset && !isFolder(asset) && mayEdit(asset);
-        if (!copyable && !due) return openName(text, onOpen);
+        if (!copyable && !due) return openName(asset ? asset.name : '', onOpen);
         var line = el('span', 'asset-tree-name-line');
-        if (label) line.classList.add('is-place-path');
-        line.appendChild(openName(text, onOpen));
+        line.appendChild(openName(asset.name, onOpen));
         if (!copyable) {
             if (due) line.appendChild(dueMark(asset));
             return line;

@@ -2251,14 +2251,6 @@ button.asset-tree-look-open:focus .asset-tree-type-icon {
     max-width: 100%;
 }
 
-#asset-tree-app .asset-tree-name-line.is-place-path {
-    flex-wrap: wrap;
-}
-
-#asset-tree-app .asset-tree-name-line.is-place-path > button.asset-tree-linkish {
-    white-space: normal;
-}
-
 #asset-tree-app button.asset-tree-chevron[disabled] {
     visibility: hidden !important;
 }
