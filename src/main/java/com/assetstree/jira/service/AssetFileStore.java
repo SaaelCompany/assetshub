@@ -9,7 +9,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 
 public final class AssetFileStore {
-    public static final int MAX_BYTES = 10 * 1024 * 1024;
+    public static final int MAX_BYTES = 100 * 1024 * 1024;
 
     private AssetFileStore() {
     }
