@@ -139,9 +139,12 @@ public class AssetFileServlet extends HttpServlet {
             }
             boolean internal = "1".equals(request.getParameter("internal"));
             String slot = request.getParameter("slot");
+            int[] also = "1".equals(request.getParameter("portal"))
+                    ? new int[0]
+                    : parseIds(queryValue(request.getQueryString(), "also"));
             FileDto saved = "1".equals(request.getParameter("portal"))
                     ? service().portalStoreFile(user, assetId, upload.getFileName(), upload.getContentType(), upload.getData(), false)
-                    : service().storeFile(user, assetId, upload.getFileName(), upload.getContentType(), upload.getData(), internal, slot);
+                    : service().storeFile(user, assetId, upload.getFileName(), upload.getContentType(), upload.getData(), internal, slot, also);
             response.setStatus(HttpServletResponse.SC_CREATED);
             response.setContentType("application/json; charset=UTF-8");
             response.setCharacterEncoding("UTF-8");
@@ -214,6 +217,27 @@ public class AssetFileServlet extends HttpServlet {
             out.write(buffer, 0, read);
         }
         return out.toByteArray();
+    }
+
+    private static int[] parseIds(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return new int[0];
+        }
+        String[] parts = raw.split(",");
+        int[] ids = new int[Math.min(parts.length, 500)];
+        int count = 0;
+        for (int i = 0; i < parts.length && count < ids.length; i++) {
+            int id = parseId(parts[i]);
+            if (id > 0) {
+                ids[count++] = id;
+            }
+        }
+        if (count == ids.length) {
+            return ids;
+        }
+        int[] trimmed = new int[count];
+        System.arraycopy(ids, 0, trimmed, 0, count);
+        return trimmed;
     }
 
     private static int parseId(String raw) {

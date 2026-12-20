@@ -128,6 +128,9 @@ public interface AssetService {
 
     FileDto storeFile(ApplicationUser user, int assetId, String fileName, String contentType, byte[] data, boolean internal, String slot);
 
+    /** Stores the same file on this object and on every id in {@code also}. Each card keeps its own copy. */
+    FileDto storeFile(ApplicationUser user, int assetId, String fileName, String contentType, byte[] data, boolean internal, String slot, int[] also);
+
     StoredFile openFile(ApplicationUser user, int fileId);
 
     void deleteFile(ApplicationUser user, int assetId, int fileId);

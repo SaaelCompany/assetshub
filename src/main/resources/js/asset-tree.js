@@ -7216,6 +7216,18 @@
                         pickPhoto(chosen[0], rest, true);
                     }));
                 }
+                if (state.canObjects) row.appendChild(button(t('attachTitle'), 'asset-tree-btn', function () {
+                    var chosen = [];
+                    items.forEach(function (item) {
+                        var row = item.asset || assetByAnyId(parseInt(item.key, 10));
+                        if (row && row.id && !isFolder(row) && mayEdit(row)) chosen.push(row);
+                    });
+                    if (!chosen.length) return;
+                    var rest = [];
+                    var n;
+                    for (n = 1; n < chosen.length; n++) rest.push(chosen[n].id);
+                    openAttachDialog(chosen[0], [], rest);
+                }));
                 row.appendChild(button(t('copy'), 'asset-tree-btn', function () { postBulk('copy'); }));
             }
             if (assetsOnly) {
@@ -8990,7 +9002,7 @@
     }
 
     function showFileError(message) {
-        var node = document.getElementById('asset-tree-file-error');
+        var node = document.getElementById('asset-tree-attach-error') || document.getElementById('asset-tree-file-error');
         if (!node) {
             setFormError(message);
             return;
@@ -9574,7 +9586,7 @@
         return stage;
     }
 
-    function uploadFile(asset, file, internal, done) {
+    function uploadFile(asset, file, internal, done, also) {
         if (!file) {
             if (done) done(true);
             return;
@@ -9583,7 +9595,9 @@
         var xhr = new XMLHttpRequest();
         var data = new FormData();
         data.append('file', file, file.name || 'file');
-        xhr.open('POST', contextPath() + '/plugins/servlet/asset-tree-file?assetId=' + asset.id + (internal ? '&internal=1' : ''), true);
+        var url = contextPath() + '/plugins/servlet/asset-tree-file?assetId=' + asset.id + (internal ? '&internal=1' : '');
+        if (also && also.length) url += '&also=' + also.join(',');
+        xhr.open('POST', url, true);
         xhr.setRequestHeader('X-Atlassian-Token', 'no-check');
         xhr.setRequestHeader('Accept', 'application/json');
         xhr.onreadystatechange = function () {
@@ -9600,7 +9614,7 @@
         xhr.send(data);
     }
 
-    function uploadFiles(asset, files, internal, done) {
+    function uploadFiles(asset, files, internal, done, also) {
         var index = 0;
         function next() {
             if (index >= files.length) {
@@ -9614,7 +9628,7 @@
                 }
                 index += 1;
                 next();
-            });
+            }, also);
         }
         next();
     }
@@ -9624,9 +9638,10 @@
         if (open && open.parentNode) open.parentNode.removeChild(open);
     }
 
-    function openAttachDialog(asset, initial) {
+    function openAttachDialog(asset, initial, also) {
         closeAttachDialog();
         var queued = [];
+        var alsoIds = also || [];
         var seed = initial || [];
         var seedAt;
         for (seedAt = 0; seedAt < seed.length; seedAt++) if (seed[seedAt]) queued.push(seed[seedAt]);
@@ -9636,6 +9651,13 @@
         });
         var dialog = el('div', 'asset-tree-attach-dialog');
         dialog.appendChild(el('h2', null, t('attachTitle')));
+        if (alsoIds.length) {
+            dialog.appendChild(el('p', 'asset-tree-attach-hint', t('attachBulkHint', alsoIds.length + 1)));
+        }
+        var attachError = el('p', 'asset-tree-form-error');
+        attachError.id = 'asset-tree-attach-error';
+        attachError.hidden = true;
+        dialog.appendChild(attachError);
         var list = el('div', 'asset-tree-attach-list');
         function paintQueue() {
             list.innerHTML = '';
@@ -9715,19 +9737,36 @@
             }
             uploadFiles(asset, queued.slice(), internal, function (ok) {
                 if (!ok) return;
-                if (!text) {
+                var targets = [asset.id].concat(alsoIds);
+                function done() {
                     closeAttachDialog();
-                    notify(t('saved'));
-                    selectAsset(asset.id, true);
+                    notify(alsoIds.length ? t('attachBulkDone', targets.length) : t('saved'));
+                    if (alsoIds.length) {
+                        if (state.selectedId) selectAsset(state.selectedId, true);
+                        else renderFrame();
+                    } else {
+                        selectAsset(asset.id, true);
+                    }
+                }
+                if (!text) {
+                    done();
                     return;
                 }
-                ajax('POST', '/assets/' + asset.id + '/comments', { body: text, internal: !!internal }, function (status, payload) {
-                    if (status >= 200 && status < 300) {
-                        closeAttachDialog();
-                        selectAsset(asset.id, true);
-                    } else setFormError((payload && payload.message) || t('errorTitle'));
-                });
-            });
+                var at = 0;
+                function nextComment() {
+                    if (at >= targets.length) {
+                        done();
+                        return;
+                    }
+                    var id = targets[at];
+                    at += 1;
+                    ajax('POST', '/assets/' + id + '/comments', { body: text, internal: !!internal }, function (status, payload) {
+                        if (status >= 200 && status < 300) nextComment();
+                        else setFormError((payload && payload.message) || t('errorTitle'));
+                    });
+                }
+                nextComment();
+            }, alsoIds);
         }
         dialog.appendChild(drop);
         dialog.appendChild(composer.root);

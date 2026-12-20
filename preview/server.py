@@ -11045,36 +11045,55 @@ setTimeout(function () {
         if not safe:
             self.respond(400, json.dumps({"message": text["asset-tree.error.file.name"]}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             return
+        targets = [asset_id]
+        if (query.get("portal") or ["0"])[0] != "1":
+            for raw in ((query.get("also") or [""])[0]).split(","):
+                try:
+                    extra = int(raw)
+                except ValueError:
+                    extra = 0
+                if extra > 0 and extra not in targets:
+                    targets.append(extra)
+        if len(targets) > 500:
+            self.respond(400, json.dumps({"message": text["asset-tree.error.file.many"]}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+            return
+        saved = []
+        missing = False
+        slot = ""
         with LOCK:
-            if asset_id not in STATE["assets"]:
+            if any(target not in STATE["assets"] for target in targets):
                 missing = True
-                file_id = 0
             else:
-                missing = False
-                file_id = STATE["file_seq"]
-                STATE["file_seq"] += 1
                 slot = (query.get("slot") or [""])[0]
                 if slot not in ("buy", "contract") or (query.get("portal") or ["0"])[0] == "1":
                     slot = ""
-                STATE["files"][file_id] = {
-                    "id": file_id, "assetId": asset_id, "fileName": safe,
-                    "contentType": content_type or "application/octet-stream",
-                    "size": len(data), "authorKey": "ivanov", "created": now_stamp(),
-                    "internal": (query.get("internal") or ["0"])[0] == "1" and (query.get("portal") or ["0"])[0] != "1",
-                    "slot": slot,
-                }
+                for target in targets:
+                    file_id = STATE["file_seq"]
+                    STATE["file_seq"] += 1
+                    STATE["files"][file_id] = {
+                        "id": file_id, "assetId": target, "fileName": safe,
+                        "contentType": content_type or "application/octet-stream",
+                        "size": len(data), "authorKey": "ivanov", "created": now_stamp(),
+                        "internal": (query.get("internal") or ["0"])[0] == "1" and (query.get("portal") or ["0"])[0] != "1",
+                        "slot": slot,
+                    }
+                    saved.append((file_id, target))
         if missing:
             self.respond(404, json.dumps({"message": text["asset-tree.error.notFound"]}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             return
         try:
-            write_preview_file(file_id, data)
+            for file_id, _target in saved:
+                write_preview_file(file_id, data)
         except OSError:
             with LOCK:
-                STATE["files"].pop(file_id, None)
+                for file_id, _target in saved:
+                    STATE["files"].pop(file_id, None)
             self.respond(500, json.dumps({"message": text["asset-tree.error.unexpected"]}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             return
         with LOCK:
-            log_activity(asset_id, "file", "", "", safe)
+            for _file_id, target in saved:
+                log_activity(target, "file", "", "", safe)
+        file_id = saved[0][0]
         self.respond(201, json.dumps({
             "id": file_id, "fileName": safe, "size": len(data), "slot": slot,
             "contentType": content_type or "application/octet-stream",
