@@ -2129,6 +2129,8 @@ public final class UiCatalog {
             "commentTable",
             "commentImage",
             "attachTitle",
+            "attachBulkHint",
+            "attachBulkDone",
             "attachCustomer",
             "attachRequest",
             "attachDropHint",

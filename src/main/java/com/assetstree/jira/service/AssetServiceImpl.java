@@ -1400,8 +1400,43 @@ public class AssetServiceImpl implements AssetService {
 
     @Override
     public FileDto storeFile(ApplicationUser user, int assetId, String fileName, String contentType, byte[] data, boolean internal, String slot) {
-        requireAssetCap(user, assetId, GrantCaps.NOTE);
-        return writeFile(user, assetId, fileName, contentType, data, internal, slot);
+        return storeFile(user, assetId, fileName, contentType, data, internal, slot, null);
+    }
+
+    @Override
+    public FileDto storeFile(ApplicationUser user, int assetId, String fileName, String contentType, byte[] data, boolean internal, String slot, int[] also) {
+        int[] ids = fileTargets(assetId, also);
+        FileDto first = null;
+        for (int i = 0; i < ids.length; i++) {
+            requireAssetCap(user, ids[i], GrantCaps.NOTE);
+        }
+        for (int i = 0; i < ids.length; i++) {
+            FileDto saved = writeFile(user, ids[i], fileName, contentType, data, internal, slot);
+            if (first == null) {
+                first = saved;
+            }
+        }
+        return first;
+    }
+
+    private int[] fileTargets(int assetId, int[] also) {
+        ArrayList<Integer> ids = new ArrayList<Integer>();
+        ids.add(Integer.valueOf(assetId));
+        if (also != null) {
+            for (int i = 0; i < also.length; i++) {
+                if (also[i] > 0 && !ids.contains(Integer.valueOf(also[i]))) {
+                    ids.add(Integer.valueOf(also[i]));
+                }
+            }
+        }
+        if (ids.size() > 500) {
+            throw new AssetException(400, "asset-tree.error.file.many");
+        }
+        int[] out = new int[ids.size()];
+        for (int i = 0; i < ids.size(); i++) {
+            out[i] = ids.get(i).intValue();
+        }
+        return out;
     }
 
     @Override
