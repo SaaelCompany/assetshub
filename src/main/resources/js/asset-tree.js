@@ -9659,6 +9659,7 @@
     }
 
     function closeAttachDialog() {
+        hideWork();
         var open = document.querySelector('.asset-tree-attach-overlay');
         if (open && open.parentNode) open.parentNode.removeChild(open);
     }
@@ -9683,18 +9684,13 @@
         attachError.id = 'asset-tree-attach-error';
         attachError.hidden = true;
         dialog.appendChild(attachError);
-        var progress = el('div', 'asset-tree-attach-progress');
-        progress.hidden = true;
-        progress.appendChild(el('span', 'asset-tree-attach-spin'));
-        var progressText = el('span', 'asset-tree-attach-progress-text');
-        progress.appendChild(progressText);
-        dialog.appendChild(progress);
         var saving = false;
         function setSaving(on, text) {
             saving = !!on;
             dialog.classList.toggle('is-saving', saving);
-            progress.hidden = !saving;
-            progressText.textContent = text || t('attachSaving');
+            overlay.hidden = saving;
+            if (saving) showWork(text || (alsoIds.length ? t('attachSavingBulk') : t('attachSaving')));
+            else hideWork();
             var buttons = dialog.querySelectorAll('button');
             var buttonAt;
             for (buttonAt = 0; buttonAt < buttons.length; buttonAt++) buttons[buttonAt].disabled = saving;
@@ -9777,7 +9773,7 @@
                 setFormError(t('attachDropHint'));
                 return;
             }
-            setSaving(true, t('attachSaving'));
+            setSaving(true);
             setBusy(true);
             try {
                 uploadFiles(asset, queued.slice(), internal, function (ok) {
@@ -9807,7 +9803,7 @@
                         done();
                         return;
                     }
-                    setSaving(true, t('attachSavingComment', at + 1, targets.length));
+                    setSaving(true, alsoIds.length ? t('attachSavingBulk') : t('attachSaving'));
                     var id = targets[at];
                     at += 1;
                     ajax('POST', '/assets/' + id + '/comments', { body: text, internal: !!internal }, function (status, payload) {
@@ -9820,20 +9816,12 @@
                     });
                 }
                 nextComment();
-            }, alsoIds, function (index, total, loaded, size, copying) {
-                var current = Math.min(index + 1, total);
-                if (copying && alsoIds.length) setSaving(true, t('attachSavingCopy', targetsLabel(alsoIds)));
-                else if (size > 0) setSaving(true, t('attachSavingFile', current, total, Math.round(loaded * 100 / size)));
-                else setSaving(true, t('attachSavingFile', current, total, 0));
-            });
+            }, alsoIds);
             } catch (error) {
                 setBusy(false);
                 setSaving(false);
                 showFileError(t('errorTitle'));
             }
-        }
-        function targetsLabel(also) {
-            return String((also && also.length ? also.length : 0) + 1);
         }
         dialog.appendChild(drop);
         dialog.appendChild(composer.root);

@@ -2132,6 +2132,7 @@ public final class UiCatalog {
             "attachBulkHint",
             "attachBulkDone",
             "attachSaving",
+            "attachSavingBulk",
             "attachSavingFile",
             "attachSavingCopy",
             "attachSavingComment",

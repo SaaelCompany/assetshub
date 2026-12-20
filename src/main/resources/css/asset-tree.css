@@ -230,7 +230,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 80;
+    z-index: 4300;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -15880,6 +15880,10 @@ button.asset-tree-jira-quiet:hover {
     padding: 48px 16px;
     background: rgba(9, 30, 66, 0.54);
     overflow: auto;
+}
+
+.asset-tree-attach-overlay[hidden] {
+    display: none;
 }
 
 .asset-tree-attach-dialog {
