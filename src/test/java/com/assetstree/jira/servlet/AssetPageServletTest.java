@@ -29,6 +29,8 @@ public class AssetPageServletTest {
         assertTrue(html.contains(plan));
         assertTrue(html.contains("scheme-furniture.js"));
         assertTrue(html.contains("scheme-engineering.js"));
+        assertTrue(html.contains("devicePixelRatio"));
+        assertTrue(html.contains("asset-tree-scale-80"));
         assertFalse(html.contains("@@"));
     }
 }

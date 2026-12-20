@@ -8,10 +8,39 @@
     <link rel="stylesheet" href="@@CSS@@">
     <script>
     (function () {
-        var display = window.screen;
-        if (display && display.width === 1920 && display.height === 1080) {
-            document.documentElement.classList.add('asset-tree-scale-80');
+        function near(value, target) {
+            return Math.abs(value - target) <= 2;
         }
+        function fullHdSize(width, height) {
+            return near(width, 1920) && near(height, 1080);
+        }
+        function screenFollowsZoom() {
+            var ua = String(navigator.userAgent || '');
+            if (ua.indexOf('Firefox/') !== -1 && ua.indexOf('Seamonkey/') === -1) return true;
+            if (ua.indexOf('Trident/') !== -1) return true;
+            return ua.indexOf('Edge/') !== -1 && ua.indexOf('Edg/') === -1;
+        }
+        function fullHdScreen() {
+            var display = window.screen;
+            var width;
+            var height;
+            var ratio;
+            if (!display) return false;
+            width = display.width || 0;
+            height = display.height || 0;
+            if (fullHdSize(width, height)) return true;
+            if (!screenFollowsZoom()) return false;
+            ratio = window.devicePixelRatio || 1;
+            if (!(ratio > 0) || Math.abs(ratio - 1) < 0.02) return false;
+            return fullHdSize(Math.round(width * ratio), Math.round(height * ratio));
+        }
+        function applyUiScale() {
+            var root = document.documentElement;
+            if (fullHdScreen()) root.classList.add('asset-tree-scale-80');
+            else root.classList.remove('asset-tree-scale-80');
+        }
+        applyUiScale();
+        if (window.addEventListener) window.addEventListener('resize', applyUiScale);
         window.assetTreeUiScale = function () {
             return document.documentElement.classList.contains('asset-tree-scale-80') ? 0.8 : 1;
         };
