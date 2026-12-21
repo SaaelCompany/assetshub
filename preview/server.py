@@ -2653,6 +2653,11 @@ def portal_link_request(asset_id, issue_key, text):
     detail = portal_detail(asset_id, text)
     if not detail:
         return 403, {"message": text["asset-tree.error.forbidden"]}
+    asset = STATE["assets"].get(asset_id) or {}
+    project = str(asset.get("projectKey") or "")
+    prefix = str(issue_key or "").split("-", 1)[0]
+    if project and prefix and project.upper() != prefix.upper():
+        return 400, {"message": text.get("asset-tree.error.project.mismatch", "Project")}
     row = {
         "assetId": asset_id,
         "issueKey": issue_key,

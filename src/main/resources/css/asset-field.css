@@ -1119,6 +1119,11 @@ button.asset-tree-portal-mine-fold:hover {
 .asset-tree-portal-mine .asset-tree-lozenge.cat-progress,
 .asset-tree-portal-mine .asset-tree-lozenge.in_use { background: #ffd351; color: #594300; }
 
+html.asset-tree-portal-open,
+body.asset-tree-portal-open {
+    overflow: hidden;
+}
+
 .asset-tree-portal-dialog {
     position: fixed;
     top: 0;
@@ -1129,9 +1134,9 @@ button.asset-tree-portal-mine-fold:hover {
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    padding: 40px 16px;
+    padding: 32px 16px;
     background: rgba(9, 30, 66, 0.54);
-    overflow: auto;
+    overflow: hidden;
     font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #172b4d;
 }
@@ -1240,6 +1245,8 @@ button.asset-tree-portal-close:hover {
 }
 
 .asset-tree-portal-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
     padding: 16px 20px 24px;
