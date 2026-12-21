@@ -176,7 +176,7 @@
                 names.push(fieldName);
             }
         }
-        if (!id) id = carriedAssetId();
+        if (!id && portalAssetFitsPage()) id = carriedAssetId();
         if (id && !names.length) {
             var marker = document.getElementById('asset-tree-portal-boot');
             var listed = marker ? (marker.getAttribute('data-fields') || '').split(',') : [];
@@ -259,14 +259,29 @@
         return next;
     }
 
-    function carriedAssetId() {
+    function storedPortalAsset() {
         try {
             var raw = sessionStorage.getItem('asset-tree-portal-asset');
-            if (raw) {
-                var stored = JSON.parse(raw);
-                if (stored && stored.id && /^\d+$/.test(String(stored.id))) return String(stored.id);
-            }
-        } catch (error) {}
+            if (!raw) return null;
+            var stored = JSON.parse(raw);
+            return stored && typeof stored === 'object' ? stored : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function portalAssetFitsPage() {
+        var stored = storedPortalAsset();
+        var own = stored && stored.projectKey ? String(stored.projectKey) : '';
+        var page = projectFromPage();
+        if (!own || !page) return true;
+        return own.toUpperCase() === page.toUpperCase();
+    }
+
+    function carriedAssetId() {
+        if (!portalAssetFitsPage()) return '';
+        var stored = storedPortalAsset();
+        if (stored && stored.id && /^\d+$/.test(String(stored.id))) return String(stored.id);
         return cookieAssetId();
     }
 
@@ -1977,7 +1992,7 @@
                     continue;
                 }
                 hideNative(input);
-                var pinned = presetAssetId();
+                var pinned = portalAssetFitsPage() ? presetAssetId() : '';
                 if (pinned && !input.value) input.value = pinned;
                 var picker = el('div', 'asset-tree-picker');
                 picker.setAttribute('data-project', ctx.projectKey);
@@ -2534,6 +2549,8 @@
         if (!open) return;
         if (open._onKey) document.removeEventListener('keydown', open._onKey);
         if (open.parentNode) open.parentNode.removeChild(open);
+        document.documentElement.classList.remove('asset-tree-portal-open');
+        if (document.body) document.body.classList.remove('asset-tree-portal-open');
     }
 
     function openPortalCard(id) {
@@ -2552,6 +2569,8 @@
         }
         overlay._onKey = onKey;
         document.addEventListener('keydown', onKey);
+        document.documentElement.classList.add('asset-tree-portal-open');
+        document.body.classList.add('asset-tree-portal-open');
         document.body.appendChild(overlay);
         function paint(card) {
             dialog.innerHTML = '';
@@ -3575,6 +3594,10 @@
         }
         var id = stored && stored.id ? String(stored.id) : cookieAssetId();
         if (!/^\d+$/.test(id)) return;
+        var own = stored && stored.projectKey ? String(stored.projectKey) : '';
+        var dash = key.indexOf('-');
+        var issueProject = dash > 0 ? key.substring(0, dash) : '';
+        if (own && issueProject && own.toUpperCase() !== issueProject.toUpperCase()) return;
         claimPortalRequest.busy = true;
         sendJson('POST', '/portal/assets/' + id + '/requests/' + encodeURIComponent(key), {}, function (status) {
             claimPortalRequest.busy = false;
@@ -3621,8 +3644,8 @@
         if (/\/portal\/\d+\/[A-Z][A-Z0-9_]*-\d+/.test(location.pathname || '')) return '';
         var urlMatch = /(?:\?|&)asset=(\d+)/.exec(location.search || '');
         var urlId = urlMatch ? urlMatch[1] : '';
-        if (urlId && /^\d+$/.test(urlId)) return urlId;
-        return intentAssetId();
+        if (urlId && /^\d+$/.test(urlId)) return portalAssetFitsPage() ? urlId : '';
+        return portalAssetFitsPage() ? intentAssetId() : '';
     }
 
     function forgetStickyAsset() {
@@ -3822,7 +3845,7 @@
     }
 
     function stampPortalForms() {
-        var id = presetAssetId();
+        var id = portalAssetFitsPage() ? presetAssetId() : '';
         if (!id) return;
         var forms = document.getElementsByTagName('form');
         for (var i = 0; i < forms.length; i++) {

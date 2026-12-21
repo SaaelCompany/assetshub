@@ -1762,8 +1762,8 @@ public class AssetServiceImpl implements AssetService {
             throw new AssetException(403, "asset-tree.error.forbidden");
         }
         AssetEntity asset = requireAsset(assetId);
-        if (asset.getProjectKey() != null && !ProjectKeys.same(asset.getProjectKey(), issue.getProjectObject().getKey())) {
-            log.info("Linking portal asset {} to {} in another project", Integer.valueOf(assetId), issue.getKey());
+        if (asset.getProjectKey() == null || !ProjectKeys.same(asset.getProjectKey(), issue.getProjectObject().getKey())) {
+            throw new AssetException(400, "asset-tree.error.project.mismatch");
         }
         Integer chosen = chosenAssetId(issue);
         int target = chosen == null ? assetId : chosen.intValue();
@@ -1854,7 +1854,11 @@ public class AssetServiceImpl implements AssetService {
         }
         if (issue.getProjectObject() != null
                 && !ProjectKeys.same(asset.getProjectKey(), issue.getProjectObject().getKey())) {
-            log.info("Linking portal asset {} to {} in another project", pending, issue.getKey());
+            Integer chosen = chosenAssetId(issue);
+            if (chosen != null && chosen.intValue() != pending.intValue()) {
+                ensureRequestLink(actor, issue, chosen.intValue());
+            }
+            return;
         }
         Integer chosen = chosenAssetId(issue);
         int target = chosen == null ? pending.intValue() : chosen.intValue();
